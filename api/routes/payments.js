@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import express from 'express';
 import { getPaymentModel, getTransactionModel } from '../db/models.js';
 import { authMiddleware, requireAdmin, requireAdminOrSale } from '../middleware/auth.js';
+import { moneyLock } from '../middleware/moneyLock.js';
 import { paymentSchemas, validate } from '../middleware/validation.js';
 import { getNextId } from '../utils/counter.js';
 import { resolveCustomerId } from '../utils/customerHelpers.js';
@@ -255,7 +256,7 @@ router.post('/preview', authMiddleware, requireAdminOrSale, validate(paymentSche
 });
 
 /** POST /api/payments — ghi một lần trả; có replaces thì thay cho lần trả cũ đó. */
-router.post('/', authMiddleware, requireAdminOrSale, validate(paymentSchemas.create), async (req, res, next) => {
+router.post('/', authMiddleware, requireAdminOrSale, validate(paymentSchemas.create), moneyLock, async (req, res, next) => {
     try {
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan(entryInput(req.body), req.workingYear, req.currentUser);
@@ -282,7 +283,7 @@ router.post('/void/preview', authMiddleware, requireAdmin, validate(paymentSchem
 });
 
 /** POST /api/payments/void — hủy một lần trả và tính lại các lần sau nó. */
-router.post('/void', authMiddleware, requireAdmin, validate(paymentSchemas.void), async (req, res, next) => {
+router.post('/void', authMiddleware, requireAdmin, validate(paymentSchemas.void), moneyLock, async (req, res, next) => {
     try {
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan({ replacesId: req.body.id }, req.workingYear, req.currentUser);

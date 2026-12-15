@@ -10,6 +10,7 @@ import MongoCustomer from '../models/Customer.js';
 import MongoTransaction from '../models/Transaction.js';
 import MongoUser from '../models/User.js';
 import MongoInterestConfig from '../models/InterestConfig.js';
+import MongoLock from '../models/Lock.js';
 import MongoPayment from '../models/Payment.js';
 import MongoCounter from '../models/Counter.js';
 import MongoBankAccountConfig from '../models/BankAccountConfig.js';
@@ -64,6 +65,9 @@ export function getSystemNotificationModel() {
 export function getAppSettingsModel() {
     return isFirestore() ? fsModels.app_settings : MongoAppSettings;
 }
+
+/** Chỉ dùng với MongoDB; Firestore giữ khóa bằng transaction. */
+export const getLockModel = () => MongoLock;
 
 /** Các bảng có trong bản sao lưu. Token Google Drive là khóa bí mật nên không đưa vào file. */
 export const BACKUP_COLLECTIONS = {

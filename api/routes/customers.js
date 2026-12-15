@@ -3,6 +3,7 @@ import { getCustomerModel, getPaymentModel, getTransactionModel } from '../db/mo
 import { getNextId } from '../utils/counter.js';
 import { isMongoWriteForbidden, verifyAdminPin } from '../utils/helpers.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { moneyLock } from '../middleware/moneyLock.js';
 import { validate, customerSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
@@ -154,7 +155,7 @@ router.patch('/:id', validate(customerSchemas.update), async (req, res, next) =>
  * POST /api/customers/delete-secure
  * Xóa KH + toàn bộ GD của KH (mọi năm)
  */
-router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, next) => {
+router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (req, res, next) => {
     try {
         const { id, pin } = req.body;
 

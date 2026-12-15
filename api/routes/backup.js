@@ -4,6 +4,7 @@ import { EJSON } from 'bson';
 import { BACKUP_COLLECTIONS } from '../db/models.js';
 import { isFirestore } from '../db/dataStore.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { moneyLock } from '../middleware/moneyLock.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import logger from '../utils/logger.js';
@@ -64,7 +65,7 @@ router.get('/export', authMiddleware, requireAdmin, async (req, res, next) => {
 });
 
 // ADMIN + PIN: khôi phục từ file. Nội dung gửi dạng text/plain để không vướng giới hạn 100kb của express.json
-router.post('/import', authMiddleware, requireAdmin, express.text({ type: '*/*', limit: '50mb' }), async (req, res, next) => {
+router.post('/import', authMiddleware, requireAdmin, express.text({ type: '*/*', limit: '50mb' }), moneyLock, async (req, res, next) => {
     try {
         const { pin, collections } = readBackup(req.body);
         await verifyAdminPin(pin, req.currentUser);

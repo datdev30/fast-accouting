@@ -11,6 +11,7 @@ import { interestToDate, txBalance, txKey, withCarried } from '../utils/payments
 import { buildSummary } from '../utils/summary.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import { authMiddleware, requireAdmin, requireAdminOrSale } from '../middleware/auth.js';
+import { moneyLock } from '../middleware/moneyLock.js';
 import { validate, transactionSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
@@ -362,7 +363,7 @@ router.get('/carry-over', authMiddleware, requireAdmin, async (req, res, next) =
  * POST /api/transactions/carry-over
  * Tạo bản sao các khoản chưa trả của những khách được chọn; khoản gốc giữ nguyên
  */
-router.post('/carry-over', authMiddleware, requireAdmin, validate(transactionSchemas.carryOver), async (req, res, next) => {
+router.post('/carry-over', authMiddleware, requireAdmin, validate(transactionSchemas.carryOver), moneyLock, async (req, res, next) => {
     try {
         const { to_year: toYear, customer_ids: customerIds } = req.body;
         if (toYear !== req.workingYear) {
@@ -546,7 +547,7 @@ router.get('/', async (req, res, next) => {
  * PATCH /api/transactions/:id
  * Update transaction
  */
-router.patch('/:id', validate(transactionSchemas.update), async (req, res, next) => {
+router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req, res, next) => {
     try {
         const { customer_id, type, amount, content, transaction_date, status, closed_at } = req.body;
 
@@ -699,7 +700,7 @@ router.patch('/:id', validate(transactionSchemas.update), async (req, res, next)
  * POST /api/transactions/bulk-pay
  * Bulk payment for all OPEN transactions of a customer
  */
-router.post('/bulk-pay', authMiddleware, requireAdminOrSale, async (req, res, next) => {
+router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (req, res, next) => {
     try {
         const { customer_id, payment_date, pin } = req.body;
 
@@ -815,7 +816,7 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, async (req, res, ne
  * POST /api/transactions/delete-secure
  * Delete transaction with PIN verification
  */
-router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, next) => {
+router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (req, res, next) => {
     // Khai báo NGOÀI try: khối catch bên dưới có ghi log kèm id, mà `const`
     // khai báo trong try thì catch không nhìn thấy — trước đây điều này biến
     // mọi lỗi xoá thành ReferenceError, che mất nguyên nhân thật.
