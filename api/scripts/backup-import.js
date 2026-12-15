@@ -6,7 +6,7 @@ import { EJSON } from 'bson';
 
 import { BACKUP_COLLECTIONS } from '../db/models.js';
 import { isFirestore } from '../db/dataStore.js';
-import { planRestore } from '../utils/restore.js';
+import { planRestore, restoreMismatches } from '../utils/restore.js';
 
 function getArg(name, fallback = null) {
   const idx = process.argv.indexOf(name);
@@ -83,14 +83,20 @@ async function main() {
     console.log('Mode: UPSERT (safe)');
   }
 
+  const existing = {};
   const plans = {};
   for (const [name, docs] of Object.entries(files)) {
-    const existing = drop ? [] : await BACKUP_COLLECTIONS[name]().find().lean();
-    plans[name] = planRestore(name, docs, existing);
+    existing[name] = drop ? [] : await BACKUP_COLLECTIONS[name]().find().lean();
+    plans[name] = planRestore(name, docs, existing[name]);
   }
   const conflicts = Object.values(plans).flatMap((plan) => plan.conflicts);
   if (conflicts.length) {
     throw new Error(`Chưa khôi phục gì, các mã sau đang thuộc về bản ghi khác trong hệ thống: ${conflicts.join(', ')}`);
+  }
+
+  const mismatches = restoreMismatches(existing, files, plans);
+  if (mismatches.length) {
+    throw new Error(`Chưa khôi phục gì, nhật ký trả tiền của các khoản sau đã thay đổi sau ngày sao lưu: ${mismatches.join(', ')}. Hãy hủy các lần trả đó trước.`);
   }
 
   console.log('Đang ghi...');
