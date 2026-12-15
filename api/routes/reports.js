@@ -1,5 +1,6 @@
 import express from 'express';
 import { getCustomerModel, getPaymentModel, getTransactionModel } from '../db/models.js';
+import { authMiddleware } from '../middleware/auth.js';
 import { generatePDF } from '../utils/pdf.js';
 import archiver from 'archiver';
 import fs from 'fs/promises';
@@ -10,6 +11,7 @@ import logger from '../utils/logger.js';
 import { comparePayments, linesByTransaction, txBalance, txKey } from '../utils/payments.js';
 
 const router = express.Router();
+router.use(authMiddleware);
 
 function sanitizeFilename(input) {
     const base = removeAccents(String(input || '')).trim();

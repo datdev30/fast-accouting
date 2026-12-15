@@ -27,7 +27,7 @@ FastAccounting API là RESTful API backend cho hệ thống quản lý công n�
 
 ### POST /api/auth/register
 
-Đăng ký user mới (thường chỉ dùng trong development).
+Tạo tài khoản bán hàng. Cần JWT token của ADMIN.
 
 **Request Body:**
 ```json

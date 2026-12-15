@@ -100,7 +100,7 @@ DRIVE_OAUTH_REFRESH_TOKEN=...
 
 ## Security Notes
 
-- Tất cả endpoints (trừ `/auth/login`, `/auth/register`) yêu cầu JWT token
+- Tất cả endpoints (trừ `/auth/login`) yêu cầu JWT token
 - Các thao tác xóa dữ liệu yêu cầu ADMIN role + PIN verification
 - Passwords được hash bằng bcrypt
 - PIN được hash riêng biệt

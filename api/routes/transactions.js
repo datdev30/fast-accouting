@@ -19,6 +19,7 @@ import multer from 'multer';
 import { deleteDriveFile, downloadDriveFileStream, getDriveAccountDebugInfo, getDriveEnvDebugContext, uploadTransactionImageToDrive } from '../utils/drive.js';
 
 const router = express.Router();
+router.use(authMiddleware);
 const pipelineAsync = promisify(pipeline);
 
 function buildTransactionLookupQuery(idParam, workingYear = null) {

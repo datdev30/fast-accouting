@@ -9,6 +9,7 @@ import logger from '../utils/logger.js';
 import { buildCustomerIdResolver, calculateCustomerDebt, getCustomerStatus, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
 
 const router = express.Router();
+router.use(authMiddleware);
 
 /**
  * GET /api/customers
