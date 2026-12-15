@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, CheckCircle, AlertTriangle } from 'lucide-react';
 import { clsx } from 'clsx';
 import AppModal from './AppModal';
+import Button from './Button';
 
 /**
  * Hộp thông báo một nút, thay cho alert() của trình duyệt.
@@ -13,10 +14,10 @@ import AppModal from './AppModal';
  * @param {'success'|'error'|'warning'|'info'} type
  */
 const TYPES = {
-    success: { icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-100', button: 'btn-success' },
-    error: { icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-100', button: 'btn-danger' },
-    warning: { icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-100', button: 'btn-primary' },
-    info: { icon: AlertCircle, color: 'text-blue-600', bg: 'bg-blue-100', button: 'btn-primary' },
+    success: { icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-100', button: 'success' },
+    error: { icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-100', button: 'danger' },
+    warning: { icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-100', button: 'primary' },
+    info: { icon: AlertCircle, color: 'text-blue-600', bg: 'bg-blue-100', button: 'primary' },
 };
 
 export default function AlertModal({ isOpen, onClose, title, message, type = 'info' }) {
@@ -34,9 +35,7 @@ export default function AlertModal({ isOpen, onClose, title, message, type = 'in
             sheetOnMobile={false}
             describedById="alert-modal-message"
             footer={(
-                <button type="button" onClick={onClose} className={clsx(config.button, 'btn-md w-full')}>
-                    Đóng
-                </button>
+                <Button look={config.button} onClick={onClose} className="w-full">Đóng</Button>
             )}
         >
             <div className="py-2 text-center">

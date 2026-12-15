@@ -11,14 +11,46 @@ import { ErrorStates } from '../components/ErrorState';
 import DataTable from '../components/DataTable';
 import Avatar from '../components/Avatar';
 import { formatDate } from '../utils/dateUtils';
+import Button from '../components/Button';
 
 const money = (n) => n == null ? '—' : Number(n).toLocaleString('vi-VN');
+
+/** Một khách trong danh sách công nợ ở màn hình nhỏ, kèm tiến độ đã trả. */
+function DebtRow({ item }) {
+    const debt = Number(item.total_debt) || 0;
+    const collected = Number(item.total_collected) || 0;
+    const paidPercent = debt > 0 ? Math.floor((collected / (collected + debt)) * 100) : 100;
+    return (
+        <li>
+            <Link to={`/customers/${item.customer_id}/debt`} className="block px-4 py-3 transition-colors hover:bg-slate-50 active:bg-slate-100">
+                <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 break-words font-semibold leading-snug text-slate-900">{item.customer_name}</span>
+                    {debt > 0
+                        ? <span className="shrink-0 font-bold tabular-nums text-blue-700">{money(debt)}</span>
+                        : <span className="shrink-0 text-[13px] font-semibold text-emerald-700">{item.transaction_count > 0 ? 'Đã trả hết' : 'Chưa có giao dịch'}</span>}
+                </span>
+                {debt > 0 && (
+                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                        <span className="block h-full rounded-full bg-emerald-600" style={{ width: `${paidPercent}%` }} />
+                    </span>
+                )}
+                {item.transaction_count > 0 && (
+                    <span className="mt-1.5 flex justify-between gap-3 text-[13px] tabular-nums text-slate-500">
+                        <span>Đã trả {money(collected)}{debt > 0 && ` (${paidPercent}%)`}</span>
+                        <span className="shrink-0">{item.transaction_count} giao dịch</span>
+                    </span>
+                )}
+            </Link>
+        </li>
+    );
+}
 
 export default function Reports() {
     const navigate = useNavigate();
     const { triggerBatchExport, isBackingUp } = useAuth();
     const [searchTerm, setSearchTerm] = useState('');
-    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [sortConfig, setSortConfig] = useState({ key: 'total_debt', direction: 'desc' });
+    const [showCleared, setShowCleared] = useState(false);
 
     const { data: report, isLoading, error: reportError, refetch } = useQuery({
         queryKey: ['debt-report'],
@@ -81,7 +113,25 @@ export default function Reports() {
         </div>
     );
 
+    const debtors = processedData.filter((item) => item.total_debt > 0);
+    const clearedCount = processedData.length - debtors.length;
+    // Đang tìm thì hiện mọi khách khớp, kể cả khách đã trả hết
+    const listRows = searchTerm || showCleared ? processedData : debtors;
+
     const typeName = (code) => configs?.find((c) => c.code === code)?.name ?? code;
+
+    const emptyState = (
+        <div className="py-8">
+            {searchTerm ? (
+                <EmptyStates.NoResults
+                    action={() => setSearchTerm('')}
+                    actionLabel="Xóa tìm kiếm"
+                />
+            ) : (
+                <EmptyStates.NoReports />
+            )}
+        </div>
+    );
 
     const quickActions = [
         { to: '/transactions', state: { create: true }, icon: Plus, label: 'Giao dịch', tone: 'bg-orange-50 text-amber-800' },
@@ -93,20 +143,15 @@ export default function Reports() {
         <div className="space-y-4 pb-10 animate-in fade-in duration-300 lg:space-y-6">
             <header className="hidden items-center gap-3 lg:flex">
                 <h1 className="flex-1 font-heading text-2xl font-bold text-slate-900">Tổng quan</h1>
-                <button type="button" onClick={() => triggerBatchExport()} disabled={isBackingUp} className="btn-secondary btn-md">
-                    <FileDown size={18} className={isBackingUp ? 'animate-bounce' : ''} />
-                    {isBackingUp ? 'Đang xử lý…' : 'Xuất PDF'}
-                </button>
-                <Link to="/transactions" state={{ create: true }} className="btn-md inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 font-bold text-white hover:bg-blue-700">
-                    <Plus size={18} /> Thêm giao dịch
-                </Link>
+                <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()}>{isBackingUp ? 'Đang xử lý…' : 'Xuất PDF'}</Button>
+                <Button action="add" to="/transactions" state={{ create: true }}>Thêm giao dịch</Button>
             </header>
 
             <section className="grid gap-3 lg:grid-cols-3 lg:gap-4" aria-label="Tổng hợp">
                 <div className="ledger-summary lg:col-span-2">
                     <p className="ledger-caption">Tổng nợ phải thu</p>
                     {summaryLoading && <p role="status" className="mt-2 text-sm text-slate-600">Đang tải số liệu…</p>}
-                    {summaryError && <p role="alert" className="mt-2 text-sm text-red-700">Không tải được số liệu tổng hợp. <button type="button" className="underline min-h-12" onClick={() => retrySummary()}>Thử lại</button></p>}
+                    {summaryError && <p role="alert" className="mt-2 text-sm text-red-700">Không tải được số liệu tổng hợp. <button type="button" className="underline min-h-[var(--tap-min)]" onClick={() => retrySummary()}>Thử lại</button></p>}
                     <p className="ledger-total mt-1">
                         {money(summary?.total_debt)} <span className="text-base font-normal text-slate-600">₫</span>
                     </p>
@@ -160,7 +205,7 @@ export default function Reports() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                         <h2 className="section-kicker">
                             <span className="h-4 w-1 rounded-full bg-blue-600" aria-hidden />
-                            Công nợ theo khách hàng · VND
+                            Công nợ theo khách hàng
                         </h2>
                         <div className="relative w-full sm:w-56 md:w-64">
                             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
@@ -168,7 +213,7 @@ export default function Reports() {
                             </div>
                             <input
                                 type="text"
-                                placeholder="Tìm kiếm khách hàng..."
+                                placeholder="Tìm khách hàng"
                                 className="input-filter input-icon"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -177,105 +222,116 @@ export default function Reports() {
                     </div>
                 </div>
 
-                <DataTable
-                    rows={processedData}
-                    getRowKey={(item) => item.customer_id}
-                    onRowClick={(item) => navigate(`/customers/${item.customer_id}/debt`)}
-                    caption="Công nợ theo khách hàng, nhấp để xem chi tiết"
-                    sort={sortConfig}
-                    onSort={handleSort}
-                    tableMinWidth="min-w-[58rem]"
-                    columns={[
-                        {
-                            id: 'customer_name',
-                            header: 'Khách hàng',
-                            priority: 1,
-                            sortable: true,
-                            cellClassName: 'font-medium text-slate-700',
-                            cell: (item) => item.customer_name,
-                        },
-                        {
-                            id: 'transaction_count',
-                            header: 'Giao dịch',
-                            priority: 3,
-                            align: 'center',
-                            sortable: true,
-                            cell: (item) => <span className="badge-neutral">{item.transaction_count} GD</span>,
-                        },
-                        {
-                            id: 'total_principal',
-                            header: 'Tổng gốc vay',
-                            priority: 3,
-                            align: 'right',
-                            sortable: true,
-                            cellClassName: 'font-mono text-slate-600',
-                            cell: (item) => item.total_principal.toLocaleString('vi-VN'),
-                        },
-                        {
-                            id: 'total_interest',
-                            header: 'Tổng lãi',
-                            priority: 3,
-                            align: 'right',
-                            sortable: true,
-                            cellClassName: 'font-mono text-amber-800 font-medium',
-                            cell: (item) => `+${item.total_interest.toLocaleString('vi-VN')}`,
-                        },
-                        {
-                            id: 'total_collected',
-                            header: 'Đã thanh toán',
-                            priority: 2,
-                            align: 'right',
-                            sortable: true,
-                            cellClassName: 'font-mono text-emerald-700 font-medium',
-                            cell: (item) => item.total_collected?.toLocaleString('vi-VN') || 0,
-                        },
-                        {
-                            id: 'total_debt',
-                            header: 'Còn nợ',
-                            priority: 2,
-                            align: 'right',
-                            sortable: true,
-                            cellClassName: 'font-mono font-semibold text-blue-700',
-                            cell: (item) => item.total_debt.toLocaleString('vi-VN'),
-                        },
-                        {
-                            id: 'status',
-                            header: 'Trạng thái',
-                            priority: 2,
-                            align: 'right',
-                            cellClassName: 'whitespace-nowrap',
-                            headerClassName: 'whitespace-nowrap',
-                            cell: (item) => (item.total_debt > 0 ? (
-                                <span className="badge-warning">
-                                    <ArrowUpRight size={12} /> Đang nợ
-                                </span>
-                            ) : (
-                                <span className="badge-success">
-                                    <ArrowDownRight size={12} /> Hoàn tất
-                                </span>
-                            )),
-                        },
-                    ]}
-                    empty={(
-                        <div className="py-8">
-                            {searchTerm ? (
-                                <EmptyStates.NoResults
-                                    action={() => setSearchTerm('')}
-                                    actionLabel="Xóa tìm kiếm"
-                                />
-                            ) : (
-                                <EmptyStates.NoReports />
+                <div className="lg:hidden">
+                    {processedData.length === 0 ? emptyState : (
+                        <>
+                            {listRows.length > 0
+                                ? <ul className="divide-y divide-slate-100">{listRows.map((item) => <DebtRow key={item.customer_id} item={item} />)}</ul>
+                                : <p className="px-4 py-8 text-center text-sm text-slate-500">Không còn khách nào đang nợ.</p>}
+                            {!searchTerm && clearedCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCleared((v) => !v)}
+                                    aria-expanded={showCleared}
+                                    className="flex min-h-[var(--tap-min)] w-full items-center justify-center border-t border-slate-100 px-4 text-sm font-semibold text-blue-700 hover:bg-slate-50"
+                                >
+                                    {showCleared ? 'Ẩn khách không còn nợ' : `Xem thêm ${clearedCount} khách không còn nợ`}
+                                </button>
                             )}
-                        </div>
+                        </>
                     )}
-                />
+                </div>
+
+                <div className="hidden lg:block">
+                    <DataTable
+                        rows={processedData}
+                        getRowKey={(item) => item.customer_id}
+                        onRowClick={(item) => navigate(`/customers/${item.customer_id}/debt`)}
+                        caption="Công nợ theo khách hàng, nhấp để xem chi tiết"
+                        sort={sortConfig}
+                        onSort={handleSort}
+                        tableMinWidth="min-w-[58rem]"
+                        columns={[
+                            {
+                                id: 'customer_name',
+                                header: 'Khách hàng',
+                                priority: 1,
+                                sortable: true,
+                                cellClassName: 'font-medium text-slate-700',
+                                cell: (item) => item.customer_name,
+                            },
+                            {
+                                id: 'transaction_count',
+                                header: 'Giao dịch',
+                                priority: 3,
+                                align: 'center',
+                                sortable: true,
+                                cell: (item) => <span className="badge-neutral">{item.transaction_count} GD</span>,
+                            },
+                            {
+                                id: 'total_principal',
+                                header: 'Tổng gốc vay',
+                                priority: 3,
+                                align: 'right',
+                                sortable: true,
+                                cellClassName: 'font-mono text-slate-600',
+                                cell: (item) => item.total_principal.toLocaleString('vi-VN'),
+                            },
+                            {
+                                id: 'total_interest',
+                                header: 'Tổng lãi',
+                                priority: 3,
+                                align: 'right',
+                                sortable: true,
+                                cellClassName: 'font-mono text-amber-800 font-medium',
+                                cell: (item) => `+${item.total_interest.toLocaleString('vi-VN')}`,
+                            },
+                            {
+                                id: 'total_collected',
+                                header: 'Đã thanh toán',
+                                priority: 2,
+                                align: 'right',
+                                sortable: true,
+                                cellClassName: 'font-mono text-emerald-700 font-medium',
+                                cell: (item) => item.total_collected?.toLocaleString('vi-VN') || 0,
+                            },
+                            {
+                                id: 'total_debt',
+                                header: 'Còn nợ',
+                                priority: 2,
+                                align: 'right',
+                                sortable: true,
+                                cellClassName: 'font-mono font-semibold text-blue-700',
+                                cell: (item) => item.total_debt.toLocaleString('vi-VN'),
+                            },
+                            {
+                                id: 'status',
+                                header: 'Trạng thái',
+                                priority: 2,
+                                align: 'right',
+                                cellClassName: 'whitespace-nowrap',
+                                headerClassName: 'whitespace-nowrap',
+                                cell: (item) => (item.total_debt > 0 ? (
+                                    <span className="badge-warning">
+                                        <ArrowUpRight size={12} /> Đang nợ
+                                    </span>
+                                ) : (
+                                    <span className="badge-success">
+                                        <ArrowDownRight size={12} /> Hoàn tất
+                                    </span>
+                                )),
+                            },
+                        ]}
+                        empty={emptyState}
+                    />
+                </div>
             </section>
 
             <div className="grid gap-4 lg:grid-cols-3">
                 <section aria-label="Giao dịch gần đây">
                     <div className="mb-2 flex items-center justify-between">
                         <h2 className="font-bold text-slate-900">Giao dịch gần đây</h2>
-                        <Link to="/transactions" className="text-xs font-semibold text-blue-600">Xem tất cả</Link>
+                        <Link to="/transactions" className="tap-expand text-sm font-semibold text-blue-600">Xem tất cả</Link>
                     </div>
                     <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
                         {summary?.recent?.map((tx) => (

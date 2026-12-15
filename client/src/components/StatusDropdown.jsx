@@ -18,7 +18,7 @@ const STATUS_OPTIONS = [
     },
 ];
 
-export default function StatusDropdown({ value, onChange, size = 'md' }) {
+export default function StatusDropdown({ value, onChange }) {
     const id = useId();
     const rootRef = useRef(null);
     const buttonRef = useRef(null);
@@ -31,7 +31,6 @@ export default function StatusDropdown({ value, onChange, size = 'md' }) {
         [value]
     );
 
-    const heightClass = size === 'lg' ? 'h-[60px] md:h-[60px]' : 'h-[54px] md:min-h-[44px]';
 
     const close = () => {
         setOpen(false);
@@ -95,13 +94,7 @@ export default function StatusDropdown({ value, onChange, size = 'md' }) {
             <button
                 ref={buttonRef}
                 type="button"
-                className={clsx(
-                    'w-full select-none rounded-[1.25rem] bg-slate-50 border border-slate-100 shadow-inner',
-                    heightClass,
-                    'pl-11 pr-12 text-base font-medium text-slate-800',
-                    'outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500',
-                    'flex items-center text-left'
-                )}
+                className="select-menu__button select-none pl-11 pr-12 text-left"
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={`${id}-listbox`}

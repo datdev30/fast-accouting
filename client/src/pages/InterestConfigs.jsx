@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getInterestConfigs, createInterestConfig, updateInterestConfig, deleteInterestConfigSecure } from '../services/api';
-import { Plus, Edit2, Trash2, Percent, Tag, Pencil } from 'lucide-react';
+import { Plus, Edit2, Percent, Tag, Pencil } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
@@ -12,6 +12,7 @@ import { getInterestConfigColorScheme } from '../utils/colorSchemes';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
+import Button from '../components/Button';
 
 export default function InterestConfigs() {
     const queryClient = useQueryClient();
@@ -127,7 +128,7 @@ export default function InterestConfigs() {
         <div className="space-y-4 lg:space-y-6">
             {/* Header Section */}
             <div className="space-y-0">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex items-center justify-between gap-3">
                     {/* Left: Title & Subtitle */}
                     <div>
                         <h2 className="section-title">Cấu hình lãi suất</h2>
@@ -135,13 +136,7 @@ export default function InterestConfigs() {
                     </div>
 
                     {/* Right: Create Button */}
-                    <button
-                        onClick={() => { setIsEditing(false); setIsOpen(true); }}
-                        className="btn-primary btn-md w-full whitespace-nowrap shrink-0 sm:w-auto"
-                    >
-                        <Plus size={18} className="shrink-0" />
-                        <span>Thêm cấu hình</span>
-                    </button>
+                    <Button action="add" onClick={() => { setIsEditing(false); setIsOpen(true); }} aria-label="Thêm cấu hình" className="btn-fab" />
                 </div>
             </div>
 
@@ -159,30 +154,16 @@ export default function InterestConfigs() {
                     </div>
                 )}
                 footer={(
-                    <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
-                        <button
-                            type="submit"
-                            form="interest-config-form"
-                            disabled={createMutation.isPending || updateMutation.isPending}
-                            className="btn-primary btn-md flex-1"
-                        >
+                    <div className="modal-actions">
+                        {isEditing && isAdmin && (
+                            <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
+                        )}
+                        <Button action="cancel" onClick={handleClose} />
+                        <Button type="submit" form="interest-config-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
                             {createMutation.isPending || updateMutation.isPending
                                 ? 'Đang xử lý…'
-                                : (isEditing ? 'Lưu thay đổi' : 'Tạo mới quy tắc')}
-                        </button>
-                        <button type="button" onClick={handleClose} className="btn-secondary btn-md flex-1">
-                            Hủy
-                        </button>
-                        {isEditing && isAdmin && (
-                            <button
-                                type="button"
-                                onClick={() => setIsDeleteModalOpen(true)}
-                                className="btn-ghost btn-md text-red-600 hover:text-red-700 sm:mr-auto"
-                            >
-                                <Trash2 size={16} />
-                                Xóa quy tắc
-                            </button>
-                        )}
+                                : (isEditing ? 'Lưu thay đổi' : 'Tạo quy tắc')}
+                        </Button>
                     </div>
                 )}
             >

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import AppModal from './AppModal';
+import Button from './Button';
 
 /**
  * Xác nhận xoá hai bước: cảnh báo → nhập PIN quản trị.
@@ -14,7 +15,7 @@ import AppModal from './AppModal';
  * mặc định mỗi lần mở, không cần effect reset (và không để lại mã PIN đã gõ
  * trong bộ nhớ sau khi đóng).
  */
-const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting }) => {
+const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, children }) => {
     const [pin, setPin] = useState('');
     const [phase, setPhase] = useState('WARNING'); // WARNING -> PIN
     const { showToast } = useToast();
@@ -49,14 +50,11 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting }) => {
                             {warningMessage || 'Hành động này không thể hoàn tác. Bạn có chắc chắn muốn tiếp tục?'}
                         </p>
                     </div>
+                    {children}
 
-                    <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                        <button type="button" onClick={onClose} className="btn-secondary btn-md order-2 flex-1 sm:order-1">
-                            Hủy bỏ
-                        </button>
-                        <button type="button" onClick={() => setPhase('PIN')} className="btn-danger btn-md order-1 flex-1 sm:order-2">
-                            Tiếp tục
-                        </button>
+                    <div className="modal-actions pt-2">
+                        <Button action="cancel" onClick={onClose} />
+                        <Button look="danger" disabled={disabled} onClick={() => setPhase('PIN')}>Tiếp tục</Button>
                     </div>
                 </div>
             ) : (
@@ -81,22 +79,11 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting }) => {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                        <button type="button" onClick={() => setPhase('WARNING')} className="btn-secondary btn-md order-2 flex-1 sm:order-1">
-                            Quay lại
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isDeleting || pin.length < 4}
-                            className="btn-danger btn-md order-1 flex-1 sm:order-2"
-                        >
-                            {isDeleting ? (
-                                <>
-                                    <span className="spinner" />
-                                    Đang xóa…
-                                </>
-                            ) : 'Xác nhận xóa'}
-                        </button>
+                    <div className="modal-actions pt-2">
+                        <Button onClick={() => setPhase('WARNING')}>Quay lại</Button>
+                        <Button type="submit" action="delete" look="danger" loading={isDeleting} disabled={pin.length < 4}>
+                            {isDeleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+                        </Button>
                     </div>
                 </form>
             )}
@@ -104,7 +91,7 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting }) => {
     );
 };
 
-const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMessage, isDeleting }) => (
+const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMessage, isDeleting, disabled, children }) => (
     <AppModal
         isOpen={isOpen}
         onClose={onClose}
@@ -121,7 +108,10 @@ const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMes
             onConfirm={onConfirm}
             warningMessage={warningMessage}
             isDeleting={isDeleting}
-        />
+            disabled={disabled}
+        >
+            {children}
+        </DeleteBody>
     </AppModal>
 );
 

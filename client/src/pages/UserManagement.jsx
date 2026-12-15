@@ -1,20 +1,84 @@
-import React, { useMemo, useState } from 'react';
+import { createElement, useState } from 'react';
 import { clsx } from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createUser, deleteUserSecure, getUsers, updateUser } from '../services/api';
-import { Plus, Pencil, Trash2, User as UserIcon, Shield } from 'lucide-react';
+import { ChevronRight, ShieldCheck, Store } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
-import DataTable from '../components/DataTable';
+import Avatar from '../components/Avatar';
+import { ErrorStates } from '../components/ErrorState';
+import { SkeletonTable } from '../components/SkeletonLoader';
 import AppModal from '../components/AppModal';
+import Button from '../components/Button';
 
-const ROLE_OPTIONS = [
-    { value: 'ADMIN', label: 'ADMIN' },
-    { value: 'SALE', label: 'SALE' }
+const ROLES = [
+    {
+        value: 'ADMIN',
+        label: 'Quản trị viên',
+        summary: 'Toàn quyền: xóa dữ liệu, sửa hoặc hủy lần trả, sao lưu, cấu hình và quản lý người dùng.',
+        icon: ShieldCheck,
+        band: 'bg-blue-700 text-white',
+        badge: 'bg-white/15',
+        muted: 'text-white/85',
+    },
+    {
+        value: 'SALE',
+        label: 'Nhân viên bán hàng',
+        summary: 'Xem và ghi khách hàng, giao dịch, lần trả mới. Không xóa dữ liệu, không vào phần quản trị.',
+        icon: Store,
+        band: 'border-b border-slate-200 bg-slate-100 text-slate-900',
+        badge: 'bg-white text-slate-600',
+        muted: 'text-slate-600',
+    },
 ];
+
+const nameOf = (u) => u.display_name?.trim() || u.username;
+
+/** Khung một vai trò: quyền được làm gì và những ai đang giữ. Bấm vào một người để sửa. */
+function RolePanel({ role, users, currentUsername, onEdit }) {
+    const Icon = role.icon;
+    return (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label={role.label}>
+            <div className={clsx('flex gap-3 p-4 lg:px-5', role.band)}>
+                <span className={clsx('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', role.badge)}><Icon size={22} aria-hidden /></span>
+                <div className="min-w-0">
+                    <h3 className="font-heading font-bold">{role.label} <span className="tabular-nums">({users.length})</span></h3>
+                    <p className={clsx('mt-0.5 text-[13px] leading-relaxed lg:min-h-[2lh]', role.muted)}>{role.summary}</p>
+                </div>
+            </div>
+            {users.length === 0 ? (
+                <p className="p-5 text-center text-sm text-slate-500">Chưa có ai giữ vai trò này</p>
+            ) : (
+                <ul className="divide-y divide-slate-100">
+                    {users.map((u) => (
+                        <li key={u._id}>
+                            <button
+                                type="button"
+                                onClick={() => onEdit(u)}
+                                aria-label={`Sửa ${nameOf(u)}`}
+                                className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 lg:px-5"
+                            >
+                                <Avatar name={nameOf(u)} className="h-11 w-11 rounded-xl font-heading text-sm" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span className="break-words font-semibold text-slate-900">{nameOf(u)}</span>
+                                        {u.username === currentUsername && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">Đang đăng nhập</span>}
+                                        {u.legacy_password && <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Mật khẩu kiểu cũ, nên đặt lại</span>}
+                                    </span>
+                                    <span className="block break-all text-[13px] text-slate-500">@{u.username}</span>
+                                </span>
+                                <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
 
 export default function UserManagement() {
     const { user } = useAuth();
@@ -23,7 +87,7 @@ export default function UserManagement() {
 
     const isAdmin = user?.role === 'ADMIN';
 
-    const { data: users, isLoading } = useQuery({
+    const { data: users, isLoading, error, refetch } = useQuery({
         queryKey: ['users'],
         queryFn: getUsers,
         enabled: isAdmin
@@ -43,11 +107,6 @@ export default function UserManagement() {
         pin: ''
     });
 
-    const selectedUserTitle = useMemo(() => {
-        const name = (formData.display_name || formData.username || '').trim();
-        return name || 'User';
-    }, [formData.display_name, formData.username]);
-
     // Define handleClose before mutations that use it
     const handleClose = () => {
         setIsOpen(false);
@@ -60,7 +119,7 @@ export default function UserManagement() {
         onSuccess: () => {
             queryClient.invalidateQueries(['users']);
             handleClose();
-            showToast('Thành công', 'Đã tạo user mới', 'success');
+            showToast('Thành công', 'Đã tạo người dùng', 'success');
         },
         onError: (err) => {
             showToast('Lỗi', getApiErrorMessage(err, 'Tạo tài khoản người dùng'), 'error');
@@ -72,7 +131,7 @@ export default function UserManagement() {
         onSuccess: () => {
             queryClient.invalidateQueries(['users']);
             handleClose();
-            showToast('Thành công', 'Đã cập nhật user', 'success');
+            showToast('Thành công', 'Đã cập nhật người dùng', 'success');
         },
         onError: (err) => {
             showToast('Lỗi', getApiErrorMessage(err, 'Cập nhật tài khoản người dùng'), 'error');
@@ -85,7 +144,7 @@ export default function UserManagement() {
             queryClient.invalidateQueries(['users']);
             setIsDeleteModalOpen(false);
             handleClose();
-            showToast('Thành công', 'Đã xóa user', 'success');
+            showToast('Thành công', 'Đã xóa người dùng', 'success');
         },
         onError: (err) => {
             showToast('Lỗi', getApiErrorMessage(err, 'Xóa tài khoản người dùng'), 'error');
@@ -115,7 +174,7 @@ export default function UserManagement() {
         e.preventDefault();
 
         if (!isAdmin) {
-            showToast('Không có quyền', 'Chỉ ADMIN mới được quản lý user', 'error');
+            showToast('Không có quyền', 'Chỉ ADMIN mới được quản lý người dùng', 'error');
             return;
         }
 
@@ -123,15 +182,15 @@ export default function UserManagement() {
             // Validate username
             const username = formData.username?.trim() || '';
             if (!username) {
-                showToast('Thiếu thông tin', 'Username là bắt buộc', 'error');
+                showToast('Thiếu thông tin', 'Tên đăng nhập là bắt buộc', 'error');
                 return;
             }
             if (username.length < 3 || username.length > 30) {
-                showToast('Lỗi', 'Username phải từ 3-30 ký tự', 'error');
+                showToast('Lỗi', 'Tên đăng nhập phải từ 3-30 ký tự', 'error');
                 return;
             }
             if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-                showToast('Lỗi', 'Username chỉ được chứa chữ, số và dấu gạch dưới', 'error');
+                showToast('Lỗi', 'Tên đăng nhập chỉ được chứa chữ, số và dấu gạch dưới', 'error');
                 return;
             }
 
@@ -141,8 +200,8 @@ export default function UserManagement() {
                 showToast('Thiếu thông tin', 'Mật khẩu là bắt buộc', 'error');
                 return;
             }
-            if (password.length < 4) {
-                showToast('Lỗi', 'Mật khẩu phải có ít nhất 4 ký tự', 'error');
+            if (password.length < 6) {
+                showToast('Lỗi', 'Mật khẩu phải có ít nhất 6 ký tự', 'error');
                 return;
             }
 
@@ -167,8 +226,8 @@ export default function UserManagement() {
 
         // Validate password if provided
         if (formData.password) {
-            if (formData.password.length < 4) {
-                showToast('Lỗi', 'Mật khẩu phải có ít nhất 4 ký tự', 'error');
+            if (formData.password.length < 6) {
+                showToast('Lỗi', 'Mật khẩu phải có ít nhất 6 ký tự', 'error');
                 return;
             }
         }
@@ -202,219 +261,107 @@ export default function UserManagement() {
         return <Navigate to="/overview" replace />;
     }
 
-    if (isLoading) {
-        return <div className="p-4 text-sm text-slate-500">Đang tải...</div>;
-    }
+    const field = (name) => ({
+        id: `user-${name}`,
+        className: 'input',
+        value: formData[name],
+        onChange: (e) => setFormData((s) => ({ ...s, [name]: e.target.value })),
+    });
 
     return (
         <div className="space-y-4 lg:space-y-5">
-            {/* Header Section */}
-            <div className="space-y-0">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                    {/* Left: Title & Subtitle */}
-                    <div>
-                        <h2 className="section-title">Quản lý user</h2>
-                        <p className="section-subtitle mt-1">Tạo và phân quyền user (SALE/ADMIN)</p>
-                    </div>
-
-                    {/* Right: Create Button */}
-                    <button
-                        onClick={openCreate}
-                        className="btn-primary btn-md whitespace-nowrap shrink-0"
-                    >
-                        <Plus size={18} className="shrink-0" />
-                        <span>Thêm user</span>
-                    </button>
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <h2 className="section-title">Người dùng</h2>
+                    <p className="section-subtitle mt-1">Bấm vào một người để sửa thông tin, đổi vai trò hoặc đặt lại mật khẩu</p>
                 </div>
+                <Button action="add" onClick={openCreate} aria-label="Thêm người dùng" className="btn-fab" />
             </div>
 
-            <div className="card rounded-2xl p-0 overflow-hidden">
-                <DataTable
-                    rows={users || []}
-                    getRowKey={(u) => u._id}
-                    caption="Danh sách người dùng và phân quyền"
-                    columns={[
-                        {
-                            id: 'username',
-                            header: 'User',
-                            priority: 1,
-                            cell: (u) => (
-                                <div className="flex items-center gap-3">
-                                    <div className="flex-none w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                                        <UserIcon size={20} />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <div className="font-bold text-slate-800 text-sm break-all">{u.username}</div>
-                                        {u.display_name ? (
-                                            <div className="text-xs font-medium text-slate-500 break-words md:hidden">{u.display_name}</div>
-                                        ) : null}
-                                        {u.legacy_password ? (
-                                            <div className="text-[13px] font-bold text-amber-600  bg-amber-50 px-1.5 py-0.5 rounded-md mt-1 w-fit">Legacy</div>
-                                        ) : null}
-                                    </div>
-                                </div>
-                            ),
-                        },
-                        {
-                            id: 'display_name',
-                            header: 'Display name',
-                            priority: 2,
-                            cardHidden: true,
-                            cellClassName: 'text-slate-600 font-medium',
-                            cell: (u) => u.display_name || '—',
-                        },
-                        {
-                            id: 'role',
-                            header: 'Role',
-                            priority: 2,
-                            cardAside: true,
-                            cell: (u) => (
-                                <span className={clsx(
-                                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border",
-                                    u.role === 'ADMIN'
-                                        ? 'bg-purple-50 text-purple-700 border-purple-100'
-                                        : 'bg-slate-100 text-slate-600 border-slate-200'
-                                )}>
-                                    <Shield size={12} />
-                                    {u.role || 'SALE'}
-                                </span>
-                            ),
-                        },
-                        {
-                            id: 'actions',
-                            header: 'Thao tác',
-                            priority: 2,
-                            align: 'right',
-                            cardFullWidth: true,
-                            cell: (u) => (
-                                <div className="flex items-center justify-end gap-2">
-                                    <button
-                                        className="p-1.5 min-w-[var(--tap-min)] min-h-[var(--tap-min)] flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
-                                        onClick={() => openEdit(u)}
-                                        title="Sửa"
-                                        aria-label={`Sửa ${u.username}`}
-                                    >
-                                        <Pencil size={18} />
-                                    </button>
-                                    <button
-                                        className="p-1.5 min-w-[var(--tap-min)] min-h-[var(--tap-min)] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                        onClick={() => { openEdit(u); setIsDeleteModalOpen(true); }}
-                                        title="Xóa"
-                                        aria-label={`Xóa ${u.username}`}
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
-                                </div>
-                            ),
-                        },
-                    ]}
-                    empty={(
-                        <div className="text-center text-slate-400 py-8">
-                            <div className="flex flex-col items-center gap-3">
-                                <div className="w-12 h-12 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center">
-                                    <UserIcon size={24} />
-                                </div>
-                                <p className="font-medium">Chưa có người dùng nào</p>
-                            </div>
-                        </div>
-                    )}
-                />
-            </div>
+            {error ? (
+                <ErrorStates.Network onRetry={refetch} error={error} showDetails={true} />
+            ) : isLoading ? (
+                <SkeletonTable rows={4} columns={2} />
+            ) : (
+                <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
+                    {ROLES.map((role) => (
+                        <RolePanel
+                            key={role.value}
+                            role={role}
+                            users={(users ?? []).filter((u) => (u.role || 'SALE') === role.value)}
+                            currentUsername={user.username}
+                            onEdit={openEdit}
+                        />
+                    ))}
+                </div>
+            )}
 
             <AppModal
                 isOpen={isOpen}
                 onClose={handleClose}
-                size="lg"
-                title={isEditing ? 'Cập nhật user' : 'Thêm user'}
+                size="2xl"
+                title={isEditing ? 'Sửa người dùng' : 'Thêm người dùng'}
+                icon={isEditing && <Avatar name={formData.display_name || formData.username} className="h-10 w-10 rounded-xl font-heading text-sm" />}
                 footer={(
-                    <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="modal-actions">
                         {isEditing ? (
-                            <button
-                                type="button"
-                                className="btn-ghost btn-md text-red-600 hover:text-red-700"
-                                onClick={() => setIsDeleteModalOpen(true)}
-                            >
-                                <Trash2 size={18} />
-                                Xóa user
-                            </button>
-                        ) : <span />}
-                        <div className="flex gap-2">
-                            <button type="button" className="btn-secondary btn-md flex-1 sm:flex-none" onClick={handleClose}>
-                                Huỷ
-                            </button>
+                            <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
+                        ) : null}
+                            <Button action="cancel" onClick={handleClose} />
                             {/* Nút submit nằm NGOÀI <form> nhưng vẫn gửi được nhờ thuộc tính form=,
                                 nhờ vậy chân modal dính đáy trong khi thân vẫn cuộn. */}
-                            <button
-                                type="submit"
-                                form="user-form"
-                                className="btn-primary btn-md flex-1 sm:flex-none"
-                                disabled={createMutation.isPending || updateMutation.isPending}
-                            >
-                                {isEditing ? 'Lưu thay đổi' : 'Tạo user'}
-                            </button>
-                        </div>
+                            <Button type="submit" form="user-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
+                                {isEditing ? 'Lưu thay đổi' : 'Tạo người dùng'}
+                            </Button>
                     </div>
                 )}
             >
-                <p className="mb-3 text-xs text-slate-500">{selectedUserTitle}</p>
-                <form id="user-form" onSubmit={handleSubmit} className="space-y-3">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <form id="user-form" onSubmit={handleSubmit} className="space-y-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="label">Username</label>
-                            <input
-                                className="input"
-                                value={formData.username}
-                                onChange={(e) => setFormData((s) => ({ ...s, username: e.target.value }))}
-                                disabled={isEditing}
-                                placeholder="vd: admin2"
-                            />
+                            <label className="field-label" htmlFor="user-username">Tên đăng nhập</label>
+                            <input {...field('username')} disabled={isEditing} autoComplete="off" autoCapitalize="none" placeholder="vd: thanhcong" />
                         </div>
                         <div>
-                            <label className="label">Role</label>
-                            <select
-                                className="input"
-                                value={formData.role}
-                                onChange={(e) => setFormData((s) => ({ ...s, role: e.target.value }))}
-                            >
-                                {ROLE_OPTIONS.map((r) => (
-                                    <option key={r.value} value={r.value}>{r.label}</option>
-                                ))}
-                            </select>
+                            <label className="field-label" htmlFor="user-display_name">Tên hiển thị</label>
+                            <input {...field('display_name')} placeholder="vd: Thành Công" />
                         </div>
                     </div>
 
-                    <div>
-                        <label className="label">Display name</label>
-                        <input
-                            className="input"
-                            value={formData.display_name}
-                            onChange={(e) => setFormData((s) => ({ ...s, display_name: e.target.value }))}
-                            placeholder="vd: Thành Công"
-                        />
-                    </div>
+                    <fieldset>
+                        <legend className="field-label">Vai trò</legend>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {ROLES.map(({ value, label, summary, icon }) => (
+                                <label
+                                    key={value}
+                                    className="cursor-pointer rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-slate-300 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/40"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="role"
+                                        value={value}
+                                        checked={formData.role === value}
+                                        onChange={() => setFormData((s) => ({ ...s, role: value }))}
+                                        className="sr-only"
+                                    />
+                                    <span className={clsx('flex items-center gap-2 font-semibold', formData.role === value ? 'text-blue-700' : 'text-slate-900')}>
+                                        {createElement(icon, { size: 18, className: 'shrink-0', 'aria-hidden': true })} {label}
+                                    </span>
+                                    <span className="mt-1 block text-[13px] leading-relaxed text-slate-600">{summary}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
 
-                    <div>
-                        <label className="label">{isEditing ? 'Đặt lại mật khẩu (tuỳ chọn)' : 'Mật khẩu'}</label>
-                        <input
-                            type="password"
-                            className="input"
-                            value={formData.password}
-                            onChange={(e) => setFormData((s) => ({ ...s, password: e.target.value }))}
-                            placeholder={isEditing ? 'Để trống nếu không đổi' : 'Nhập mật khẩu'}
-                        />
-                    </div>
-
-                    <div>
-                        <label className="label">{isEditing ? 'Đặt lại mã PIN (tuỳ chọn)' : 'Mã PIN (để xóa/xác thực)'}</label>
-                        <input
-                            type="password"
-                            className="input"
-                            value={formData.pin}
-                            onChange={(e) => setFormData((s) => ({ ...s, pin: e.target.value }))}
-                            placeholder={isEditing ? 'Để trống nếu không đổi' : 'Nhập mã PIN'}
-                            maxLength={6}
-                            inputMode="numeric"
-                        />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label className="field-label" htmlFor="user-password">{isEditing ? 'Mật khẩu mới' : 'Mật khẩu'}</label>
+                            <input {...field('password')} type="password" autoComplete="new-password" placeholder={isEditing ? 'Để trống nếu không đổi' : 'Ít nhất 6 ký tự'} />
+                        </div>
+                        <div>
+                            <label className="field-label" htmlFor="user-pin">{isEditing ? 'Mã PIN mới' : 'Mã PIN'}</label>
+                            <input {...field('pin')} type="password" autoComplete="off" inputMode="numeric" maxLength={4} placeholder={isEditing ? 'Để trống nếu không đổi' : '4 chữ số, dùng khi xác nhận'} />
+                        </div>
                     </div>
                 </form>
             </AppModal>
@@ -423,8 +370,9 @@ export default function UserManagement() {
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
                 onConfirm={handleDeleteConfirm}
-                title="Xác nhận xóa"
-                message="Nhập mã PIN Admin để xóa user này."
+                title="Xóa người dùng"
+                warningMessage={`Xóa tài khoản ${formData.display_name || formData.username}? Người này sẽ không đăng nhập được nữa.`}
+                isDeleting={deleteMutation.isPending}
             />
         </div>
     );

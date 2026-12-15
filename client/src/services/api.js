@@ -110,6 +110,13 @@ export const uploadTransactionImage = (id, file) => {
     return api.post(`/transactions/${id}/image`, formData).then(res => res.data);
 };
 
+// Khách trả một phần nợ
+export const getPayments = (customerId) => api.get('/payments', { params: { customer_id: customerId } }).then(res => res.data);
+export const previewPayment = (data) => api.post('/payments/preview', data).then(res => res.data);
+export const createPayment = (data) => api.post('/payments', data).then(res => res.data);
+export const previewVoidPayment = (id) => api.post('/payments/void/preview', { id }).then(res => res.data);
+export const voidPayment = (data) => api.post('/payments/void', data).then(res => res.data);
+
 export const getDebtReport = () => api.get('/transactions/reports/debt').then(res => res.data);
 export const getOverviewSummary = () => api.get('/transactions/reports/summary').then(res => res.data);
 export const batchExportReports = () => api.post('/reports/batch-export').then(res => res.data);

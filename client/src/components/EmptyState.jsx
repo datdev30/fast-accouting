@@ -1,4 +1,5 @@
 import React from 'react';
+import Button from './Button';
 
 /**
  * EmptyState Component
@@ -32,21 +33,11 @@ const EmptyState = ({
             {(action || secondaryAction) && (
                 <div className="flex items-center gap-3">
                     {action && (
-                        <button
-                            onClick={action}
-                            className="btn-primary btn-md"
-                        >
-                            {actionLabel || 'Bắt đầu'}
-                        </button>
+                        <Button look="primary" onClick={action}>{actionLabel || 'Bắt đầu'}</Button>
                     )}
 
                     {secondaryAction && (
-                        <button
-                            onClick={secondaryAction}
-                            className="btn-secondary btn-md"
-                        >
-                            {secondaryActionLabel || 'Tìm hiểu thêm'}
-                        </button>
+                        <Button onClick={secondaryAction}>{secondaryActionLabel || 'Tìm hiểu thêm'}</Button>
                     )}
                 </div>
             )}

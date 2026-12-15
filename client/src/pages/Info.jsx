@@ -1,22 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import {
-    Info as InfoIcon,
-    Save,
-    X,
-    Pencil,
-    Calendar,
-    User,
-    ShieldCheck,
-    Tag,
-} from 'lucide-react';
+import { Info as InfoIcon, Calendar, User, ShieldCheck, Tag } from 'lucide-react';
 import { getAppInfo, updateAppInfo } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatDate } from '../utils/dateUtils';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import AppBrandLogo from '../components/AppBrandLogo';
+import Button from '../components/Button';
 
 export default function Info() {
     const { user } = useAuth();
@@ -107,7 +99,7 @@ export default function Info() {
     return (
         <div className="info-page mx-auto max-w-3xl space-y-5 pb-10 animate-in fade-in duration-300">
             {/* Tiêu đề + thao tác */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 gap-3 sm:gap-4">
                     <div
                         className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white p-1.5 shadow-md sm:flex"
@@ -122,37 +114,14 @@ export default function Info() {
                     </div>
                 </div>
                 {isAdmin && (
-                    <div className="flex shrink-0 gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
+                    <div className="flex shrink-0 gap-2">
                         {isEditing ? (
                             <>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEditing(false)}
-                                    className="btn-secondary btn-md"
-                                    disabled={updateMutation.isPending}
-                                >
-                                    <X size={16} className="shrink-0" />
-                                    Huỷ
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleSave}
-                                    className="btn-primary btn-md"
-                                    disabled={updateMutation.isPending}
-                                >
-                                    {updateMutation.isPending ? (
-                                        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                                    ) : (
-                                        <Save size={16} className="shrink-0" />
-                                    )}
-                                    Lưu
-                                </button>
+                                <Button action="cancel" onClick={() => setIsEditing(false)} disabled={updateMutation.isPending} />
+                                <Button action="save" onClick={handleSave} loading={updateMutation.isPending}>{updateMutation.isPending ? 'Đang lưu…' : 'Lưu'}</Button>
                             </>
                         ) : (
-                            <button type="button" onClick={() => setIsEditing(true)} className="btn-secondary btn-md">
-                                <Pencil size={16} className="shrink-0" />
-                                Chỉnh sửa
-                            </button>
+                            <Button action="edit" onClick={() => setIsEditing(true)} />
                         )}
                     </div>
                 )}

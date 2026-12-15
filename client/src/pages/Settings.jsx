@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings as SettingsIcon, Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, Check, ExternalLink, Loader2, AlertCircle, Save, CalendarRange } from 'lucide-react';
+import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkingYear } from '../context/WorkingYearContext';
 import SelectMenu from '../components/SelectMenu';
@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { getDriveOAuthRefreshToken, updateDriveOAuthRefreshToken, getDriveOAuthGenerateUrl, handleDriveOAuthCallback } from '../services/api';
 import { clsx } from 'clsx';
+import Button from '../components/Button';
 
 const SettingLink = ({ to, icon: Icon, label, desc }) => (
     <Link
@@ -203,7 +204,8 @@ export default function Settings() {
                                 </label>
                                 <button
                                     onClick={() => setShowToken(!showToken)}
-                                    className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                                    aria-label={showToken ? 'Ẩn token' : 'Hiện token'}
+                                    className="icon-btn"
                                 >
                                     {showToken ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </button>
@@ -217,7 +219,8 @@ export default function Settings() {
                                 />
                                 <button
                                     onClick={() => handleCopyToken(tokenData.refresh_token_masked)}
-                                    className="p-2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                                    aria-label="Sao chép token"
+                                    className="icon-btn"
                                     title="Copy"
                                 >
                                     <Copy size={16} />
@@ -258,18 +261,7 @@ export default function Settings() {
                                 placeholder="Dán refresh token vào đây..."
                                 className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                             />
-                            <button
-                                onClick={handleSaveManualToken}
-                                disabled={updateMutation.isPending || !manualToken.trim()}
-                                className="btn-primary btn-md"
-                            >
-                                {updateMutation.isPending ? (
-                                    <Loader2 size={16} className="animate-spin" />
-                                ) : (
-                                    <Save size={16} />
-                                )}
-                                Lưu
-                            </button>
+                            <Button action="save" onClick={handleSaveManualToken} loading={updateMutation.isPending} disabled={!manualToken.trim()} />
                         </div>
                     </div>
 
@@ -280,23 +272,9 @@ export default function Settings() {
                         </label>
                         
                         {!oauthUrl ? (
-                            <button
-                                onClick={handleGenerateToken}
-                                disabled={generateUrlMutation.isPending}
-                                className="btn-secondary btn-md w-full"
-                            >
-                                {generateUrlMutation.isPending ? (
-                                    <>
-                                        <Loader2 size={16} className="animate-spin" />
-                                        Đang tạo URL...
-                                    </>
-                                ) : (
-                                    <>
-                                        <ExternalLink size={16} />
-                                        Tạo OAuth URL
-                                    </>
-                                )}
-                            </button>
+                            <Button icon={ExternalLink} onClick={handleGenerateToken} loading={generateUrlMutation.isPending} className="w-full">
+                                {generateUrlMutation.isPending ? 'Đang tạo URL...' : 'Tạo OAuth URL'}
+                            </Button>
                         ) : (
                             <div className="space-y-3">
                                 <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
@@ -324,30 +302,18 @@ export default function Settings() {
                                             placeholder="Dán authorization code..."
                                             className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         />
-                                        <button
-                                            onClick={handleProcessCallback}
-                                            disabled={callbackMutation.isPending || !oauthCode.trim()}
-                                            className="btn-primary btn-md"
-                                        >
-                                            {callbackMutation.isPending ? (
-                                                <Loader2 size={16} className="animate-spin" />
-                                            ) : (
-                                                <Check size={16} />
-                                            )}
-                                            Xử lý
-                                        </button>
+                                        <Button action="save" onClick={handleProcessCallback} loading={callbackMutation.isPending} disabled={!oauthCode.trim()}>Xử lý</Button>
                                     </div>
                                 </div>
 
-                                <button
+                                <Button
+                                    action="cancel"
                                     onClick={() => {
                                         setOAuthUrl(null);
                                         setOAuthCode('');
                                     }}
-                                    className="btn-secondary btn-md w-full"
-                                >
-                                    Hủy
-                                </button>
+                                    className="w-full"
+                                />
                             </div>
                         )}
                     </div>
@@ -358,12 +324,12 @@ export default function Settings() {
             <div className="pt-4">
                 <button
                     onClick={handleLogout}
-                    className="flex items-center gap-4 w-full p-4 rounded-xl bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 transition-all group cursor-pointer"
+                    className="flex items-center gap-3 w-full p-3 rounded-lg bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 transition-all group cursor-pointer"
                 >
-                    <div className="w-12 h-12 rounded-xl bg-red-50 text-red-500 flex items-center justify-center">
-                        <LogOut size={24} />
+                    <div className="w-10 h-10 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
+                        <LogOut size={20} />
                     </div>
-                    <span className="font-semibold text-red-600">Đăng xuất</span>
+                    <span className="text-sm font-semibold text-red-600">Đăng xuất</span>
                 </button>
             </div>
         </div>

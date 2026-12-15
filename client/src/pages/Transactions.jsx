@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Plus, Edit2, Search, Calendar, Tag, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Trash2, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -22,6 +22,8 @@ import { handleComboboxKeyboard } from '../utils/keyboardNav';
 import Avatar from '../components/Avatar';
 import TxStatusBadge from '../components/TxStatusBadge';
 import AppModal from '../components/AppModal';
+import Button from '../components/Button';
+import { interestPeriod, txBalance } from '../utils/txBalance';
 
 /** id khi API trả `id` hoặc `_id` */
 function getCustomerKey(c) {
@@ -38,16 +40,6 @@ function findCustomerById(customers, rawId) {
 function resolveCustomerName(customers, tx) {
     const cid = tx.customer_id ?? tx.customer?.id ?? tx.customer;
     return findCustomerById(customers, cid)?.name ?? 'Không xác định';
-}
-
-/** Gốc / lãi / tổng an toàn khi API trả số dạng chuỗi */
-function parseTxAmounts(tx) {
-    const principal = Number(tx?.amount);
-    const p = Number.isFinite(principal) ? principal : 0;
-    const calc = tx?.interest_calculation;
-    const interestNum = Number(calc?.rounded_interest);
-    const interest = Number.isFinite(interestNum) && interestNum > 0 ? interestNum : 0;
-    return { principal: p, interest, total: p + interest, calc };
 }
 
 const TX_PAGE_SIZE_STORAGE_KEY = 'fa-transactions-page-size';
@@ -68,6 +60,7 @@ export default function Transactions() {
     const { showToast } = useToast();
     const { user, triggerBatchExport, isBackingUp } = useAuth();
     const isAdmin = user?.role === 'ADMIN';
+    const listRef = useRef(null);
     const location = useLocation();
     const navigate = useNavigate();
     // Lối tắt "Giao dịch" ở trang Tổng quan mở thẳng form tạo mới
@@ -258,7 +251,7 @@ export default function Transactions() {
             if (groups.at(-1)?.key !== key) groups.push({ key, items: [], total: 0 });
             const g = groups.at(-1);
             g.items.push(tx);
-            g.total += parseTxAmounts(tx).total;
+            g.total += txBalance(tx).total;
         }
         return groups;
     }, [paginatedTransactions]);
@@ -829,20 +822,14 @@ export default function Transactions() {
         setIsOpen(true);
     };
 
+    /** Sang trang khác và cuộn về đầu danh sách, vì nút chuyển trang nằm ở cuối. */
+    const goToPage = (page) => {
+        setTxPage(page);
+        listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+
     return (
         <div className="space-y-4 lg:space-y-6">
-            {/* Điện thoại: nút nổi thay cho nút "Tạo giao dịch" ở header, nằm trên bottom tab */}
-            {!isOpen && (
-                <button
-                    type="button"
-                    onClick={openCreate}
-                    aria-label="Tạo giao dịch"
-                    className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm active:bg-blue-700 md:hidden"
-                    style={{ bottom: 'calc(var(--tabbar-h) + 1rem)' }}
-                >
-                    <Plus size={24} />
-                </button>
-            )}
             <AlertModal
                 isOpen={alertState.isOpen}
                 onClose={() => setAlertState({ ...alertState, isOpen: false })}
@@ -856,17 +843,8 @@ export default function Transactions() {
                     {/* Row 1: Title & Subtitle & Create Button */}
                     <div className="flex items-center gap-3">
                         <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Giao dịch</h1>
-                        <button type="button" onClick={() => triggerBatchExport()} disabled={isBackingUp} className="btn-secondary btn-md hidden lg:inline-flex">
-                            <FileDown size={18} className={isBackingUp ? 'animate-bounce' : ''} />
-                            Xuất PDF
-                        </button>
-                        <button
-                            onClick={openCreate}
-                            className="btn-md hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 font-bold text-white hover:bg-blue-700 md:inline-flex"
-                        >
-                            <Plus size={18} className="shrink-0" />
-                            <span>Thêm</span>
-                        </button>
+                        <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden">Xuất PDF</Button>
+                        <Button action="add" onClick={openCreate} aria-label="Thêm giao dịch" className="btn-fab" />
                     </div>
 
                     {/* Row 2: Customer Search */}
@@ -899,7 +877,7 @@ export default function Transactions() {
                                         setSelectedCustomerId('');
                                         setHighlightedFilterIndex(-1);
                                     }}
-                                    className="filter-clear-btn absolute right-1 top-1/2 h-10 w-10 -translate-y-1/2"
+                                    className="filter-clear-btn absolute right-0 top-1/2 -translate-y-1/2"
                                     aria-label="Xóa tìm kiếm"
                                 >
                                     <X size={18} />
@@ -950,7 +928,7 @@ export default function Transactions() {
                         </div>
                     </div>
 
-                    <div className="-mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0" role="group" aria-label="Bộ lọc" style={{ scrollbarWidth: 'none' }}>
+                    <div className="-mx-3 -my-1.5 flex gap-2 overflow-x-auto px-3 py-1.5 sm:mx-0 sm:px-0" role="group" aria-label="Bộ lọc" style={{ scrollbarWidth: 'none' }}>
                         <DateRangeFilter
                             startDate={startDate}
                             endDate={endDate}
@@ -965,12 +943,7 @@ export default function Transactions() {
                                 type="button"
                                 onClick={() => setStatusFilter(key)}
                                 aria-pressed={statusFilter === key}
-                                className={clsx(
-                                    'min-h-[var(--tap-min)] shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors',
-                                    statusFilter === key
-                                        ? 'border-blue-600 bg-blue-600 text-white'
-                                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                                )}
+                                className="chip"
                             >
                                 {label} · {statusCounts[key]}
                             </button>
@@ -1011,13 +984,9 @@ export default function Transactions() {
                                     placeholder="SĐT, Địa chỉ..."
                                 />
                             </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setIsQuickCreateOpen(false)} className="btn-secondary btn-md">
-                                    Hủy
-                                </button>
-                                <button type="submit" className="btn-primary btn-md">
-                                    Lưu
-                                </button>
+                            <div className="modal-actions pt-2">
+                                <Button action="cancel" onClick={() => setIsQuickCreateOpen(false)} />
+                                <Button type="submit" action="save" />
                             </div>
                         </form>
                     </div>
@@ -1028,38 +997,32 @@ export default function Transactions() {
                 <div className="modal-overlay modal-overlay--sheet">
                     <div
                         ref={txModalRef}
-                        className="modal-content max-w-2xl animate-in fade-in zoom-in duration-300"
+                        className="modal-content max-w-md animate-in lg:max-w-4xl fade-in zoom-in duration-300"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="tx-modal-title"
                     >
-                        <div aria-hidden className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
-                        <div className="flex items-center justify-between gap-3 px-4 py-2 sm:border-b sm:border-slate-100 sm:p-5">
-                            <h2 id="tx-modal-title" className="font-heading text-lg font-bold text-slate-900">
+                        <div className="modal-header">
+                            <h2 id="tx-modal-title" className="text-lg font-bold text-slate-900">
                                 {editingId ? 'Sửa giao dịch' : 'Giao dịch mới'}
                             </h2>
-                            <button
-                                type="button"
-                                onClick={handleClose}
-                                aria-label="Đóng"
-                                className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-                            >
+                            <button type="button" onClick={handleClose} aria-label="Đóng" className="icon-btn">
                                 <X size={20} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-                            <div className="flex-1 overflow-y-auto p-5 custom-scrollbar min-h-0">
-                                <div className="space-y-4">
-                                    <div className="rounded-2xl bg-slate-50 px-3 py-3 text-center">
-                                        <label htmlFor="tx-amount" className="block text-[13px] font-bold  text-slate-400">Số tiền</label>
-                                        <div className="mt-1 flex items-baseline justify-center">
+                        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto lg:grid lg:min-h-[min(28rem,calc(90dvh-10rem))] lg:grid-cols-[5fr_6fr]">
+                                <div className="flex flex-col lg:border-r lg:border-slate-200">
+                                    <div className={clsx('px-5 py-5 text-center text-white transition-colors lg:flex lg:flex-1 lg:flex-col lg:justify-center', editingId && formData.status === 'PAID' ? 'bg-emerald-700' : 'bg-blue-700')}>
+                                        <label htmlFor="tx-amount" className="block font-semibold !text-white">Số tiền gốc</label>
+                                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-white/30 px-2 focus-within:border-white">
                                             <input
                                                 id="tx-amount"
                                                 type="text"
                                                 inputMode="numeric"
                                                 required
-                                                className="min-w-0 max-w-full bg-transparent text-center font-mono text-3xl font-bold tabular-nums text-slate-900 outline-none placeholder:text-slate-300"
+                                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-white caret-white lg:text-4xl !outline-none placeholder:text-white/60"
                                                 style={{ width: `${(formData.amount ? Number(formData.amount).toLocaleString('vi-VN').length : 1) + 1}ch` }}
                                                 value={formData.amount ? Number(formData.amount).toLocaleString('vi-VN') : ''}
                                                 onChange={e => {
@@ -1068,17 +1031,17 @@ export default function Transactions() {
                                                 }}
                                                 placeholder="0"
                                             />
-                                            <span className="shrink-0 text-xl text-slate-400">₫</span>
+                                            <span className="shrink-0 text-2xl font-bold text-white/85">₫</span>
                                         </div>
                                         {Number(formData.amount) > 0 && (
-                                            <p className="mt-1 text-xs italic text-slate-500">{readMoney(Number(formData.amount))}</p>
+                                            <p className="mt-2 text-[13px] text-white/85">{readMoney(Number(formData.amount))}</p>
                                         )}
                                         <div className="mt-3 flex flex-wrap justify-center gap-2">
                                             {[['+1tr', 1_000_000], ['+5tr', 5_000_000], ['+10tr', 10_000_000]].map(([label, step]) => (
                                                 <button
                                                     key={label}
                                                     type="button"
-                                                    className="min-h-[var(--tap-min)] min-w-[var(--tap-min)] rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 active:bg-slate-100"
+                                                    className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
                                                     onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) + step) }))}
                                                 >
                                                     {label}
@@ -1086,7 +1049,7 @@ export default function Transactions() {
                                             ))}
                                             <button
                                                 type="button"
-                                                className="min-h-[var(--tap-min)] min-w-[var(--tap-min)] rounded-full border border-slate-200 bg-white px-3 font-mono text-xs font-semibold text-slate-600 active:bg-slate-100"
+                                                className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
                                                 onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) * 1000) }))}
                                                 aria-label="Nhân 1000"
                                             >
@@ -1095,156 +1058,147 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    {/* Row 1: Date & Customer - Same row for portrait */}
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        {/* Date Input */}
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày giao dịch</label>
-                                            <div className="relative group">
-                                                <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
-                                                    <Calendar size={18} />
-                                                </div>
-                                                <div ref={dateInputRef}>
-                                                    <DateInput
-                                                        required
-                                                        className="w-full h-12 bg-slate-50 border border-slate-100 rounded-xl pl-10 pr-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
-                                                        value={formData.transaction_date}
-                                                        onChange={e => setFormData({ ...formData, transaction_date: e.target.value })}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Customer Input */}
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-semibold text-slate-600  ml-1">Khách hàng</label>
-                                            <div className="relative" ref={comboboxRef}>
-                                                <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
-                                                    <User size={18} />
-                                                </div>
-                                                <input
-                                                    type="text"
-                                                    className="w-full h-12 bg-slate-50 border border-slate-100 rounded-xl pl-10 pr-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-300"
-                                                    placeholder="Tìm khách hàng..."
-                                                    value={customerSearch}
-                                                    onChange={(e) => {
-                                                        setCustomerSearch(e.target.value);
-                                                        setIsComboboxOpen(true);
-                                                        setHighlightedIndex(-1);
-                                                        // Clear ID if typing changes
-                                                        if (
-                                                            formData.customer_id &&
-                                                            e.target.value !== findCustomerById(customers, formData.customer_id)?.name
-                                                        ) {
-                                                            setFormData({ ...formData, customer_id: '' });
-                                                        }
-                                                    }}
-                                                    onFocus={() => setIsComboboxOpen(true)}
-                                                    onKeyDown={handleComboboxKeyDown}
-                                                />
-                                                {isComboboxOpen && (
-                                                    <div className="absolute z-[60] mt-2 w-full bg-white border border-slate-100 rounded-2xl shadow-2xl py-2 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
-                                                        {filteredCustomers?.map((customer, index) => (
-                                                            <div
-                                                                key={getCustomerKey(customer) || `c-${index}`}
-                                                                onClick={() => {
-                                                                    setFormData({ ...formData, customer_id: getCustomerKey(customer) });
-                                                                    setCustomerSearch(customer.name ?? '');
-                                                                    setIsComboboxOpen(false);
-                                                                    setHighlightedIndex(-1);
-                                                                }}
-                                                                className={clsx(
-                                                                    "px-5 py-3 cursor-pointer flex items-center gap-3 transition-colors",
-                                                                    highlightedIndex === index ? "bg-blue-50" : "hover:bg-slate-50"
-                                                                )}
-                                                            >
-                                                                <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                                                                    <User size={16} />
-                                                                </div>
-                                                                <span className="text-sm font-medium text-slate-700">{customer.name}</span>
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                        <label htmlFor="tx-customer" className="text-[13px] text-slate-600">Khách hàng</label>
+                                        <div className="relative" ref={comboboxRef}>
+                                            <input
+                                                id="tx-customer"
+                                                type="text"
+                                                autoComplete="off"
+                                                className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400"
+                                                placeholder="Tìm hoặc tạo mới"
+                                                value={customerSearch}
+                                                onChange={(e) => {
+                                                    setCustomerSearch(e.target.value);
+                                                    setIsComboboxOpen(true);
+                                                    setHighlightedIndex(-1);
+                                                    // Clear ID if typing changes
+                                                    if (
+                                                        formData.customer_id &&
+                                                        e.target.value !== findCustomerById(customers, formData.customer_id)?.name
+                                                    ) {
+                                                        setFormData({ ...formData, customer_id: '' });
+                                                    }
+                                                }}
+                                                onFocus={() => setIsComboboxOpen(true)}
+                                                onKeyDown={handleComboboxKeyDown}
+                                            />
+                                            {isComboboxOpen && (
+                                                <div className="absolute z-[60] mt-2 w-full lg:bottom-full lg:mb-2 lg:mt-0 bg-white border border-slate-100 rounded-2xl shadow-2xl py-2 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
+                                                    {filteredCustomers?.map((customer, index) => (
+                                                        <div
+                                                            key={getCustomerKey(customer) || `c-${index}`}
+                                                            onClick={() => {
+                                                                setFormData({ ...formData, customer_id: getCustomerKey(customer) });
+                                                                setCustomerSearch(customer.name ?? '');
+                                                                setIsComboboxOpen(false);
+                                                                setHighlightedIndex(-1);
+                                                            }}
+                                                            className={clsx(
+                                                                "px-5 py-3 cursor-pointer flex items-center gap-3 transition-colors",
+                                                                highlightedIndex === index ? "bg-blue-50" : "hover:bg-slate-50"
+                                                            )}
+                                                        >
+                                                            <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                                                <User size={16} />
                                                             </div>
-                                                        ))}
-                                                        {customerSearch &&
-                                                            !customers?.some(
-                                                                (c) =>
-                                                                    (c.name ?? '').toLowerCase() === customerSearch.toLowerCase()
-                                                            ) && (
-                                                            <div
-                                                                onClick={() => {
-                                                                    setNewCustomerName(customerSearch);
-                                                                    setIsQuickCreateOpen(true);
-                                                                    setIsComboboxOpen(false);
-                                                                }}
-                                                                className="px-5 py-4 border-t border-slate-50 hover:bg-blue-50 cursor-pointer text-blue-600 font-bold flex items-center gap-2 transition-colors"
-                                                            >
-                                                                <UserPlus size={18} />
-                                                                <span className="text-sm">Tạo mới "{customerSearch}"</span>
-                                                            </div>
-                                                        )}
-                                                        {customerSearch.length === 0 && filteredCustomers?.length === 0 && (
-                                                            <div className="px-4 py-3 text-slate-400 text-sm text-center">
-                                                                Nhập tên để tìm kiếm...
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="block text-xs font-semibold text-slate-600  ml-1">Loại giao dịch</label>
-                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-                                            {configs?.map((config) => (
-                                                <button
-                                                    key={config.code}
-                                                    type="button"
-                                                    onClick={() => setFormData({ ...formData, type: config.code })}
-                                                    className={clsx(
-                                                        "px-2 py-2 rounded-lg text-xs font-bold border transition-all text-center flex items-center justify-center min-h-[var(--tap-min)] leading-tight active:scale-95 hyphens-auto",
-                                                        formData.type === config.code
-                                                            ? "bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200"
-                                                            : "bg-slate-50 text-slate-500 border-slate-100 hover:border-slate-200 hover:bg-white"
+                                                            <span className="text-sm font-medium text-slate-700">{customer.name}</span>
+                                                        </div>
+                                                    ))}
+                                                    {customerSearch &&
+                                                        !customers?.some(
+                                                            (c) =>
+                                                                (c.name ?? '').toLowerCase() === customerSearch.toLowerCase()
+                                                        ) && (
+                                                        <div
+                                                            onClick={() => {
+                                                                setNewCustomerName(customerSearch);
+                                                                setIsQuickCreateOpen(true);
+                                                                setIsComboboxOpen(false);
+                                                            }}
+                                                            className="px-5 py-4 border-t border-slate-50 hover:bg-blue-50 cursor-pointer text-blue-600 font-bold flex items-center gap-2 transition-colors"
+                                                        >
+                                                            <UserPlus size={18} />
+                                                            <span className="text-sm">Tạo mới "{customerSearch}"</span>
+                                                        </div>
                                                     )}
-                                                >
-                                                    {config.name} · {config.rate_per_month}%
-                                                </button>
-                                            ))}
+                                                    {customerSearch.length === 0 && filteredCustomers?.length === 0 && (
+                                                        <div className="px-4 py-3 text-slate-400 text-sm text-center">
+                                                            Nhập tên để tìm kiếm...
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
 
-                                    {/* Content (Full Width) */}
-                                    <div className="space-y-2">
-                                        <label className="block text-xs font-semibold text-slate-600  ml-1">Nội dung chi tiết</label>
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 lg:border-b-0 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                        <label htmlFor="tx-date" className="text-[13px] text-slate-600">Ngày</label>
+                                        <div ref={dateInputRef}>
+                                            <DateInput
+                                                id="tx-date"
+                                                required
+                                                className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400 tabular-nums"
+                                                value={formData.transaction_date}
+                                                onChange={e => setFormData({ ...formData, transaction_date: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col">
+                                    <div className="border-b border-slate-100 px-5 py-4" role="group" aria-labelledby="tx-type-label">
+                                        <p id="tx-type-label" className="text-[13px] text-slate-600">Loại giao dịch và lãi mỗi tháng</p>
+                                        <div className="mt-2 grid grid-cols-2 gap-2 lg:gap-3">
+                                            {configs?.map((config) => {
+                                                const selected = formData.type === config.code;
+                                                return (
+                                                    <button
+                                                        key={config.code}
+                                                        type="button"
+                                                        aria-pressed={selected}
+                                                        onClick={() => setFormData({ ...formData, type: config.code })}
+                                                        className={clsx(
+                                                            'flex min-h-[var(--tap-min)] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-semibold leading-tight transition-colors lg:min-h-12 lg:text-sm',
+                                                            selected ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                                        )}
+                                                    >
+                                                        <span className="min-w-0 break-words">{config.name}</span>
+                                                        <span className={clsx('shrink-0 tabular-nums', selected ? 'text-white/85' : 'text-slate-500')}>{Number(config.rate_per_month).toLocaleString('vi-VN')}%</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div className="border-b border-slate-100 px-5 pb-2 pt-4 transition-colors lg:flex lg:flex-1 lg:flex-col focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                        <label htmlFor="tx-content" className="block text-[13px] text-slate-600">Nội dung</label>
                                         <textarea
+                                            id="tx-content"
                                             required
-                                            className="w-full min-h-[88px] bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner resize-none placeholder:text-slate-300 leading-relaxed sm:min-h-[120px]"
+                                            rows={2}
+                                            className="mt-1 w-full resize-none bg-transparent text-[15px] lg:min-h-24 lg:flex-1 font-medium leading-relaxed text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400"
                                             value={formData.content}
                                             onChange={e => setFormData({ ...formData, content: e.target.value })}
-                                            placeholder="Nhập nội dung vay/trả chi tiết..."
+                                            placeholder="Ví dụ: 3 tạ NPK Nga x 17"
                                         />
                                     </div>
 
-                                    <div className="space-y-2">
-                                        <p className="block text-xs font-semibold text-slate-600  ml-1">Chứng từ</p>
-                                        <div className="flex gap-2">
-                                            {(editingId ? editingHasImage : Boolean(pendingUploadFile)) && (
-                                                <button type="button" onClick={() => setIsImageDetailOpen(true)} disabled={txImageLoading} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-blue-200 bg-blue-50 text-[13px] font-semibold text-blue-700">
-                                                    <ImageIcon size={20} /> Xem ảnh
-                                                </button>
-                                            )}
-                                            <button type="button" onClick={pickFromCamera} disabled={txImageLoading} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-[13px] text-slate-500 hover:border-blue-300 hover:text-blue-600">
-                                                <Camera size={20} /> Chụp
+                                    <div className="flex flex-wrap items-center gap-2 px-5 py-3">
+                                        <p className="mr-auto text-[13px] text-slate-600">Chứng từ</p>
+                                        {(editingId ? editingHasImage : Boolean(pendingUploadFile)) && (
+                                            <button type="button" onClick={() => setIsImageDetailOpen(true)} disabled={txImageLoading} className="chip border-blue-200 bg-blue-50 text-blue-700">
+                                                <Check size={16} /> Xem ảnh
                                             </button>
-                                            <button type="button" onClick={pickFromFile} disabled={txImageLoading} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-[13px] text-slate-500 hover:border-blue-300 hover:text-blue-600">
-                                                <ImageIcon size={20} /> Thư viện
-                                            </button>
-                                        </div>
+                                        )}
+                                        <button type="button" onClick={pickFromCamera} disabled={txImageLoading} className="chip">
+                                            <Camera size={16} /> Chụp
+                                        </button>
+                                        <button type="button" onClick={pickFromFile} disabled={txImageLoading} className="chip">
+                                            <ImageIcon size={16} /> Thư viện
+                                        </button>
                                     </div>
-
-
-                                    {/* Hidden File Input (triggered from header) */}
-                                    <input
+                                                                        <input
                                         type="file"
                                         accept="image/*"
                                         capture="environment"
@@ -1257,9 +1211,7 @@ export default function Transactions() {
                                             e.target.value = '';
                                         }}
                                     />
-
-                                    {/* Hidden File Input (upload from gallery/files - no capture) */}
-                                    <input
+                                                                        <input
                                         type="file"
                                         accept="image/*"
                                         disabled={!!editingId && uploadImageMutation.isPending}
@@ -1271,135 +1223,81 @@ export default function Transactions() {
                                             e.target.value = '';
                                         }}
                                     />
-                                </div>
 
-
-
-                                {editingId && (
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-5 pt-5 border-t border-slate-50">
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-semibold text-slate-600  ml-1">Trạng thái</label>
-                                            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold" role="radiogroup" aria-label="Trạng thái">
-                                            {[['OPEN', 'Chưa trả', 'text-amber-700'], ['PAID', 'Đã trả', 'text-emerald-700']].map(([nextStatus, label, tone]) => (
-                                            <button
-                                                key={nextStatus}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={formData.status === nextStatus}
-                                                onClick={() => {
-                                                    if (formData.status === nextStatus) return;
-                                                    setFormData(prev => ({
-                                                        ...prev,
-                                                        status: nextStatus,
-                                                        closed_at:
-                                                            nextStatus === 'PAID'
-                                                                ? (() => {
-                                                                    const today = new Date().toISOString().split('T')[0];
-                                                                    const candidate = prev.closed_at || today;
-                                                                    const txDate = new Date(prev.transaction_date);
-                                                                    const payDate = new Date(candidate);
-                                                                    if (!isNaN(txDate.getTime()) && !isNaN(payDate.getTime()) && payDate < txDate) {
-                                                                        return prev.transaction_date;
-                                                                    }
-                                                                    return candidate;
-                                                                })()
-                                                                : ''
-                                                    }));
-                                                }}
-                                                className={clsx(
-                                                    'flex h-10 items-center justify-center rounded-lg transition-colors',
-                                                    formData.status === nextStatus ? `bg-white shadow ${tone}` : 'text-slate-500'
-                                                )}
-                                            >
-                                                {label}
-                                            </button>
-                                            ))}
+                                    {editingId && (
+                                        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
+                                            <p className="text-[13px] text-slate-600">Trạng thái</p>
+                                            <div className="grid w-52 grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold" role="radiogroup" aria-label="Trạng thái">
+                                                {[['OPEN', 'Chưa trả', 'text-blue-700'], ['PAID', 'Đã trả', 'text-emerald-700']].map(([nextStatus, label, tone]) => (
+                                                    <button
+                                                        key={nextStatus}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={formData.status === nextStatus}
+                                                        onClick={() => {
+                                                            if (formData.status === nextStatus) return;
+                                                            setFormData(prev => ({
+                                                                ...prev,
+                                                                status: nextStatus,
+                                                                closed_at:
+                                                                    nextStatus === 'PAID'
+                                                                        ? (() => {
+                                                                            const today = new Date().toISOString().split('T')[0];
+                                                                            const candidate = prev.closed_at || today;
+                                                                            const txDate = new Date(prev.transaction_date);
+                                                                            const payDate = new Date(candidate);
+                                                                            if (!isNaN(txDate.getTime()) && !isNaN(payDate.getTime()) && payDate < txDate) {
+                                                                                return prev.transaction_date;
+                                                                            }
+                                                                            return candidate;
+                                                                        })()
+                                                                        : ''
+                                                            }));
+                                                        }}
+                                                        className={clsx(
+                                                            'flex min-h-[36px] items-center justify-center rounded-lg transition-colors',
+                                                            formData.status === nextStatus ? `bg-white shadow ${tone}` : 'text-slate-500'
+                                                        )}
+                                                    >
+                                                        {label}
+                                                    </button>
+                                                ))}
                                             </div>
                                         </div>
-
-                                        {formData.status === 'PAID' && (
-                                            <div className="space-y-2">
-                                                <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày thanh toán</label>
-                                                <div className="relative group">
-                                                    <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-emerald-500 transition-colors">
-                                                        <Calendar size={18} />
-                                                    </div>
-                                                    <DateInput
-                                                        required
-                                                        className="w-full h-12 bg-slate-50 border border-slate-100 rounded-xl pl-10 pr-3 outline-none focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white transition-all text-sm font-medium text-slate-700 shadow-inner"
-                                                        value={formData.closed_at}
-                                                        onChange={e => setFormData({ ...formData, closed_at: e.target.value })}
-                                                    />
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                                    )}
+                                    {editingId && formData.status === 'PAID' && (
+                                        <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-t border-slate-100 px-5 transition-colors focus-within:bg-blue-50/60">
+                                            <label htmlFor="tx-closed-at" className="text-[13px] text-slate-600">Ngày trả</label>
+                                            <DateInput
+                                                id="tx-closed-at"
+                                                required
+                                                className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 tabular-nums"
+                                                value={formData.closed_at}
+                                                onChange={e => setFormData({ ...formData, closed_at: e.target.value })}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
-                            {!editingId && (
-                                <div className="px-5 pb-2">
-                                    <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
-                                        <div className="relative flex items-center">
-                                            <input
-                                                type="checkbox"
-                                                className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-slate-300 shadow-sm transition-all checked:border-blue-500 checked:bg-blue-500 hover:border-blue-400"
-                                                checked={createAnother}
-                                                onChange={(e) => setCreateAnother(e.target.checked)}
-                                            />
-                                            <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100">
-                                                <svg
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    className="h-3.5 w-3.5"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                    stroke="currentColor"
-                                                    strokeWidth="1"
-                                                >
-                                                    <path
-                                                        fillRule="evenodd"
-                                                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                        clipRule="evenodd"
-                                                    ></path>
-                                                </svg>
-                                            </div>
-                                        </div>
-                                        <span className="text-sm font-medium text-slate-700">Tạo tiếp giao dịch khác</span>
+                            <div className="modal-actions border-t border-slate-100 bg-slate-50 px-5 py-4 pb-[max(1rem,var(--safe-b))]">
+                                {!editingId && (
+                                    <label className="flex min-h-[var(--tap-min)] mr-auto cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
+                                        <input
+                                            type="checkbox"
+                                            className="h-5 w-5 cursor-pointer accent-blue-700"
+                                            checked={createAnother}
+                                            onChange={(e) => setCreateAnother(e.target.checked)}
+                                        />
+                                        Tạo tiếp
                                     </label>
-                                </div>
-                            )}
-
-                            {/* Xếp dọc dưới sm: ba nút trên một hàng ở 375px sẽ bị bóp
-                                đến mức nhãn xuống dòng. Cùng khuôn với footer modal ở
-                                Customers.jsx — nút chính đứng đầu trên mobile, nằm ngoài
-                                cùng bên phải trên desktop; nút xóa tách hẳn sang trái. */}
-                            <div className="flex w-full flex-row-reverse flex-wrap items-center gap-2 border-t border-slate-100 bg-white p-3 pb-[max(1rem,var(--safe-b))] sm:gap-3 sm:p-5">
-                                <button
-                                    type="submit"
-                                    disabled={createMutation.isPending || updateMutation.isPending}
-                                    className="btn-primary btn-lg flex-1 disabled:cursor-wait sm:flex-none"
-                                >
-                                    {createMutation.isPending || updateMutation.isPending
-                                        ? 'Đang xử lý...'
-                                        : 'Lưu giao dịch'}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleClose}
-                                    className="btn-secondary btn-lg"
-                                >
-                                    Hủy
-                                </button>
-                                {editingId && isAdmin && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsDeleteModalOpen(true)}
-                                        className="btn-danger btn-md flex w-full items-center justify-center gap-2 sm:mr-auto sm:w-auto"
-                                    >
-                                        <Trash2 size={16} />
-                                        Xóa giao dịch
-                                    </button>
                                 )}
+                                {editingId && isAdmin && (
+                                    <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
+                                )}
+                                <Button type="submit" action="save" loading={createMutation.isPending || updateMutation.isPending}>
+                                    {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
+                                </Button>
                             </div>
                         </form>
                     </div>
@@ -1416,7 +1314,7 @@ export default function Transactions() {
             />
 
 
-            <div className="card overflow-hidden">
+            <div ref={listRef} className="card scroll-mt-4 overflow-hidden">
                 {isLoadingTransactions ? (
                     <SkeletonTable rows={8} columns={10} />
                 ) : isOpen ? (
@@ -1427,61 +1325,8 @@ export default function Transactions() {
                     />
                 ) : (
                     <>
-                        {totalFilteredCount > 0 && (
-                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2 sm:gap-3 sm:px-4">
-                                <p className="text-xs text-slate-600 tabular-nums sm:text-sm">
-                                    <span className="font-medium text-slate-800">
-                                        {txRangeFrom}–{txRangeTo}
-                                    </span>
-                                    <span className="text-slate-400"> / </span>
-                                    {totalFilteredCount.toLocaleString('vi-VN')} giao dịch
-                                </p>
-                                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                    <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-                                        <span className="hidden whitespace-nowrap sm:inline">Số dòng/trang</span>
-                                        <span className="whitespace-nowrap sm:hidden">Dòng</span>
-                                        <select
-                                            className="select max-w-[6.5rem] py-2 text-xs sm:text-sm"
-                                            value={txPageSize}
-                                            onChange={(e) => setTxPageSizeAndPersist(Number(e.target.value))}
-                                            aria-label="Số giao dịch mỗi trang"
-                                        >
-                                            {TX_PAGE_SIZE_OPTIONS.map((n) => (
-                                                <option key={n} value={n}>
-                                                    {n}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    <div className="flex items-center gap-1">
-                                        <button
-                                            type="button"
-                                            className="btn-secondary btn-md min-h-[var(--tap-min)] min-w-[var(--tap-min)] px-2.5 py-1.5"
-                                            disabled={txPage <= 1}
-                                            onClick={() => setTxPage((p) => Math.max(1, p - 1))}
-                                            aria-label="Trang trước"
-                                        >
-                                            <ChevronLeft size={18} className="shrink-0" />
-                                        </button>
-                                        <span className="min-w-[3rem] text-center text-xs font-semibold tabular-nums text-slate-700 sm:min-w-[4.5rem] sm:text-sm">
-                                            {txPage}/{totalTxPages}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="btn-secondary btn-md min-h-[var(--tap-min)] min-w-[var(--tap-min)] px-2.5 py-1.5"
-                                            disabled={txPage >= totalTxPages}
-                                            onClick={() => setTxPage((p) => Math.min(totalTxPages, p + 1))}
-                                            aria-label="Trang sau"
-                                        >
-                                            <ChevronRight size={18} className="shrink-0" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Điện thoại: thẻ 1 cột, tablet dọc (md): 2 cột; nhóm theo tháng. Bảng chỉ từ lg */}
-                        <div className="space-y-2.5 bg-slate-50 p-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:hidden">
+                        {/* Điện thoại: thẻ 1 cột, tablet dọc (md): 2 cột; nhóm theo tháng. Bảng chỉ từ xl */}
+                        <div className="space-y-2.5 bg-slate-50 p-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 xl:hidden">
                             {monthGroups.map((group) => (
                                 <React.Fragment key={group.key}>
                                     <p className="pt-1 text-[13px] font-semibold text-slate-600 md:col-span-2">
@@ -1489,9 +1334,7 @@ export default function Transactions() {
                                     </p>
                                     {group.items.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const typeConfig = configs?.find(c => c.code === tx.type);
-                                        const typeName = typeConfig ? typeConfig.name : tx.type;
-                                        const { principal, interest, total } = parseTxAmounts(tx);
+                                        const { principal, interest, total, prepaid } = txBalance(tx);
                                         const isPaid = tx.status === 'PAID';
 
                                         return (
@@ -1505,7 +1348,7 @@ export default function Transactions() {
                                                     <div className="min-w-0 flex-1">
                                                         <p className="truncate font-semibold text-slate-900">{customerName}</p>
                                                         <p className="text-xs text-slate-500">
-                                                            {formatDate(tx.transaction_date)} · {typeName} · {tx.interest_rate_snapshot}%/th
+                                                            {formatDate(tx.transaction_date)}
                                                         </p>
                                                     </div>
                                                     <button
@@ -1517,10 +1360,14 @@ export default function Transactions() {
                                                         <TxStatusBadge paid={isPaid} />
                                                     </button>
                                                 </div>
+                                                {tx.content?.trim() && (
+                                                    <p className="mt-2.5 line-clamp-3 whitespace-pre-line break-words text-sm text-slate-800">{tx.content.trim()}</p>
+                                                )}
                                                 <div className={'transaction-amounts mt-2.5 grid grid-cols-3 gap-2 border-t border-dashed border-slate-200 pt-2.5 text-xs'}>
                                                     <div><p className="text-slate-500">Gốc</p><p className="font-mono text-sm font-bold tabular-nums">{principal.toLocaleString('vi-VN')}</p></div>
                                                     <div><p className="text-slate-500">Lãi</p><p className={clsx('font-mono text-sm font-bold tabular-nums', !isPaid && 'text-amber-800')}>{interest.toLocaleString('vi-VN')}</p></div>
                                                     <div className="text-right"><p className="text-slate-500">Tổng</p><p className={clsx('font-mono text-sm font-bold tabular-nums', !isPaid && 'text-blue-700')}>{total.toLocaleString('vi-VN')}</p></div>
+                                                    {prepaid.total > 0 && !isPaid && <p className="col-span-full text-right font-medium tabular-nums text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</p>}
                                                 </div>
                                             </div>
                                         );
@@ -1541,14 +1388,15 @@ export default function Transactions() {
                             )}
                         </div>
 
-                        {/* lg+: bảng full chiều ngang, chi tiết mở trong hộp thoại */}
-                        <div className="hidden overflow-x-auto lg:block">
+                        {/* xl+: bảng full chiều ngang, chi tiết mở trong hộp thoại */}
+                        <div className="hidden overflow-x-auto xl:block">
                             <table className="table w-full whitespace-nowrap text-sm">
-                                <caption className="caption-top px-4 py-3 text-left text-[13px] text-slate-600">Đơn vị: VND · Bấm vào dòng để xem chi tiết</caption>
+                                <caption className="sr-only">Danh sách giao dịch</caption>
                                 <thead className="table-head sticky top-0 z-10 shadow-sm">
                                     <tr>
                                         <th scope="col" className="table-th">Ngày</th>
                                         <th scope="col" className="table-th">Khách hàng</th>
+                                        <th scope="col" className="table-th">Nội dung</th>
                                         <th scope="col" className="table-th text-right">Gốc</th>
                                         <th scope="col" className="table-th text-right">Tiền lãi</th>
                                         <th scope="col" className="table-th text-right">Tổng cộng</th>
@@ -1558,9 +1406,7 @@ export default function Transactions() {
                                 <tbody className="divide-y divide-slate-100">
                                     {paginatedTransactions.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const typeConfig = configs?.find(c => c.code === tx.type);
-                                        const typeName = typeConfig ? typeConfig.name : tx.type;
-                                        const { principal, interest, total } = parseTxAmounts(tx);
+                                        const { principal, interest, total, prepaid } = txBalance(tx);
                                         const isSelected = selectedTx?._id === tx._id;
 
                                         return (
@@ -1576,19 +1422,24 @@ export default function Transactions() {
                                             >
                                                 <td className="table-td font-mono tabular-nums text-slate-600">{formatDate(tx.transaction_date)}</td>
                                                 <td className="table-td max-w-[14rem]">
-                                                    <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4" aria-label={`Xem giao dịch của ${customerName}`} onClick={() => setSelectedTxId(tx._id)}>{customerName}</button>
-                                                    <p className="text-[13px] text-slate-500">{typeName} · {tx.interest_rate_snapshot}%</p>
+                                                    <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800" aria-label={`Xem giao dịch của ${customerName}`} onClick={() => setSelectedTxId(tx._id)}>{customerName}</button>
+                                                </td>
+                                                <td className="table-td w-2/5 min-w-36 whitespace-normal">
+                                                    <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
                                                 </td>
                                                 <td className="table-td text-right font-mono tabular-nums text-slate-700">{principal.toLocaleString('vi-VN')}</td>
                                                 <td className="table-td text-right font-mono tabular-nums text-amber-800">{interest.toLocaleString('vi-VN')}</td>
-                                                <td className="table-td text-right font-mono font-bold tabular-nums text-blue-700">{total.toLocaleString('vi-VN')}</td>
+                                                <td className="table-td text-right font-mono font-bold tabular-nums text-blue-700">
+                                                    {total.toLocaleString('vi-VN')}
+                                                    {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
+                                                </td>
                                                 <td className="table-td text-center"><TxStatusBadge paid={tx.status === 'PAID'} /></td>
                                             </tr>
                                         );
                                     })}
                                     {totalFilteredCount === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="table-td py-12 text-center">
+                                            <td colSpan={7} className="table-td py-12 text-center">
                                                 <div className="flex flex-col items-center justify-center text-slate-400">
                                                     <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 border border-dashed border-slate-200">
                                                         <Search size={22} className="opacity-40" />
@@ -1602,72 +1453,137 @@ export default function Transactions() {
                                 </tbody>
                             </table>
                         </div>
+
+                        {totalFilteredCount > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 bg-slate-50/60 px-3 py-2 sm:gap-3 sm:px-4">
+                                <p className="text-xs text-slate-600 tabular-nums sm:text-sm">
+                                    <span className="font-medium text-slate-800">
+                                        {txRangeFrom}–{txRangeTo}
+                                    </span>
+                                    <span className="text-slate-400"> / </span>
+                                    {totalFilteredCount.toLocaleString('vi-VN')} giao dịch
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                                    <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                                        <span className="hidden whitespace-nowrap sm:inline">Số dòng/trang</span>
+                                        <span className="whitespace-nowrap sm:hidden">Dòng</span>
+                                        <select
+                                            className="select max-w-[6.5rem] py-1 text-xs sm:text-sm"
+                                            value={txPageSize}
+                                            onChange={(e) => setTxPageSizeAndPersist(Number(e.target.value))}
+                                            aria-label="Số giao dịch mỗi trang"
+                                        >
+                                            {TX_PAGE_SIZE_OPTIONS.map((n) => (
+                                                <option key={n} value={n}>
+                                                    {n}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            className="icon-btn border border-slate-200 bg-white"
+                                            disabled={txPage <= 1}
+                                            onClick={() => goToPage(txPage - 1)}
+                                            aria-label="Trang trước"
+                                        >
+                                            <ChevronLeft size={18} className="shrink-0" />
+                                        </button>
+                                        <span className="min-w-[3rem] text-center text-xs font-semibold tabular-nums text-slate-700 sm:min-w-[4.5rem] sm:text-sm">
+                                            {txPage}/{totalTxPages}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="icon-btn border border-slate-200 bg-white"
+                                            disabled={txPage >= totalTxPages}
+                                            onClick={() => goToPage(txPage + 1)}
+                                            aria-label="Trang sau"
+                                        >
+                                            <ChevronRight size={18} className="shrink-0" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </>
                 )}
             </div>
             {selectedTx && (() => {
-                const { principal, interest, total } = parseTxAmounts(selectedTx);
+                const { principal, interest, total, prepaid } = txBalance(selectedTx);
+                const months = Number(selectedTx.balance?.months_since ?? selectedTx.interest_calculation?.months ?? 0).toLocaleString('vi-VN');
+                const rate = Number(selectedTx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
                 const typeConfig = configs?.find(c => c.code === selectedTx.type);
                 const isPaid = selectedTx.status === 'PAID';
                 const customerId = selectedTx.customer_id ?? selectedTx.customer?.id ?? selectedTx.customer;
                 const customer = findCustomerById(customers, customerId);
                 const customerName = customer?.name ?? 'Không xác định';
+                const debt = customer?.total_debt == null ? null : Number(customer.total_debt);
+                const CustomerRow = customerId ? Link : 'div';
                 const closeDetail = () => setSelectedTxId(null);
                 return (
                     <AppModal
                         isOpen
                         onClose={closeDetail}
                         title="Chi tiết giao dịch"
-                        size="2xl"
+                        size="md"
+                        bodyClassName="!p-0"
                         footer={
-                            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center">
-                                <button type="button" onClick={() => { closeDetail(); handleEdit(selectedTx); }} className="btn-secondary btn-md">
-                                    <Edit2 size={16} /> Sửa
-                                </button>
-                                {customerId ? (
-                                    <Link to={`/customers/${customerId}/debt`} className="btn-secondary btn-md">Công nợ khách</Link>
-                                ) : <span />}
-                                <button
-                                    type="button"
+                            <div className="modal-actions">
+                                <Button action="edit" onClick={() => { closeDetail(); handleEdit(selectedTx); }} />
+                                <Button
+                                    look={isPaid ? 'secondary' : 'primary'}
+                                    icon={isPaid ? Clock : Check}
                                     onClick={(e) => handleStatusToggle(e, selectedTx)}
-                                    disabled={updateMutation.isPending}
-                                    className={clsx('btn-md col-span-2 sm:ml-auto', isPaid ? 'btn-secondary' : 'btn-primary')}
+                                    loading={updateMutation.isPending}
                                 >
-                                    {isPaid ? <><Clock size={16} /> Chuyển về chưa trả</> : <><Check size={16} /> Đánh dấu đã trả</>}
-                                </button>
+                                    {isPaid ? 'Chuyển về chưa trả' : 'Đánh dấu đã trả'}
+                                </Button>
                             </div>
                         }
                     >
-                        <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
-                            <div className="min-w-0 space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <Avatar name={customerName} className="h-12 w-12 shrink-0 rounded-2xl font-heading text-sm font-bold" />
-                                    <div className="min-w-0">
-                                        <p className="font-heading font-bold text-slate-900 break-words">{customerName}</p>
-                                        {customer?.contact_info && <p className="text-sm text-slate-500 break-words">{customer.contact_info}</p>}
-                                    </div>
-                                </div>
-                                {customer?.total_debt != null && (
-                                    <div className="ledger-summary">
-                                        <p className="ledger-caption">Khách còn nợ</p>
-                                        <p className="mt-1 whitespace-nowrap text-2xl font-bold tabular-nums text-slate-900">{Number(customer.total_debt).toLocaleString('vi-VN')} ₫</p>
-                                    </div>
-                                )}
-                                {selectedTx.content && (
-                                    <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
-                                        {selectedTx.content}
-                                    </div>
-                                )}
-                            </div>
-                            <dl className="space-y-2.5 self-start rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-                                <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Trạng thái</dt><dd><TxStatusBadge paid={isPaid} /></dd></div>
-                                <div className="flex justify-between gap-3"><dt className="text-slate-500">Ngày</dt><dd className="font-mono tabular-nums">{formatDate(selectedTx.transaction_date)}</dd></div>
-                                <div className="flex justify-between gap-3"><dt className="text-slate-500">Loại</dt><dd className="text-right">{typeConfig ? typeConfig.name : selectedTx.type} · {selectedTx.interest_rate_snapshot}%</dd></div>
-                                <div className="flex justify-between gap-3"><dt className="text-slate-500">Gốc</dt><dd className="font-mono font-bold tabular-nums">{principal.toLocaleString('vi-VN')}</dd></div>
-                                <div className="flex justify-between gap-3"><dt className="text-slate-500">Lãi</dt><dd className="font-mono font-bold tabular-nums text-amber-800">{interest.toLocaleString('vi-VN')}</dd></div>
-                                <div className="flex justify-between gap-3 border-t border-slate-100 pt-2.5"><dt className="font-semibold text-slate-700">Tổng</dt><dd className="font-mono text-base font-bold tabular-nums text-blue-700">{total.toLocaleString('vi-VN')}</dd></div>
-                            </dl>
+                        <div className={clsx('px-5 py-6 text-center text-white', isPaid ? 'bg-emerald-700' : 'bg-blue-700')}>
+                            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold">
+                                {isPaid ? <Check size={14} aria-hidden /> : <Clock size={14} aria-hidden />}
+                                {isPaid ? 'Đã trả' : 'Chưa trả'}{isPaid && selectedTx.closed_at && ` ${formatDate(selectedTx.closed_at)}`}
+                            </p>
+                            <p className="mt-3 whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
+                            <p className="mt-1.5 text-sm text-white/85">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
                         </div>
+
+                        <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">
+                            <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && !isPaid ? 'Gốc còn' : 'Gốc'}</dt><dd className="font-semibold text-slate-900">{principal.toLocaleString('vi-VN')}</dd></div>
+                            <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && isPaid ? 'Lãi' : `Lãi ${rate}% × ${months} tháng`}</dt><dd className="font-semibold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
+                            {prepaid.total > 0 && (
+                                <div className="flex justify-between gap-3 text-emerald-700"><dt>{isPaid ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}; ${interestPeriod(selectedTx.balance)})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
+                            )}
+                        </dl>
+
+                        {selectedTx.content?.trim() && (
+                            <div className="border-b border-slate-100 px-5 py-4">
+                                <p className="text-[13px] text-slate-500">Nội dung</p>
+                                <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-slate-900">{selectedTx.content.trim()}</p>
+                            </div>
+                        )}
+
+                        <CustomerRow
+                            {...(customerId && { to: `/customers/${customerId}/debt` })}
+                            className={clsx('flex items-center gap-3 px-5 py-4', customerId && 'transition-colors hover:bg-slate-50 focus-visible:bg-slate-50')}
+                        >
+                            <Avatar name={customerName} className="h-11 w-11 rounded-full text-sm" />
+                            <span className="min-w-0 flex-1">
+                                <span className="block break-words font-semibold text-slate-900">{customerName}</span>
+                                {customer?.contact_info && <span className="block break-words text-[13px] text-slate-500">{customer.contact_info}</span>}
+                                {debt != null && (
+                                    <span className="block text-[13px] tabular-nums text-slate-500">
+                                        {debt > 0 ? `Còn nợ ${debt.toLocaleString('vi-VN')} ₫` : 'Không còn nợ'}
+                                    </span>
+                                )}
+                            </span>
+                            {customerId && (
+                                <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-blue-700">Xem công nợ <ChevronRight size={16} aria-hidden /></span>
+                            )}
+                        </CustomerRow>
                     </AppModal>
                 );
             })()}
@@ -1686,7 +1602,7 @@ export default function Transactions() {
                                     setIsImagePickerOpen(false);
                                     pickFromCamera();
                                 }}
-                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-3xl border-2 border-transparent hover:border-emerald-200 hover:bg-emerald-50 transition-all active:scale-95"
+                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-xl border-2 border-transparent hover:border-emerald-200 hover:bg-emerald-50 transition-all active:scale-95"
                             >
                                 <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-emerald-500 shadow-sm group-hover:shadow-emerald-100 transition-all duration-300 mb-4 border border-slate-100">
                                     <Camera size={32} />
@@ -1701,7 +1617,7 @@ export default function Transactions() {
                                     setIsImagePickerOpen(false);
                                     pickFromFile();
                                 }}
-                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-3xl border-2 border-transparent hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95"
+                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-xl border-2 border-transparent hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95"
                             >
                                 <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-blue-500 shadow-sm group-hover:shadow-blue-100 transition-all duration-300 mb-4 border border-slate-100">
                                     <ImageIcon size={32} />
@@ -1712,13 +1628,7 @@ export default function Transactions() {
                         </div>
 
                         <div className="px-5 pb-5">
-                            <button
-                                type="button"
-                                onClick={() => setIsImagePickerOpen(false)}
-                                className="w-full py-4 text-sm font-semibold text-slate-600 hover:text-slate-600 hover:bg-slate-100 rounded-2xl transition-all "
-                            >
-                                Đóng cửa sổ
-                            </button>
+                            <Button onClick={() => setIsImagePickerOpen(false)} className="w-full">Đóng</Button>
                         </div>
                     </div>
                 </div>
@@ -1864,7 +1774,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-4 text-white/90 z-10 bg-gradient-to-b from-black/50 to-transparent"
                 style={{ paddingTop: 'max(1rem, var(--safe-t))' }}>
                 <div className="flex items-center gap-4 pointer-events-auto">
-                    <button onClick={onClose} className="p-2.5 hover:bg-white/10 rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Đóng">
+                    <button onClick={onClose} className="icon-btn text-white hover:bg-white/10" aria-label="Đóng">
                         <X size={24} />
                     </button>
                     <span className="font-medium text-base">Chi tiết ảnh</span>
@@ -1872,15 +1782,15 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
 
                 {/* Center Controls */}
                 <div className="flex items-center gap-3 bg-black/40 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10 pointer-events-auto shadow-xl">
-                    <button onClick={() => setZoom(z => Math.max(0.5, z - 0.5))} className="p-2.5 hover:bg-white/10 rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center" title="Thu nhỏ (-)">
+                    <button onClick={() => setZoom(z => Math.max(0.5, z - 0.5))} className="icon-btn text-white hover:bg-white/10" title="Thu nhỏ (-)">
                         <ZoomOut size={20} />
                     </button>
                     <span className="text-sm font-mono w-12 text-center select-none">{Math.round(zoom * 100)}%</span>
-                    <button onClick={() => setZoom(z => Math.min(5, z + 0.5))} className="p-2.5 hover:bg-white/10 rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center" title="Phóng to (+)">
+                    <button onClick={() => setZoom(z => Math.min(5, z + 0.5))} className="icon-btn text-white hover:bg-white/10" title="Phóng to (+)">
                         <ZoomIn size={20} />
                     </button>
                     <div className="w-px h-6 bg-white/20 mx-2" />
-                    <button onClick={() => setRotation(r => r + 90)} className="p-2.5 hover:bg-white/10 rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center" title="Xoay">
+                    <button onClick={() => setRotation(r => r + 90)} className="icon-btn text-white hover:bg-white/10" title="Xoay">
                         <RotateCw size={20} />
                     </button>
                 </div>
@@ -1890,7 +1800,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
                     <button
                         type="button"
                         onClick={onUpdate}
-                        className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/15 transition-colors text-xs font-semibold"
+                        className="chip border-transparent bg-white/10 text-white hover:border-transparent hover:bg-white/15"
                     >
                         {hasImage ? 'Đổi ảnh' : 'Thêm ảnh'}
                     </button>
@@ -1899,7 +1809,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
                         onClick={onDelete}
                         disabled={!hasImage || isDeleting}
                         className={clsx(
-                            "px-3 py-2 rounded-full transition-colors text-xs font-semibold",
+                            "chip border-transparent hover:border-transparent",
                             !hasImage || isDeleting ? "bg-white/5 text-white/40" : "bg-red-500/20 hover:bg-red-500/30 text-red-200"
                         )}
                     >
@@ -1917,7 +1827,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
                                     .then((b) => saveFile(b, `chung-tu.${(b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`))
                                     .catch((err) => console.error('Save image failed', err));
                             }}
-                            className="p-2.5 hover:bg-white/10 rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            className="icon-btn text-white hover:bg-white/10"
                             title="Tải xuống"
                         >
                             <Download size={20} />

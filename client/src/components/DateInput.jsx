@@ -1,104 +1,111 @@
-import React, { useState, useEffect } from 'react';
-import { toDisplayDate, parseDate, isValidDate } from '../utils/dateUtils';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Calendar } from 'lucide-react';
 import { clsx } from 'clsx';
+import { toDisplayDate, parseDate, isValidDate, maskDate } from '../utils/dateUtils';
 
-const DateInput = ({ value, onChange, className, required, showError = true, ...props }) => {
-    const [displayValue, setDisplayValue] = useState('');
-    const [isInvalid, setIsInvalid] = useState(false);
-    const [errorMessage, setErrorMessage] = useState('');
+const errorOf = (text) => {
+    if (!text || isValidDate(text)) return '';
+    return text.length < 10 ? 'Ngày chưa đầy đủ (dd/mm/yyyy)' : 'Ngày không hợp lệ (dd/mm/yyyy)';
+};
 
+/**
+ * Ô nhập ngày dùng chung: gõ số tự thêm dấu /, hoặc bấm nút lịch để chọn.
+ * value và onChange dùng yyyy-mm-dd; chỉ báo ra ngoài khi ngày đủ và hợp lệ, hoặc khi xóa trống.
+ */
+export default function DateInput({ value, onChange, className = 'input', placeholder = 'dd/mm/yyyy', ...props }) {
+    const [text, setText] = useState(() => toDisplayDate(value));
+    const [touched, setTouched] = useState(false);
+    const inputRef = useRef(null);
+    const pickerRef = useRef(null);
+    const errorId = useId();
+    const error = errorOf(text);
+    const showError = touched && Boolean(error);
+
+    // Giá trị đổi từ bên ngoài thì hiển thị lại theo giá trị mới
+    const [shownValue, setShownValue] = useState(value);
+    if (value !== shownValue) {
+        setShownValue(value);
+        setText(toDisplayDate(value));
+        setTouched(false);
+    }
+
+    // Chặn form gửi đi khi ngày đang gõ dở
     useEffect(() => {
-        // Sync internal state with external value (yyyy-mm-dd -> dd/mm/yyyy)
-        if (value) {
-            setDisplayValue(toDisplayDate(value));
-            setIsInvalid(false);
-            setErrorMessage('');
-        } else {
-            setDisplayValue('');
-            setIsInvalid(false);
-            setErrorMessage('');
-        }
-    }, [value]);
+        inputRef.current?.setCustomValidity(error);
+    }, [error]);
+
+    const emit = (ymd) => onChange({ target: { value: ymd } });
 
     const handleChange = (e) => {
-        let inputValue = e.target.value;
+        const { value: typed, selectionStart } = e.target;
+        const next = maskDate(typed, text);
+        const growing = next.length > text.length;
 
-        // Clear error when user starts typing
-        if (isInvalid) {
-            setIsInvalid(false);
-            setErrorMessage('');
+        // Giữ con trỏ sau đúng chữ số vừa sửa
+        const digitsBefore = typed.slice(0, selectionStart).replace(/\D/g, '').length;
+        let caret = 0;
+        for (let seen = 0; caret < next.length && seen < digitsBefore; caret++) {
+            if (next[caret] !== '/') seen++;
         }
+        if (growing && (next[caret] === '/' || caret === next.length - 1)) caret++;
+        e.target.value = next;
+        e.target.setSelectionRange(caret, caret);
 
-        // Allow user to empty the field
-        if (inputValue === '') {
-            setDisplayValue('');
-            onChange({ target: { value: '' } });
-            return;
-        }
-
-        // Basic masking logic: auto-insert slashes
-        // Remove non-digit characters to re-process
-        const numbers = inputValue.replace(/\D/g, '');
-
-        // Limit to 8 digits (ddmmyyyy)
-        if (numbers.length > 8) return;
-
-        let formatted = numbers;
-        if (numbers.length >= 3) {
-            formatted = `${numbers.slice(0, 2)}/${numbers.slice(2)}`;
-        }
-        if (numbers.length >= 5) {
-            formatted = `${formatted.slice(0, 5)}/${formatted.slice(5)}`;
-        }
-
-        setDisplayValue(formatted);
-
-        // If it looks like a full date, try to update parent
-        if (formatted.length === 10 && isValidDate(formatted)) {
-            onChange({ target: { value: parseDate(formatted) } });
-        }
+        setText(next);
+        setTouched(false);
+        if (next === '') emit('');
+        else if (isValidDate(next) && parseDate(next) !== value) emit(parseDate(next));
     };
 
-    const handleBlur = () => {
-        // On blur, validate the date
-        if (displayValue.length > 0 && displayValue.length < 10) {
-            setIsInvalid(true);
-            setErrorMessage('Ngày chưa đầy đủ (dd/mm/yyyy)');
-        } else if (displayValue.length === 10 && !isValidDate(displayValue)) {
-            setIsInvalid(true);
-            setErrorMessage('Ngày không hợp lệ (dd/mm/yyyy)');
+    const openPicker = () => {
+        try {
+            pickerRef.current.showPicker();
+        } catch {
+            pickerRef.current.focus();
+            pickerRef.current.click();
         }
     };
-
-    const inputClassName = clsx(
-        className,
-        isInvalid && 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-    );
 
     return (
         <div className="w-full">
-            <input
-                {...props}
-                type="text"
-                placeholder="dd/mm/yyyy"
-                className={inputClassName}
-                value={displayValue}
-                onChange={handleChange}
-                onBlur={handleBlur}
-                required={required}
-                aria-invalid={isInvalid}
-                aria-describedby={isInvalid ? 'date-error' : undefined}
-            />
-            {isInvalid && showError && (
-                <p id="date-error" className="mt-1.5 text-xs text-red-600 font-medium flex items-center gap-1">
-                    <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                    </svg>
-                    {errorMessage}
-                </p>
-            )}
+            <div className="relative">
+                <input
+                    {...props}
+                    ref={inputRef}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={placeholder}
+                    className={clsx(className, '!pr-[var(--tap-min)] tabular-nums', showError && 'border-red-500 focus:border-red-500 focus:ring-red-500/20')}
+                    value={text}
+                    onChange={handleChange}
+                    onBlur={() => setTouched(true)}
+                    aria-invalid={showError}
+                    aria-describedby={showError ? errorId : undefined}
+                />
+                <div className="absolute inset-y-0 right-0 w-[var(--tap-min)] overflow-hidden">
+                    <input
+                        ref={pickerRef}
+                        type="date"
+                        tabIndex={-1}
+                        aria-hidden
+                        disabled={props.disabled}
+                        value={value || ''}
+                        onChange={(e) => emit(e.target.value)}
+                        className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                    />
+                    <button
+                        type="button"
+                        onClick={openPicker}
+                        disabled={props.disabled}
+                        aria-label="Mở lịch"
+                        className="absolute inset-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-blue-700"
+                    >
+                        <Calendar size={18} aria-hidden />
+                    </button>
+                </div>
+            </div>
+            {showError && <p id={errorId} className="mt-1 text-left text-xs font-medium text-red-600">{error}</p>}
         </div>
     );
-};
-
-export default DateInput;
+}
