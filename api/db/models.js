@@ -64,3 +64,16 @@ export function getSystemNotificationModel() {
 export function getAppSettingsModel() {
     return isFirestore() ? fsModels.app_settings : MongoAppSettings;
 }
+
+/** Các bảng có trong bản sao lưu. Token Google Drive là khóa bí mật nên không đưa vào file. */
+export const BACKUP_COLLECTIONS = {
+    customers: getCustomerModel,
+    transactions: getTransactionModel,
+    payments: getPaymentModel,
+    interest_configs: getInterestConfigModel,
+    bank_account_config: getBankAccountConfigModel,
+    system_notifications: getSystemNotificationModel,
+    app_settings: getAppSettingsModel,
+    users: getUserModel,
+    counters: getCounterModel
+};

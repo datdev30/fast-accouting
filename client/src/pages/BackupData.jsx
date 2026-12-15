@@ -1,185 +1,179 @@
-import React, { useMemo, useState } from 'react';
-import { Download, Upload, Database, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, DatabaseBackup, Download, FileJson, History } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { exportBackupBundle, importBackupBundle } from '../services/api';
 import { saveFile } from '../utils/saveFile';
+import Button from '../components/Button';
+import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 
-function parseFilenameFromContentDisposition(value) {
-  if (!value) return null;
-  // e.g. attachment; filename="fastaccounting-backup-20260103-010203.ejson.json"
-  const match = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(value);
-  const raw = match?.[1] || match?.[2] || match?.[3];
-  if (!raw) return null;
-  try {
-    return decodeURIComponent(raw.trim());
-  } catch {
-    return raw.trim();
-  }
+const LABELS = {
+    customers: 'Khách hàng',
+    transactions: 'Giao dịch',
+    payments: 'Lần trả tiền',
+    interest_configs: 'Mức lãi suất',
+    bank_account_config: 'Tài khoản ngân hàng',
+    system_notifications: 'Thông báo hệ thống',
+    app_settings: 'Năm làm việc',
+    users: 'Người dùng',
+    counters: 'Bộ đếm mã',
+};
+
+/** Đọc file người dùng chọn và đếm số bản ghi từng phần, báo lỗi nếu không phải bản sao lưu. */
+async function readBackupFile(file) {
+    let backup;
+    try {
+        backup = JSON.parse(await file.text());
+    } catch {
+        throw new Error('File không đọc được, có thể đã bị hỏng');
+    }
+    const counts = Object.keys(LABELS)
+        .map((name) => [name, backup?.collections?.[name]?.length ?? 0])
+        .filter(([, count]) => count > 0);
+    if (!counts.length) throw new Error('File này không phải bản sao lưu của FastAccounting');
+
+    const createdAt = new Date(backup.meta?.created_at);
+    return { name: file.name, backup, counts, createdAt: Number.isNaN(createdAt.getTime()) ? null : createdAt };
 }
 
+const describeResult = ({ added, updated, kept }) =>
+    [added && `thêm ${added}`, updated && `ghi đè ${updated}`, kept && `giữ nguyên ${kept}`].filter(Boolean).join(', ');
+
+const Rows = ({ rows }) => (
+    <dl className="divide-y divide-slate-100 text-sm">
+        {rows.map(([name, value]) => (
+            <div key={name} className="flex items-baseline justify-between gap-3 py-2">
+                <dt className="text-slate-600">{LABELS[name]}</dt>
+                <dd className="text-right font-semibold tabular-nums text-slate-900">{value}</dd>
+            </div>
+        ))}
+    </dl>
+);
+
 export default function BackupData() {
-  const { user } = useAuth();
-  const { showToast } = useToast();
+    const { user } = useAuth();
+    const { showToast } = useToast();
+    const queryClient = useQueryClient();
+    const [file, setFile] = useState(null);
+    const [isConfirming, setIsConfirming] = useState(false);
 
-  const isAdmin = user?.role === 'ADMIN';
+    const download = useMutation({
+        mutationFn: async () => {
+            const { blob, filename } = await exportBackupBundle();
+            await saveFile(blob, filename || 'fastaccounting-backup.ejson.json');
+        },
+        onSuccess: () => showToast('Thành công', 'Đã tạo file sao lưu', 'success'),
+        onError: (err) => showToast('Lỗi', getApiErrorMessage(err, 'Tải bản sao lưu'), 'error'),
+    });
 
-  const [isExporting, setIsExporting] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
-  const [selectedFile, setSelectedFile] = useState(null);
+    const restore = useMutation({
+        mutationFn: (pin) => importBackupBundle(file.backup, pin),
+        onSuccess: () => {
+            setIsConfirming(false);
+            setFile(null);
+            queryClient.invalidateQueries();
+            showToast('Thành công', 'Đã khôi phục dữ liệu', 'success');
+        },
+        onError: (err) => showToast('Lỗi', getApiErrorMessage(err, 'Khôi phục dữ liệu'), 'error', 8000),
+    });
 
-  const hint = useMemo(() => {
-    return 'Backup sẽ bao gồm: customers, transactions, interest_configs, users, counters.';
-  }, []);
+    if (user?.role !== 'ADMIN') return <Navigate to="/overview" replace />;
 
-  if (!isAdmin) {
+    const handleFile = async (e) => {
+        const picked = e.target.files?.[0];
+        // Xóa giá trị để chọn lại đúng file vừa rồi vẫn nhận được
+        e.target.value = '';
+        if (!picked) return;
+        restore.reset();
+        try {
+            setFile(await readBackupFile(picked));
+        } catch (err) {
+            setFile(null);
+            showToast('Lỗi', err.message, 'error');
+        }
+    };
+
+    const results = restore.data?.results;
+
     return (
-      <div className="max-w-3xl mx-auto">
-        <div className="bg-white rounded-xl border border-slate-100 shadow-lg shadow-slate-200/40 p-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <ShieldAlert size={20} />
-            </div>
+        <div className="space-y-4 lg:space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Không có quyền truy cập</h2>
-              <p className="text-slate-500 mt-1">Chỉ ADMIN mới được xem và thao tác Backup Data.</p>
+                <h2 className="section-title">Sao lưu dữ liệu</h2>
+                <p className="section-subtitle mt-1">Tải toàn bộ dữ liệu về máy và khôi phục lại khi cần</p>
             </div>
-          </div>
+
+            <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="backup-download">
+                    <div className="flex items-start gap-3 bg-blue-700 p-4 text-white lg:px-5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><DatabaseBackup size={20} aria-hidden /></span>
+                        <div>
+                            <h3 id="backup-download" className="font-bold">Tải bản sao lưu</h3>
+                            <p className="mt-0.5 text-sm text-blue-50">Một file chứa dữ liệu của mọi năm làm việc.</p>
+                        </div>
+                    </div>
+                    <div className="space-y-4 p-4 lg:p-5">
+                        <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-slate-700">
+                            {Object.entries(LABELS).map(([name, label]) => (
+                                <li key={name} className="flex items-center gap-2"><Check size={16} className="shrink-0 text-emerald-600" aria-hidden />{label}</li>
+                            ))}
+                        </ul>
+                        <p className="text-sm text-slate-500">
+                            Không gồm ảnh chứng từ (vẫn nằm trên Google Drive) và kết nối Drive. File có thông tin khách hàng và tài khoản, nên cất ở nơi riêng tư.
+                        </p>
+                        <Button look="primary" icon={Download} loading={download.isPending} onClick={() => download.mutate()} className="w-full sm:w-auto">
+                            {download.isPending ? 'Đang tạo file…' : 'Tải về máy'}
+                        </Button>
+                    </div>
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="backup-restore">
+                    <div className="flex items-start gap-3 bg-slate-100 p-4 lg:px-5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-600"><History size={20} aria-hidden /></span>
+                        <div>
+                            <h3 id="backup-restore" className="font-bold text-slate-900">Khôi phục từ file</h3>
+                            <p className="mt-0.5 text-sm text-slate-600">Thêm lại dữ liệu bị thiếu và đưa dữ liệu đã sửa về như trong file.</p>
+                        </div>
+                    </div>
+                    <div className="space-y-4 p-4 lg:p-5">
+                        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-slate-300 p-4 transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 hover:bg-slate-50">
+                            <FileJson size={24} className="shrink-0 text-blue-700" aria-hidden />
+                            <span className="min-w-0 text-sm">
+                                <span className="block break-all font-semibold text-slate-900">{file ? file.name : 'Chọn file sao lưu'}</span>
+                                <span className="block text-slate-500">
+                                    {file ? `${file.createdAt ? `Tạo lúc ${file.createdAt.toLocaleString('vi-VN')}. ` : ''}Bấm để đổi file` : 'File .json tải từ trang này'}
+                                </span>
+                            </span>
+                            <input type="file" accept=".json,application/json" onChange={handleFile} className="sr-only" />
+                        </label>
+
+                        {file ? <Rows rows={file.counts} /> : null}
+                        {results ? (
+                            <div role="status">
+                                <p className="text-sm font-bold text-emerald-700">Đã khôi phục xong</p>
+                                <Rows rows={Object.entries(results).map(([name, result]) => [name, describeResult(result)])} />
+                            </div>
+                        ) : null}
+
+                        <p className="text-sm text-slate-500">
+                            Dữ liệu nhập sau ngày sao lưu không bị xóa. Tài khoản đang có giữ nguyên mật khẩu và vai trò.
+                        </p>
+                        <Button look="danger" icon={History} disabled={!file} onClick={() => setIsConfirming(true)} className="w-full sm:w-auto">Khôi phục</Button>
+                    </div>
+                </section>
+            </div>
+
+            <DeleteConfirmationModal
+                isOpen={isConfirming}
+                onClose={() => setIsConfirming(false)}
+                onConfirm={(pin) => restore.mutate(pin)}
+                isDeleting={restore.isPending}
+                verb="khôi phục"
+                title="Khôi phục dữ liệu"
+                warningMessage="Những bản ghi có trong file sẽ bị ghi đè về như lúc sao lưu, các chỗ đã sửa sau đó sẽ mất. Nên tải một bản sao lưu hiện tại trước khi tiếp tục."
+            />
         </div>
-      </div>
     );
-  }
-
-  const handleDownload = async () => {
-    try {
-      setIsExporting(true);
-      const res = await exportBackupBundle();
-      const blob = res.blob;
-      const filename = res.filename || `fastaccounting-backup.ejson.json`;
-
-      await saveFile(blob, filename);
-
-      showToast('Thành công', 'Đã tải xuống file backup', 'success');
-    } catch (err) {
-      showToast('Lỗi', getApiErrorMessage(err, 'Export backup (tải file .ejson)'), 'error');
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handleImport = async () => {
-    if (!selectedFile) {
-      showToast('Thiếu file', 'Vui lòng chọn file backup để upload', 'warning');
-      return;
-    }
-
-    try {
-      setIsImporting(true);
-      const text = await selectedFile.text();
-      const result = await importBackupBundle(text);
-
-      const totals = Object.values(result?.results || {}).reduce(
-        (acc, v) => acc + (v?.affected || 0),
-        0
-      );
-
-      showToast('Thành công', `Đã import backup (affected: ${totals})`, 'success');
-    } catch (err) {
-      showToast('Lỗi', getApiErrorMessage(err, 'Import backup từ file'), 'error');
-    } finally {
-      setIsImporting(false);
-    }
-  };
-
-  return (
-    <div className="max-w-6xl mx-auto space-y-4 pb-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Header Section */}
-      <div className="space-y-0">
-        <div>
-            <h2 className="section-title">Backup data</h2>
-            <p className="section-subtitle mt-1">Tải xuống & khôi phục toàn bộ dữ liệu database (ADMIN)</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Database size={20} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-base font-bold text-slate-900">Tải xuống backup</h3>
-              <p className="text-slate-500 mt-1 text-sm break-words">{hint}</p>
-              <p className="text-slate-400 mt-2 text-xs">
-                Lưu ý: File backup chứa dữ liệu nhạy cảm (users). Chỉ chia sẻ nội bộ.
-              </p>
-
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={isExporting}
-                className="btn-primary btn-md mt-4 w-full sm:w-auto disabled:cursor-wait"
-              >
-                {isExporting ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Download size={18} />
-                )}
-                Export Backup
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <Upload size={20} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-base font-bold text-slate-900">Upload & khôi phục</h3>
-              <p className="text-slate-500 mt-1 text-sm">
-                Import sẽ UPSERT theo <span className="font-mono text-slate-600">_id</span> (an toàn cho DB trống).
-              </p>
-
-              <div className="mt-4">
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Chọn file</label>
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200"
-                />
-                {selectedFile && (
-                  <p className="mt-2 text-xs text-slate-400 break-all">Đã chọn: {selectedFile.name}</p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleImport}
-                disabled={isImporting}
-                className="btn-success btn-md mt-4 w-full sm:w-auto disabled:cursor-wait"
-              >
-                {isImporting ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Upload size={18} />
-                )}
-                Import Backup
-              </button>
-
-              <div className="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-100">
-                <p className="text-xs text-amber-800 font-semibold">Cảnh báo</p>
-                <p className="text-xs text-amber-700 mt-1">
-                  Chỉ import vào database bạn tin tưởng. Nếu DB đã có dữ liệu, thao tác này có thể ghi đè bản ghi trùng _id.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }

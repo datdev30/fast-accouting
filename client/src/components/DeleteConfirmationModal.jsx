@@ -15,7 +15,7 @@ import Button from './Button';
  * mặc định mỗi lần mở, không cần effect reset (và không để lại mã PIN đã gõ
  * trong bộ nhớ sau khi đóng).
  */
-const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, children }) => {
+const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, verb, children }) => {
     const [pin, setPin] = useState('');
     const [phase, setPhase] = useState('WARNING'); // WARNING -> PIN
     const { showToast } = useToast();
@@ -61,7 +61,7 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, 
                 <form onSubmit={handlePinSubmit} className="animate-in slide-in-from-right space-y-6 py-2 duration-200">
                     <div className="space-y-2 text-center">
                         <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Nhập mã PIN Admin</p>
-                        <p className="text-xs text-slate-400">Xác thực quyền quản trị để xóa dữ liệu này</p>
+                        <p className="text-xs text-slate-400">Xác thực quyền quản trị để {verb} dữ liệu này</p>
                     </div>
 
                     <div className="flex justify-center">
@@ -81,8 +81,8 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, 
 
                     <div className="modal-actions pt-2">
                         <Button onClick={() => setPhase('WARNING')}>Quay lại</Button>
-                        <Button type="submit" action="delete" look="danger" loading={isDeleting} disabled={pin.length < 4}>
-                            {isDeleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+                        <Button type="submit" action={verb === 'xóa' ? 'delete' : undefined} look="danger" loading={isDeleting} disabled={pin.length < 4}>
+                            {isDeleting ? `Đang ${verb}…` : `Xác nhận ${verb}`}
                         </Button>
                     </div>
                 </form>
@@ -91,7 +91,7 @@ const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, 
     );
 };
 
-const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMessage, isDeleting, disabled, children }) => (
+const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMessage, isDeleting, disabled, verb = 'xóa', children }) => (
     <AppModal
         isOpen={isOpen}
         onClose={onClose}
@@ -109,6 +109,7 @@ const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMes
             warningMessage={warningMessage}
             isDeleting={isDeleting}
             disabled={disabled}
+            verb={verb}
         >
             {children}
         </DeleteBody>

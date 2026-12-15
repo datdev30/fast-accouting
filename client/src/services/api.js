@@ -235,9 +235,10 @@ export const exportBackupBundle = async () => {
     return { blob: res.data, filename };
 };
 
-export const importBackupBundle = (ejsonText) =>
-    api.post('/backup/import', ejsonText, {
-        headers: { 'Content-Type': 'application/json' },
+/** Gửi dạng text/plain: express.json của API chặn nội dung quá 100kb */
+export const importBackupBundle = (backup, pin) =>
+    api.post('/backup/import', JSON.stringify({ pin, backup }), {
+        headers: { 'Content-Type': 'text/plain' },
         transformRequest: [(data) => data]
     }).then(res => res.data);
 

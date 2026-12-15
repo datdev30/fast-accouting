@@ -173,7 +173,7 @@ export default function Settings() {
                 {isAdmin && (
                     <>
                         <SettingLink to="/users" icon={Users} label="Người dùng" desc="Quản lý tài khoản" />
-                        <SettingLink to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" desc="Backup & khôi phục" />
+                        <SettingLink to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" desc="Tải về máy và khôi phục" />
                     </>
                 )}
             </div>
