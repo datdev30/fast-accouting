@@ -1,4 +1,4 @@
-import { calculateInterestAmount } from './interest.js';
+import { txBalance, txKey } from './payments.js';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -13,8 +13,9 @@ function startOfVnMonth(now) {
  * Số liệu cho màn Tổng quan.
  * @param {object[]} customers  bản ghi customer (lean)
  * @param {object[]} transactions  giao dịch của năm làm việc (lean)
+ * @param {object} lineMap  dòng phân bổ của các lần trả, theo mã giao dịch
  */
-export function buildSummary(customers, transactions, now = new Date()) {
+export function buildSummary(customers, transactions, now = new Date(), lineMap = {}) {
     const nameByKey = {};
     for (const c of customers) {
         const name = c.name;
@@ -33,14 +34,15 @@ export function buildSummary(customers, transactions, now = new Date()) {
     let openOver6Months = 0;
 
     for (const tx of transactions) {
-        const principal = Number(tx.amount || 0);
+        const balance = txBalance(tx, lineMap[txKey(tx)], now);
         if (tx.status === 'OPEN') {
             openCount += 1;
-            openPrincipal += principal;
-            openInterest += Number(calculateInterestAmount(principal, tx.interest_rate_snapshot, tx.transaction_date, now).rounded_interest || 0);
+            openPrincipal += balance.principal;
+            collected += balance.prepaid.total;
+            openInterest += balance.interest;
             if (new Date(tx.transaction_date) < sixMonthsAgo) openOver6Months += 1;
         } else if (tx.status === 'PAID') {
-            collected += Number(tx.final_total ?? principal + Number(tx.final_interest || 0));
+            collected += balance.total;
         }
     }
 

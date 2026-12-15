@@ -3,8 +3,8 @@
  * Centralized logic for customer ID resolution and debt calculation
  */
 
-import { calculateInterestAmount } from './interest.js';
-import { getCustomerModel } from '../db/models.js';
+import { getCustomerModel, getPaymentModel } from '../db/models.js';
+import { linesByTransaction, txBalance, txKey } from './payments.js';
 
 /**
  * Resolve customer ID (global — không theo năm làm việc)
@@ -19,6 +19,14 @@ export async function resolveCustomerId(customerId) {
     });
 
     return customer;
+}
+
+/**
+ * Dòng phân bổ của các lần trả còn hiệu lực, gom theo mã giao dịch.
+ * Query phải có working_year vì mã giao dịch chỉ duy nhất trong một năm.
+ */
+export async function loadPaymentLines(query) {
+    return linesByTransaction(await getPaymentModel().find({ ...query, voided_at: null }).lean());
 }
 
 /**
@@ -51,31 +59,18 @@ export function buildCustomerIdResolver(customers) {
 /**
  * Calculate total debt for a customer
  */
-export function calculateCustomerDebt(transactions, asOfDate = new Date()) {
+export function calculateCustomerDebt(transactions, asOfDate = new Date(), lineMap = {}) {
     let lifetimePrincipal = 0;
     let lifetimeInterest = 0;
     let collected = 0;
 
     for (const tx of transactions) {
-        const principal = Number(tx.amount || 0);
-        let interest = 0;
+        const balance = txBalance(tx, lineMap[txKey(tx)], asOfDate);
+        const isOpen = tx.status === 'OPEN';
 
-        if (tx.status === 'OPEN') {
-            const calc = calculateInterestAmount(
-                principal,
-                tx.interest_rate_snapshot,
-                tx.transaction_date,
-                asOfDate
-            );
-            interest = Number(calc.rounded_interest || 0);
-        } else if (tx.status === 'PAID') {
-            interest = Number(tx.final_interest || 0);
-            const val = Number(tx.final_total ?? (principal + interest));
-            collected += val;
-        }
-
-        lifetimePrincipal += principal;
-        lifetimeInterest += interest;
+        lifetimePrincipal += Number(tx.amount || 0);
+        lifetimeInterest += balance.interest + (isOpen ? balance.prepaid.interest : 0);
+        collected += isOpen ? balance.prepaid.total : balance.total;
     }
 
     const totalPayment = lifetimePrincipal + lifetimeInterest;

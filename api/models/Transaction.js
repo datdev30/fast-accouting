@@ -64,6 +64,11 @@ const transactionSchema = new mongoose.Schema({
         type: Number,
         default: null
     },
+    /** Mã lần trả đã làm khoản này hết nợ; null nếu tất toán tay */
+    closed_by_payment: {
+        type: String,
+        default: null
+    },
     image_drive_file_id: {
         type: String,
         default: null

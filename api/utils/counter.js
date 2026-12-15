@@ -5,13 +5,13 @@ import { getCounterModel } from '../db/models.js';
 /**
  * Get next sequential ID.
  * - customer: global (`customer`)
- * - transaction: theo năm làm việc (`transaction_2025`, …)
+ * - transaction, payment: theo năm làm việc (`transaction_2025`, …)
  */
 export async function getNextId(code, workingYear = null) {
     try {
         const Counter = getCounterModel();
         let counterCode = code;
-        if (code === 'transaction') {
+        if (code === 'transaction' || code === 'payment') {
             const year = workingYear ?? (await getCurrentWorkingYear());
             counterCode = `${code}_${year}`;
         }
@@ -40,6 +40,9 @@ export async function getNextId(code, workingYear = null) {
         }
         if (code === 'transaction') {
             return `GD${seq.toString().padStart(4, '0')}`;
+        }
+        if (code === 'payment') {
+            return `TT${counterCode.split('_')[1]}-${seq.toString().padStart(4, '0')}`;
         }
         return `${code.toUpperCase()}${seq.toString().padStart(3, '0')}`;
     } catch (error) {

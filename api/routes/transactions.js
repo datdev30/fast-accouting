@@ -5,14 +5,14 @@ import { promisify } from 'util';
 import mongoose, { Types } from 'mongoose';
 import { getInterestConfigModel, getTransactionModel, getCustomerModel } from '../db/models.js';
 import { getNextId } from '../utils/counter.js';
-import { calculateInterestAmount } from '../utils/interest.js';
+import { interestToDate, txBalance, txKey } from '../utils/payments.js';
 import { buildSummary } from '../utils/summary.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import { authMiddleware, requireAdmin, requireAdminOrSale } from '../middleware/auth.js';
 import { validate, transactionSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
-import { resolveCustomerId } from '../utils/customerHelpers.js';
+import { calculateCustomerDebt, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
 import multer from 'multer';
 import { deleteDriveFile, downloadDriveFileStream, getDriveAccountDebugInfo, getDriveEnvDebugContext, uploadTransactionImageToDrive } from '../utils/drive.js';
 
@@ -26,6 +26,18 @@ function buildTransactionLookupQuery(idParam, workingYear = null) {
     const query = { $or: or };
     if (workingYear != null) query.working_year = workingYear;
     return query;
+}
+
+/** Ngày tất toán không được trước ngày khoản nợ được tạo hoặc trước lần trả gần nhất của nó. */
+function assertAfterLastPayment(tx, lines, date) {
+    const day = new Date(date).toISOString().slice(0, 10);
+    const last = lines?.at(-1)?.payment_date;
+    const reason = day < new Date(tx.transaction_date).toISOString().slice(0, 10)
+        ? 'ngày giao dịch'
+        : last && day < last.toISOString().slice(0, 10) && 'ngày của lần trả trước gần nhất';
+    if (reason) {
+        throw new APIError(`Ngày thanh toán không được nhỏ hơn ${reason} (giao dịch ${txKey(tx)})`, 400, ErrorCodes.INVALID_DATE_RANGE);
+    }
 }
 
 const upload = multer({
@@ -415,6 +427,7 @@ router.get('/', async (req, res, next) => {
 
         // Build results with interest calculation
         const now = new Date();
+        const lineMap = await loadPaymentLines({ working_year: year });
         const results = transactions.map(tx => {
             const txObj = tx.toObject();
             const txCustId = tx.customer_id?.trim();
@@ -430,13 +443,7 @@ router.get('/', async (req, res, next) => {
 
             // Calculate interest
             if (tx.status === 'OPEN') {
-                const calc = calculateInterestAmount(
-                    tx.amount,
-                    tx.interest_rate_snapshot,
-                    tx.transaction_date,
-                    now
-                );
-                txObj.interest_calculation = calc;
+                txObj.interest_calculation = interestToDate(tx, lineMap[txKey(tx)], now);
             } else if (tx.status === 'PAID') {
                 txObj.interest_calculation = {
                     months: tx.final_months || 0,
@@ -445,6 +452,7 @@ router.get('/', async (req, res, next) => {
             } else {
                 txObj.interest_calculation = null;
             }
+            txObj.balance = txBalance(tx, lineMap[txKey(tx)], now);
 
             return txObj;
         });
@@ -469,21 +477,40 @@ router.patch('/:id', validate(transactionSchemas.update), async (req, res, next)
             throw new APIError('Transaction not found', 404, ErrorCodes.NOT_FOUND);
         }
 
-        let needsRecalc = false;
+        const lines = (await loadPaymentLines({ working_year: tx.working_year }))[txKey(tx)] ?? [];
+        const sameDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);
+
+        // Khoản đã có lần trả trước: giữ nguyên các số dùng để tính lãi, vì phân bổ đã ghi dựa trên chúng.
+        if (lines.length > 0) {
+            const changed = (type !== undefined && type !== tx.type)
+                || (amount !== undefined && amount !== tx.amount)
+                || (customer_id !== undefined && customer_id !== tx.customer_id)
+                || (transaction_date !== undefined && !sameDay(transaction_date, tx.transaction_date));
+            if (changed) {
+                throw new APIError('Khoản này đã có lần trả trước nên không đổi được khách, số tiền, loại hay ngày. Hãy hủy lần trả trước.', 409, ErrorCodes.VALIDATION_ERROR);
+            }
+        }
+        if (tx.closed_by_payment) {
+            if (status === 'OPEN' || (closed_at && !sameDay(closed_at, tx.closed_at))) {
+                throw new APIError('Khoản này đã hết nợ nhờ một lần trả. Muốn mở lại, hãy hủy lần trả đó trong nhật ký trả tiền.', 409, ErrorCodes.VALIDATION_ERROR);
+            }
+            if (content !== undefined) tx.content = content;
+            await tx.save();
+            return res.json(tx);
+        }
 
         // Update type (and snapshot rate)
-        if (type !== undefined) {
+        if (type !== undefined && lines.length === 0) {
             const interestConfig = await getInterestConfigModel().findOne({ code: type });
             if (!interestConfig) {
                 throw new APIError('Invalid transaction type', 404, ErrorCodes.INVALID_TRANSACTION_TYPE);
             }
             tx.type = type;
             tx.interest_rate_snapshot = interestConfig.rate_per_month;
-            needsRecalc = true;
         }
 
         // Update customer
-        if (customer_id !== undefined) {
+        if (customer_id !== undefined && lines.length === 0) {
             const customer = await getCustomerModel().findOne({
                 $or: [{ id: customer_id }, { _id: customer_id }]
             });
@@ -499,7 +526,6 @@ router.patch('/:id', validate(transactionSchemas.update), async (req, res, next)
                 throw new APIError('Giá trị tiền không hợp lệ', 400, ErrorCodes.INVALID_AMOUNT);
             }
             tx.amount = amount;
-            needsRecalc = true;
         }
 
         // Update content
@@ -508,21 +534,16 @@ router.patch('/:id', validate(transactionSchemas.update), async (req, res, next)
         }
 
         // Update transaction date
-        if (transaction_date !== undefined) {
+        if (transaction_date !== undefined && lines.length === 0) {
             tx.transaction_date = new Date(transaction_date);
             if (isNaN(tx.transaction_date.getTime())) {
                 throw new APIError('Ngày giao dịch không hợp lệ', 400, ErrorCodes.VALIDATION_ERROR);
             }
-            needsRecalc = true;
         }
 
         // Handle status change
         const newStatus = status !== undefined ? status : tx.status;
         const statusChanged = newStatus !== tx.status;
-
-        if (closed_at !== undefined) {
-            needsRecalc = true;
-        }
 
         if (newStatus === 'OPEN') {
             if (statusChanged) {
@@ -567,15 +588,11 @@ router.patch('/:id', validate(transactionSchemas.update), async (req, res, next)
                     ErrorCodes.INVALID_DATE_RANGE
                 );
             }
+            assertAfterLastPayment(tx, lines, targetPaymentDate);
 
             // Calculate interest from transaction_date to payment_date
             // Both dates are normalized to start of day for consistent day-based calculation
-            const calc = calculateInterestAmount(
-                tx.amount,
-                tx.interest_rate_snapshot,
-                txDateNormalized,
-                normalizedPaymentDate
-            );
+            const calc = interestToDate(tx, lines, normalizedPaymentDate, txDateNormalized);
 
             tx.status = 'PAID';
             tx.closed_at = normalizedPaymentDate;
@@ -632,6 +649,10 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, async (req, res, ne
         const normalizedPaymentDate = new Date(paymentDateObj);
         normalizedPaymentDate.setHours(0, 0, 0, 0);
         
+        // Kiểm tra hết trước khi ghi, để lỗi ở một khoản không làm các khoản khác bị đóng dở dang.
+        const lineMap = await loadPaymentLines({ working_year: req.workingYear });
+        for (const tx of transactions) assertAfterLastPayment(tx, lineMap[txKey(tx)], paymentDateObj);
+
         let count = 0;
         const totalTransactions = transactions.length;
 
@@ -668,12 +689,7 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, async (req, res, ne
             
             // Calculate interest from transaction_date to payment_date
             // Both dates are normalized to start of day for consistent day-based calculation
-            const calc = calculateInterestAmount(
-                currentTx.amount,
-                currentTx.interest_rate_snapshot,
-                txDateNormalized,
-                normalizedPaymentDate
-            );
+            const calc = interestToDate(currentTx, lineMap[txKey(currentTx)], normalizedPaymentDate, txDateNormalized);
 
             currentTx.status = 'PAID';
             currentTx.closed_at = normalizedPaymentDate;
@@ -738,6 +754,11 @@ router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, nex
             throw new APIError('Transaction not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        const lines = await loadPaymentLines({ working_year: tx.working_year });
+        if (lines[txKey(tx)]) {
+            throw new APIError('Khoản này đã có lần trả trước nên không xóa được. Hãy hủy lần trả trước.', 409, ErrorCodes.VALIDATION_ERROR);
+        }
+
         await getTransactionModel().deleteOne({
             working_year: req.workingYear,
             $or: [{ id }, { _id: id }]
@@ -797,11 +818,12 @@ router.get('/reports/monthly-count', async (req, res, next) => {
  */
 router.get('/reports/summary', async (req, res, next) => {
     try {
-        const [customers, transactions] = await Promise.all([
+        const [customers, transactions, lineMap] = await Promise.all([
             getCustomerModel().find({}).lean(),
             getTransactionModel().find({ working_year: req.workingYear }).lean(),
+            loadPaymentLines({ working_year: req.workingYear }),
         ]);
-        res.json(buildSummary(customers, transactions));
+        res.json(buildSummary(customers, transactions, new Date(), lineMap));
     } catch (error) {
         next(error);
     }
@@ -825,6 +847,7 @@ router.get('/reports/debt', async (req, res, next) => {
         }
 
         const now = new Date();
+        const lineMap = await loadPaymentLines({ working_year: req.workingYear });
         const reports = customers.map(customer => {
             const customId = (customer?.id ?? '').toString().trim();
             const mongoId = (customer?._id ?? '').toString().trim();
@@ -832,42 +855,15 @@ router.get('/reports/debt', async (req, res, next) => {
 
             const customerTxs = customerKey ? (txByCustomerId[customerKey] || []) : [];
 
-            let lifetimePrincipal = 0;
-            let lifetimeInterest = 0;
-            let collected = 0;
-
-            for (const tx of customerTxs) {
-                const principal = Number(tx.amount || 0);
-                let interest = 0;
-
-                if (tx.status === 'OPEN') {
-                    const calc = calculateInterestAmount(
-                        principal,
-                        tx.interest_rate_snapshot,
-                        tx.transaction_date,
-                        now
-                    );
-                    interest = Number(calc.rounded_interest || 0);
-                } else if (tx.status === 'PAID') {
-                    interest = Number(tx.final_interest || 0);
-                    const val = Number(tx.final_total ?? (principal + interest));
-                    collected += val;
-                }
-
-                lifetimePrincipal += principal;
-                lifetimeInterest += interest;
-            }
-
-            const totalPayment = lifetimePrincipal + lifetimeInterest;
-            const totalRemaining = totalPayment - collected;
+            const debt = calculateCustomerDebt(customerTxs, now, lineMap);
 
             return {
                 customer_id: customerKey,
                 customer_name: customer.name,
-                total_principal: Math.round(lifetimePrincipal * 100) / 100,
-                total_interest: Math.round(lifetimeInterest * 100) / 100,
-                total_debt: Math.round(totalRemaining * 100) / 100,
-                total_collected: Math.round(collected * 100) / 100,
+                total_principal: Math.round(debt.lifetimePrincipal * 100) / 100,
+                total_interest: Math.round(debt.lifetimeInterest * 100) / 100,
+                total_debt: debt.totalDebt,
+                total_collected: Math.round(debt.collected * 100) / 100,
                 transaction_count: customerTxs.length
             };
         });
