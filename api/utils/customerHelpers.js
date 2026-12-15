@@ -4,7 +4,7 @@
  */
 
 import { getCustomerModel, getPaymentModel } from '../db/models.js';
-import { linesByTransaction, txBalance, txKey } from './payments.js';
+import { carriedTotals, linesByTransaction, txBalance, txKey } from './payments.js';
 
 /**
  * Resolve customer ID (global — không theo năm làm việc)
@@ -68,9 +68,12 @@ export function calculateCustomerDebt(transactions, asOfDate = new Date(), lineM
         const balance = txBalance(tx, lineMap[txKey(tx)], asOfDate);
         const isOpen = tx.status === 'OPEN';
 
-        lifetimePrincipal += Number(tx.amount || 0);
-        lifetimeInterest += balance.interest + (isOpen ? balance.prepaid.interest : 0);
-        collected += isOpen ? balance.prepaid.total : balance.total;
+        // Phần đã thu ở năm cũ không tính vào năm này
+        const carried = carriedTotals(tx);
+
+        lifetimePrincipal += Number(tx.amount || 0) - carried.principal;
+        lifetimeInterest += balance.interest + (isOpen ? balance.prepaid.interest : 0) - carried.interest;
+        collected += (isOpen ? balance.prepaid.total : balance.total) - carried.total;
     }
 
     const totalPayment = lifetimePrincipal + lifetimeInterest;

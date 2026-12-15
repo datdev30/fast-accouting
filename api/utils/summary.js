@@ -1,4 +1,4 @@
-import { txBalance, txKey } from './payments.js';
+import { carriedTotals, txBalance, txKey } from './payments.js';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -35,6 +35,8 @@ export function buildSummary(customers, transactions, now = new Date(), lineMap 
 
     for (const tx of transactions) {
         const balance = txBalance(tx, lineMap[txKey(tx)], now);
+        // Phần đã thu ở năm cũ không tính vào năm này
+        collected -= carriedTotals(tx).total;
         if (tx.status === 'OPEN') {
             openCount += 1;
             openPrincipal += balance.principal;

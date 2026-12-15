@@ -142,6 +142,14 @@ export const transactionSchemas = {
         }).min(1).messages({
             'object.min': 'Phải cung cấp ít nhất một trường để cập nhật'
         })
+    }),
+
+    carryOver: Joi.object({
+        body: Joi.object({
+            to_year: Joi.number().integer().required(),
+            customer_ids: Joi.array().items(Joi.string().trim()).min(1).required()
+                .messages({ 'array.min': 'Hãy chọn ít nhất một khách hàng' })
+        })
     })
 };
 

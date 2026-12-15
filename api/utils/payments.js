@@ -5,6 +5,23 @@ const roundThousand = (n) => Math.round(n / 1000) * 1000;
 /** Mã giao dịch dùng để nối với dòng phân bổ; chỉ duy nhất trong một năm làm việc. */
 export const txKey = (tx) => String(tx.id ?? tx._id);
 
+/** Các lần trả của một khoản, gồm cả lần đã trả ở năm cũ nếu khoản được đồng bộ sang. */
+export const withCarried = (tx, lines = []) => [...(tx.carried_lines ?? []), ...lines];
+
+/** Tiền đã thu của khoản này ở các năm trước khi đồng bộ sang. */
+export function carriedTotals(tx) {
+    const totals = { principal: 0, interest: 0, total: 0 };
+    for (const line of tx.carried_lines ?? []) {
+        totals.principal += line.principal_paid;
+        totals.interest += line.interest_paid;
+    }
+    totals.total = totals.principal + totals.interest;
+    return totals;
+}
+
+/** Ngày sớm nhất được trả tiếp: ngày vay, hoặc ngày của lần trả cuối ở năm cũ. */
+export const payableFrom = (tx) => tx.carried_lines?.at(-1)?.payment_date ?? tx.transaction_date;
+
 /** Thứ tự các lần trả: theo ngày trả, cùng ngày thì theo order_at. */
 export const comparePayments = (a, b) => new Date(a.payment_date) - new Date(b.payment_date) || new Date(a.order_at ?? 0) - new Date(b.order_at ?? 0);
 
@@ -34,8 +51,8 @@ export function interestToDate(tx, lines = [], asOf = new Date(), start = tx.tra
     let countedMonths = 0;
     let raw = 0;
 
-    for (const line of lines) {
-        const months = Math.max(countedMonths, calculateTimeUnits(from, line.payment_date));
+    for (const line of withCarried(tx, lines)) {
+        const months = Math.max(countedMonths, calculateTimeUnits(from, new Date(line.payment_date)));
         raw += principal * (rate / 100) * (months - countedMonths);
         principal -= line.principal_paid;
         countedMonths = months;
@@ -66,7 +83,7 @@ export function statementSteps(tx, lines, balance) {
         steps.push(prev
             ? row('due', '', `Nợ đến ${day}, ${period(prev)}`, line.principal_before, line.interest_before, line.months - prev.months)
             : row('due', viDate(tx.transaction_date), `Nợ đến ${day}`, line.principal_before, line.interest_before, line.months));
-        steps.push(row('paid', day, `Khách trả lần ${line.no}${line.closed ? ', hết nợ khoản này' : ''}`, -line.principal_paid, -line.interest_paid));
+        steps.push(row('paid', day, `Khách trả lần ${line.no}${line.year ? ` năm ${line.year}` : ''}${line.closed ? ', hết nợ khoản này' : ''}`, -line.principal_paid, -line.interest_paid));
     });
 
     const last = lines.at(-1);
@@ -85,7 +102,8 @@ export function statementSteps(tx, lines, balance) {
  * prepaid là phần đã trả trước qua các lần trả một phần. Lãi còn nợ tự kiểm được bằng
  * principal × lãi suất × months_since + interest_carried (lãi cũ chưa trả hết), tính từ ngày since.
  */
-export function txBalance(tx, lines = [], asOf = new Date()) {
+export function txBalance(tx, yearLines = [], asOf = new Date()) {
+    const lines = withCarried(tx, yearLines);
     const prepaid = { principal: 0, interest: 0, total: 0 };
     for (const line of lines) {
         prepaid.principal += line.principal_paid;
@@ -100,7 +118,7 @@ export function txBalance(tx, lines = [], asOf = new Date()) {
         return { ...settled, steps: statementSteps(tx, lines, settled) };
     }
 
-    const calc = interestToDate(tx, lines, asOf);
+    const calc = interestToDate(tx, yearLines, asOf);
     const principal = amount - prepaid.principal;
     const interest = Math.max(0, calc.rounded_interest - prepaid.interest);
     const last = lines.at(-1);
@@ -181,7 +199,7 @@ export function replayPayments(transactions, kept, queue) {
     const done = [...kept];
     const closed = new Set();
     return queue.map((payment) => {
-        const eligible = transactions.filter((tx) => !closed.has(txKey(tx)) && isoDay(tx.transaction_date) <= isoDay(payment.payment_date));
+        const eligible = transactions.filter((tx) => !closed.has(txKey(tx)) && isoDay(payableFrom(tx)) <= isoDay(payment.payment_date));
         const allocation = allocatePayment(eligible, linesByTransaction(done), payment.amount, new Date(payment.payment_date));
         done.push({ ...payment, lines: allocation.lines });
         for (const line of allocation.lines) if (line.closed) closed.add(line.transaction_id);

@@ -98,6 +98,10 @@ export const getTransactions = async (customerId, startDate, endDate) => {
     return response.data;
 };
 export const createTransaction = (data) => api.post('/transactions', data).then(res => res.data);
+/** Khách có khoản chưa trả ở năm trước, để đồng bộ sang năm đang làm việc (Admin) */
+export const getCarryOver = () => api.get('/transactions/carry-over').then(res => res.data);
+export const carryOverTransactions = (toYear, customerIds) =>
+    api.post('/transactions/carry-over', { to_year: toYear, customer_ids: customerIds }).then(res => res.data);
 export const updateTransaction = (id, data) => api.patch(`/transactions/${id}`, data).then(res => res.data);
 
 // Transaction Image (Google Drive via backend)

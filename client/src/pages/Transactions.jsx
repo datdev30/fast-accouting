@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -23,6 +23,7 @@ import Avatar from '../components/Avatar';
 import TxStatusBadge from '../components/TxStatusBadge';
 import AppModal from '../components/AppModal';
 import Button from '../components/Button';
+import CarryOverModal from '../components/CarryOverModal';
 import { interestPeriod, txBalance } from '../utils/txBalance';
 
 /** id khi API trả `id` hoặc `_id` */
@@ -68,6 +69,7 @@ export default function Transactions() {
     useEffect(() => {
         if (location.state?.create) navigate('.', { replace: true, state: null });
     }, [location.state, navigate]);
+    const [isCarryOverOpen, setIsCarryOverOpen] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [editingHasImage, setEditingHasImage] = useState(false);
     const [txImageUrl, setTxImageUrl] = useState(null);
@@ -844,6 +846,7 @@ export default function Transactions() {
                     <div className="flex items-center gap-3">
                         <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Giao dịch</h1>
                         <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden">Xuất PDF</Button>
+                        {isAdmin && <Button icon={RefreshCw} onClick={() => setIsCarryOverOpen(true)} title="Kéo khoản chưa trả của năm trước sang năm này">Đồng bộ</Button>}
                         <Button action="add" onClick={openCreate} aria-label="Thêm giao dịch" className="btn-fab" />
                     </div>
 
@@ -952,6 +955,8 @@ export default function Transactions() {
                 </div>
             </div>
 
+
+            {isCarryOverOpen && <CarryOverModal onClose={() => setIsCarryOverOpen(false)} />}
 
             {/* Quick Create Customer Modal */}
             {isQuickCreateOpen && (
@@ -1348,7 +1353,7 @@ export default function Transactions() {
                                                     <div className="min-w-0 flex-1">
                                                         <p className="truncate font-semibold text-slate-900">{customerName}</p>
                                                         <p className="text-xs text-slate-500">
-                                                            {formatDate(tx.transaction_date)}
+                                                            {formatDate(tx.transaction_date)}{tx.carried_from && ` · Từ năm ${tx.carried_from.split('/')[0]}`}
                                                         </p>
                                                     </div>
                                                     <button
@@ -1426,6 +1431,7 @@ export default function Transactions() {
                                                 </td>
                                                 <td className="table-td w-2/5 min-w-36 whitespace-normal">
                                                     <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
+                                                    {tx.carried_from && <p className="mt-0.5 text-xs font-medium text-slate-500">Từ năm {tx.carried_from.split('/')[0]}</p>}
                                                 </td>
                                                 <td className="table-td text-right font-mono tabular-nums text-slate-700">{principal.toLocaleString('vi-VN')}</td>
                                                 <td className="table-td text-right font-mono tabular-nums text-amber-800">{interest.toLocaleString('vi-VN')}</td>
@@ -1549,6 +1555,7 @@ export default function Transactions() {
                             </p>
                             <p className="mt-3 whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
                             <p className="mt-1.5 text-sm text-white/85">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
+                            {selectedTx.carried_from && <p className="mt-1 text-sm text-white/85">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
                         </div>
 
                         <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">

@@ -8,7 +8,7 @@ import { resolveCustomerId } from '../utils/customerHelpers.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import logger from '../utils/logger.js';
-import { comparePayments, linesByTransaction, replayPayments, txBalance, txKey } from '../utils/payments.js';
+import { carriedTotals, comparePayments, linesByTransaction, replayPayments, txBalance, txKey, payableFrom } from '../utils/payments.js';
 
 const router = express.Router();
 
@@ -121,7 +121,7 @@ async function buildPlan({ customerId, entry, replacesId }, workingYear, user) {
         byKey,
         preview: {
             ...mainResult?.allocation,
-            later_count: main ? open.filter((tx) => isoDay(tx.transaction_date) > entry.payment_date).length : 0,
+            later_count: main ? open.filter((tx) => isoDay(payableFrom(tx)) > entry.payment_date).length : 0,
             recalculated: laterResults
                 .filter(({ payment, allocation }) => lineFigures(payment.lines) !== lineFigures(allocation.lines))
                 .map(({ payment, allocation }) => ({
@@ -165,12 +165,14 @@ async function applyPlan(plan, { workingYear, user, note = '' }) {
         const key = txKey(tx);
         const current = plan.byKey.get(key);
         const closure = closures.get(key);
+        // final_interest là toàn bộ lãi khách đã trả, gồm cả phần trả ở năm cũ
+        const finalInterest = (interestPaid[key] ?? 0) + carriedTotals(tx).interest;
         const set = closure ? {
             status: 'PAID',
             closed_at: closure.payment.payment_date,
-            final_interest: interestPaid[key],
+            final_interest: finalInterest,
             final_months: closure.months,
-            final_total: Number(tx.amount) + interestPaid[key],
+            final_total: Number(tx.amount) + finalInterest,
             closed_by_payment: closure.payment._id ?? newId,
         } : REOPENED;
         if (!closure && current.status === 'OPEN') continue;

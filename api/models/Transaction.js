@@ -69,6 +69,16 @@ const transactionSchema = new mongoose.Schema({
         type: String,
         default: null
     },
+    /** Khoản gốc ở năm cũ nếu được đồng bộ sang, vd "2025/GD0001" */
+    carried_from: {
+        type: String,
+        default: null
+    },
+    /** Các lần khách đã trả một phần ở năm cũ, mang theo để tính đúng số còn nợ */
+    carried_lines: {
+        type: [mongoose.Schema.Types.Mixed],
+        default: undefined
+    },
     image_drive_file_id: {
         type: String,
         default: null
@@ -106,6 +116,15 @@ transactionSchema.index(
     }
 );
 transactionSchema.index({ working_year: 1, customer_id: 1 });
+// Chặn một khoản gốc bị sao chép hai lần khi bấm đồng bộ cùng lúc
+transactionSchema.index(
+    { working_year: 1, carried_from: 1 },
+    {
+        unique: true,
+        name: 'working_year_1_carried_from_1_partial',
+        partialFilterExpression: { carried_from: { $type: 'string' } }
+    }
+);
 
 const Transaction = mongoose.model('Transaction', transactionSchema);
 
