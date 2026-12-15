@@ -3,14 +3,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useToast } from '../context/ToastContext';
 import { createPayment, previewPayment } from '../services/api';
 import { getApiErrorMessage } from '../utils/errorMessage';
+import { todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import AppModal from './AppModal';
 import Button from './Button';
 import DateInput from './DateInput';
 import PaymentAllocation from './PaymentAllocation';
 import PaymentImpact from './PaymentImpact';
-
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 /**
  * Form ghi nhận khách trả một phần nợ; bảng phân bổ do máy chủ tính thử khi gõ.
@@ -20,7 +19,7 @@ export default function PartialPaymentModal({ customerId, payment, onClose }) {
     const queryClient = useQueryClient();
     const { showToast } = useToast();
     const [amount, setAmount] = useState(payment ? String(payment.amount) : '');
-    const [date, setDate] = useState(() => (payment ? String(payment.payment_date).slice(0, 10) : today()));
+    const [date, setDate] = useState(() => (payment ? String(payment.payment_date).slice(0, 10) : todayYmd()));
     const [note, setNote] = useState(payment?.note ?? '');
     const [pin, setPin] = useState('');
     const [query, setQuery] = useState(null);

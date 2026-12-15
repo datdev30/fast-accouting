@@ -305,8 +305,8 @@ export async function generatePDF(customer, transactions, includeAll = false, pa
             doc.font('TimesNewRoman-Bold');
             doc.text('Ngày giờ: ', { continued: true });
             doc.font('TimesNewRoman');
-            const now = new Date();
-            const dateStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} ${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
+            const [y, m, d, hh, mm] = new Date(Date.now() + 7 * 3600_000).toISOString().split(/[-T:]/);
+            const dateStr = `${hh}:${mm} ${d}/${m}/${y}`;
             doc.text(dateStr);
             doc.moveDown(1);
 

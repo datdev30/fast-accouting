@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateInterestAmount } from './interest.js';
+import { calculateInterestAmount, vnDay } from './interest.js';
 import { allocatePayment, interestToDate, linesByTransaction, replayPayments, txBalance } from './payments.js';
 
 const day = (s) => new Date(`${s}T00:00:00Z`);
@@ -112,4 +112,9 @@ test('dòng diễn giải trên phiếu cộng trừ khớp từng bước và d
     const open = txBalance(debts[1], map.B, day('2026-12-01'));
     const last = txBalance(settled, map.B).steps.at(-1);
     assert.deepEqual([last.principal, last.interest, last.months], [open.principal, open.interest, open.months_since]);
+});
+
+test('hôm nay tính theo giờ Việt Nam', () => {
+    assert.equal(vnDay(new Date('2026-12-14T16:59:00Z')).toISOString(), '2026-12-14T00:00:00.000Z');
+    assert.equal(vnDay(new Date('2026-12-14T17:30:00Z')).toISOString(), '2026-12-15T00:00:00.000Z');
 });

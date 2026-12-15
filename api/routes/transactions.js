@@ -7,6 +7,7 @@ import { getInterestConfigModel, getTransactionModel, getCustomerModel } from '.
 import { getNextId, getNextIds } from '../utils/counter.js';
 import { isFirestore } from '../db/dataStore.js';
 import { carriedKey, carryTransaction } from '../utils/carryOver.js';
+import { vnDay } from '../utils/interest.js';
 import { interestToDate, txBalance, txKey, withCarried } from '../utils/payments.js';
 import { buildSummary } from '../utils/summary.js';
 import { verifyAdminPin } from '../utils/helpers.js';
@@ -422,7 +423,7 @@ router.post('/', validate(transactionSchemas.create), async (req, res, next) => 
             type,
             amount,
             content,
-            transaction_date: transaction_date || new Date(),
+            transaction_date: transaction_date || vnDay(),
             interest_rate_snapshot: rateSnapshot
         });
 
@@ -506,7 +507,7 @@ router.get('/', async (req, res, next) => {
         });
 
         // Build results with interest calculation
-        const now = new Date();
+        const now = vnDay();
         const lineMap = await loadPaymentLines({ working_year: year });
         const results = transactions.map(tx => {
             const txObj = tx.toObject();
@@ -648,7 +649,7 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
             } else if (tx.closed_at) {
                 targetPaymentDate = tx.closed_at;
             } else {
-                targetPaymentDate = new Date();
+                targetPaymentDate = vnDay();
             }
 
             if (isNaN(targetPaymentDate.getTime())) {
@@ -657,10 +658,10 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
 
             // Normalize dates to start of day for consistent comparison and calculation
             const normalizedPaymentDate = new Date(targetPaymentDate);
-            normalizedPaymentDate.setHours(0, 0, 0, 0);
+            normalizedPaymentDate.setUTCHours(0, 0, 0, 0);
             
             const txDateNormalized = new Date(tx.transaction_date);
-            txDateNormalized.setHours(0, 0, 0, 0);
+            txDateNormalized.setUTCHours(0, 0, 0, 0);
 
             if (normalizedPaymentDate < txDateNormalized) {
                 throw new APIError(
@@ -718,7 +719,7 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
             return res.json({ message: 'Không có giao dịch nào cần thanh toán', count: 0 });
         }
 
-        // Parse payment_date and normalize to start of day in local timezone
+        // Parse payment_date and normalize to start of day (UTC, like stored dates)
         // This ensures consistent date comparison and interest calculation
         const paymentDateObj = new Date(payment_date);
         if (!payment_date || isNaN(paymentDateObj.getTime())) {
@@ -726,9 +727,9 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
         }
         
         // Normalize to start of day to ensure consistent date comparison
-        // Set to 00:00:00 in local timezone
+        // Set to 00:00:00 UTC
         const normalizedPaymentDate = new Date(paymentDateObj);
-        normalizedPaymentDate.setHours(0, 0, 0, 0);
+        normalizedPaymentDate.setUTCHours(0, 0, 0, 0);
         
         // Kiểm tra hết trước khi ghi, để lỗi ở một khoản không làm các khoản khác bị đóng dở dang.
         const lineMap = await loadPaymentLines({ working_year: req.workingYear });
@@ -740,7 +741,7 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
         for (const tx of transactions) {
             // Normalize transaction_date to start of day for comparison and calculation
             const txDateNormalized = new Date(tx.transaction_date);
-            txDateNormalized.setHours(0, 0, 0, 0);
+            txDateNormalized.setUTCHours(0, 0, 0, 0);
             
             if (normalizedPaymentDate < txDateNormalized) {
                 throw new APIError(
@@ -862,7 +863,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (re
  */
 router.get('/reports/monthly-count', async (req, res, next) => {
     try {
-        const calendarYear = parseInt(req.query.year, 10) || new Date().getFullYear();
+        const calendarYear = parseInt(req.query.year, 10) || vnDay().getUTCFullYear();
         const start = new Date(calendarYear, 0, 1);
         const end = new Date(calendarYear, 11, 31, 23, 59, 59, 999);
 
@@ -904,7 +905,7 @@ router.get('/reports/summary', async (req, res, next) => {
             getTransactionModel().find({ working_year: req.workingYear }).lean(),
             loadPaymentLines({ working_year: req.workingYear }),
         ]);
-        res.json(buildSummary(customers, transactions, new Date(), lineMap));
+        res.json(buildSummary(customers, transactions, vnDay(), lineMap));
     } catch (error) {
         next(error);
     }
@@ -927,7 +928,7 @@ router.get('/reports/debt', async (req, res, next) => {
             txByCustomerId[key].push(tx);
         }
 
-        const now = new Date();
+        const now = vnDay();
         const lineMap = await loadPaymentLines({ working_year: req.workingYear });
         const reports = customers.map(customer => {
             const customId = (customer?.id ?? '').toString().trim();

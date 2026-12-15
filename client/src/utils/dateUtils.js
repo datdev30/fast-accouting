@@ -1,3 +1,6 @@
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7), dạng yyyy-mm-dd, không phụ thuộc giờ của máy. */
+export const todayYmd = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+
 export const formatDate = (isoString) => {
     if (!isoString) return '';
     const date = new Date(isoString);

@@ -50,7 +50,7 @@ router.get('/', async (req, res, next) => {
             name: 'FastAccounting',
             version: null,
             description: 'Financial Management System',
-            updated_at: new Date().toISOString().split('T')[0],
+            updated_at: vnDay().toISOString().slice(0, 10),
             author: 'Anonymous',
             summary: []
         });
@@ -58,6 +58,7 @@ router.get('/', async (req, res, next) => {
 });
 
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { vnDay } from '../utils/interest.js';
 
 router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
     try {
@@ -69,7 +70,7 @@ router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
             name: name || 'FastAccounting',
             version: version || '1.0.0',
             description: description || '',
-            updated_at: updated_at || new Date().toISOString().split('T')[0],
+            updated_at: updated_at || vnDay().toISOString().slice(0, 10),
             author: author || '',
             summary: Array.isArray(summary) ? summary : []
         };

@@ -8,6 +8,7 @@ const PrintableReport = forwardRef(({ customer, payments, groupedTransactions, t
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
         hour: '2-digit',
         minute: '2-digit',
         day: '2-digit',

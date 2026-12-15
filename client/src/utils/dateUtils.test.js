@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidDate, maskDate } from './dateUtils.js';
+import { isValidDate, maskDate, todayYmd } from './dateUtils.js';
 
 const type = (keys) => [...keys].reduce((text, key) => maskDate(text + key, text), '');
 
@@ -27,4 +27,9 @@ test('dán cả ngày, sửa số ở giữa', () => {
 test('từ chối ngày sai', () => {
     assert.equal(isValidDate('29/02/2024'), true);
     for (const bad of ['31/02/2026', '15/13/2026', '15/12/0226', '15/12/20']) assert.equal(isValidDate(bad), false);
+});
+
+test('hôm nay tính theo giờ Việt Nam', () => {
+    assert.equal(todayYmd(new Date('2026-12-14T17:30:00Z')), '2026-12-15');
+    assert.equal(todayYmd(new Date('2026-12-15T16:30:00Z')), '2026-12-15');
 });

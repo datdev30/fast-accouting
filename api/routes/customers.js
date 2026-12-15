@@ -6,6 +6,7 @@ import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { moneyLock } from '../middleware/moneyLock.js';
 import { validate, customerSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
+import { vnDay } from '../utils/interest.js';
 import logger from '../utils/logger.js';
 import { buildCustomerIdResolver, calculateCustomerDebt, getCustomerStatus, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
 
@@ -38,7 +39,7 @@ router.get('/', async (req, res, next) => {
             }
         }
 
-        const now = new Date();
+        const now = vnDay();
         const lineMap = await loadPaymentLines({ working_year: year });
         const results = customers.map(c => {
             const rawCustomId = c?.id;

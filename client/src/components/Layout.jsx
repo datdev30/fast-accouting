@@ -49,7 +49,7 @@ const TabBar = () => {
 };
 
 const greeting = () => {
-    const h = new Date().getHours();
+    const h = new Date(Date.now() + 7 * 3600_000).getUTCHours();
     if (h < 11) return 'Chào buổi sáng';
     if (h < 13) return 'Chào buổi trưa';
     if (h < 18) return 'Chào buổi chiều';

@@ -4,6 +4,7 @@
  */
 
 import { getCustomerModel, getPaymentModel } from '../db/models.js';
+import { vnDay } from './interest.js';
 import { carriedTotals, linesByTransaction, txBalance, txKey } from './payments.js';
 
 /**
@@ -59,7 +60,7 @@ export function buildCustomerIdResolver(customers) {
 /**
  * Calculate total debt for a customer
  */
-export function calculateCustomerDebt(transactions, asOfDate = new Date(), lineMap = {}) {
+export function calculateCustomerDebt(transactions, asOfDate = vnDay(), lineMap = {}) {
     let lifetimePrincipal = 0;
     let lifetimeInterest = 0;
     let collected = 0;

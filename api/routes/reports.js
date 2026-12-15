@@ -158,8 +158,7 @@ router.post('/batch-export', async (req, res, next) => {
             });
         }
 
-        const now = new Date();
-        const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+        const ts = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '_');
         const zipName = `reports_${ts}.zip`;
 
         res.setHeader('Content-Type', 'application/zip');
