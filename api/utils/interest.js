@@ -1,3 +1,6 @@
+/** Ngày hôm nay theo giờ Việt Nam, lưu ở 00:00 UTC như mọi ngày giao dịch. Dùng làm mốc mặc định khi tính lãi. */
+export const vnDay = (now = new Date()) => new Date(new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10));
+
 /**
  * Calculate time units in months based on custom rules
  * Ported from Python utils.py

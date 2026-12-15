@@ -1,4 +1,4 @@
-import { calculateTimeUnits } from './interest.js';
+import { calculateTimeUnits, vnDay } from './interest.js';
 
 const roundThousand = (n) => Math.round(n / 1000) * 1000;
 
@@ -44,7 +44,7 @@ export function linesByTransaction(payments) {
  * Tổng lãi phát sinh từ ngày vay đến asOf, có tính việc gốc giảm sau mỗi lần trả.
  * Số tháng luôn đếm từ ngày vay để quy tắc làm tròn ngày lẻ không bị đếm lại từ đầu.
  */
-export function interestToDate(tx, lines = [], asOf = new Date(), start = tx.transaction_date) {
+export function interestToDate(tx, lines = [], asOf = vnDay(), start = tx.transaction_date) {
     const from = new Date(start);
     const rate = Number(tx.interest_rate_snapshot || 0);
     let principal = Number(tx.amount || 0);
@@ -102,7 +102,7 @@ export function statementSteps(tx, lines, balance) {
  * prepaid là phần đã trả trước qua các lần trả một phần. Lãi còn nợ tự kiểm được bằng
  * principal × lãi suất × months_since + interest_carried (lãi cũ chưa trả hết), tính từ ngày since.
  */
-export function txBalance(tx, yearLines = [], asOf = new Date()) {
+export function txBalance(tx, yearLines = [], asOf = vnDay()) {
     const lines = withCarried(tx, yearLines);
     const prepaid = { principal: 0, interest: 0, total: 0 };
     for (const line of lines) {

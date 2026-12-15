@@ -1,4 +1,5 @@
 import { carriedTotals, txBalance, txKey } from './payments.js';
+import { vnDay } from './interest.js';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -15,7 +16,7 @@ function startOfVnMonth(now) {
  * @param {object[]} transactions  giao dịch của năm làm việc (lean)
  * @param {object} lineMap  dòng phân bổ của các lần trả, theo mã giao dịch
  */
-export function buildSummary(customers, transactions, now = new Date(), lineMap = {}) {
+export function buildSummary(customers, transactions, now = vnDay(), lineMap = {}) {
     const nameByKey = {};
     for (const c of customers) {
         const name = c.name;

@@ -17,6 +17,7 @@ import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
 import Button from '../components/Button';
+import { todayYmd } from '../utils/dateUtils';
 
 const debtOf = (c) => Number(c.total_debt) || 0;
 
@@ -106,9 +107,9 @@ export default function Customers() {
         type: '',
         amount: '',
         content: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: todayYmd(),
         status: 'OPEN',
-        closed_at: new Date().toISOString().split('T')[0]
+        closed_at: todayYmd()
     });
 
     const { data: customers, isLoading: isLoadingCustomers, error: customersError, refetch: refetchCustomers } = useQuery({
@@ -351,7 +352,7 @@ export default function Customers() {
             content: tx.content,
             transaction_date: tx.transaction_date.split('T')[0],
             status: tx.status,
-            closed_at: tx.closed_at ? tx.closed_at.split('T')[0] : new Date().toISOString().split('T')[0]
+            closed_at: tx.closed_at ? tx.closed_at.split('T')[0] : todayYmd()
         });
         setIsTxImageModalOpen(false);
         setTxImageLoading(false);

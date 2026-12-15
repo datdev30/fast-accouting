@@ -21,22 +21,21 @@ export async function getNextIds(code, workingYear, count) {
             counterCode = `${code}_${year}`;
         }
 
-        let counter = await Counter.findOne({ code: counterCode });
-
-        if (!counter) {
+        if (!(await Counter.findOne({ code: counterCode }).lean())) {
             // Bootstrap transaction year counter from legacy unscoped once
             const legacy = code === 'transaction'
-                ? await Counter.findOne({ code: 'transaction' })
+                ? await Counter.findOne({ code: 'transaction' }).lean()
                 : null;
-            counter = new Counter({
-                code: counterCode,
-                seq: legacy?.seq || 0
-            });
-            await counter.save();
+            try {
+                await Counter.create({ code: counterCode, seq: legacy?.seq || 0 });
+            } catch (error) {
+                // Yêu cầu khác vừa tạo bộ đếm này thì dùng luôn
+                if (error?.code !== 11000) throw error;
+            }
         }
 
-        counter.seq += count;
-        await counter.save();
+        // Tăng trong một lệnh để hai yêu cầu cùng lúc không nhận trùng mã
+        const { seq: lastSeq } = await Counter.findOneAndUpdate({ code: counterCode }, { $inc: { seq: count } }, { new: true });
 
         const format = (seq) => {
             if (code === 'customer') return `KH${seq.toString().padStart(3, '0')}`;
@@ -44,7 +43,7 @@ export async function getNextIds(code, workingYear, count) {
             if (code === 'payment') return `TT${counterCode.split('_')[1]}-${seq.toString().padStart(4, '0')}`;
             return `${code.toUpperCase()}${seq.toString().padStart(3, '0')}`;
         };
-        return Array.from({ length: count }, (_, i) => format(counter.seq - count + 1 + i));
+        return Array.from({ length: count }, (_, i) => format(lastSeq - count + 1 + i));
     } catch (error) {
         if (isMongoWriteForbidden(error)) {
             const err = new Error('Hệ thống đang ở chế độ chỉ đọc (read-only). Không thể cấp mã mới.');

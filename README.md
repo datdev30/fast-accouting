@@ -148,7 +148,7 @@ FastAccounting/
 ## 🌐 API Endpoints
 
 ### Authentication
-- `POST /api/auth/register` - Register new user
+- `POST /api/auth/register` - Register new user (admin only)
 - `POST /api/auth/login` - Login (returns JWT token)
 - `POST /api/auth/logout` - Logout
 - `GET /api/auth/me` - Get current user (protected)

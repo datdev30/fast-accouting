@@ -59,6 +59,8 @@ Script sẽ **upsert theo `_id`** (có `_id` thì replace + upsert). Record nào
 
 Nếu một mã (vd `GD0001`) trong bản backup đang thuộc về record khác, script dừng và không ghi gì.
 
+Nếu nhật ký trả tiền đã thay đổi sau ngày sao lưu (vd khách trả hết nợ sau ngày đó), khôi phục cũng dừng và không ghi gì. Hủy các lần trả đó rồi chạy lại.
+
 ### Mode 2 — DROP + RESTORE (nguy hiểm, xoá sạch rồi khôi phục)
 Chỉ dùng khi bạn **chắc chắn** cần phục hồi toàn bộ DB.
 

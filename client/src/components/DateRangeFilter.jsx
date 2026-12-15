@@ -5,6 +5,7 @@ import Popover from './Popover';
 import DateInput from './DateInput';
 import { useWorkingYear } from '../context/WorkingYearContext';
 import Button from './Button';
+import { todayYmd } from '../utils/dateUtils';
 
 const toYMD = (d) => {
     const y = d.getFullYear();
@@ -14,7 +15,7 @@ const toYMD = (d) => {
 };
 
 function buildPresets(year) {
-    const now = new Date();
+    const now = new Date(`${todayYmd()}T00:00`);
     const y = now.getFullYear();
     const m = now.getMonth();
     const today = toYMD(now);

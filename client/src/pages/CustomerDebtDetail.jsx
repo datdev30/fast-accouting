@@ -11,6 +11,7 @@ import PrintPreviewFrame from '../components/PrintPreviewFrame';
 import { ArrowLeft, Printer, X, FileText, Download, Loader2, QrCode, Phone, MessageCircle, CheckCheck, HandCoins } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import DebtHistoryEntry from '../components/DebtHistoryEntry';
+import { todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
 import { clsx } from 'clsx';
@@ -43,7 +44,7 @@ const CustomerDebtDetail = () => {
     // Bulk Pay State
     const [bulkPayOpen, setBulkPayOpen] = useState(false);
     const [bulkPin, setBulkPin] = useState('');
-    const [bulkDate, setBulkDate] = useState(new Date().toISOString().split('T')[0]);
+    const [bulkDate, setBulkDate] = useState(todayYmd);
     const [bulkError, setBulkError] = useState('');
     const [bulkPinError, setBulkPinError] = useState('');
 

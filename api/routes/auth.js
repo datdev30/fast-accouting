@@ -1,7 +1,7 @@
 import express from 'express';
 import { getUserModel } from '../db/models.js';
 import { withUserAuthMethods, hashPassword } from '../utils/userAuth.js';
-import { authMiddleware } from '../middleware/auth.js';
+import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { validate, authSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
@@ -11,9 +11,9 @@ const router = express.Router();
 
 /**
  * POST /api/auth/register
- * Register new user
+ * Tạo tài khoản bán hàng, chỉ quản trị viên. Để mở thì ai cũng tự cấp được quyền vào API.
  */
-router.post('/register', validate(authSchemas.register), async (req, res, next) => {
+router.post('/register', authMiddleware, requireAdmin, validate(authSchemas.register), async (req, res, next) => {
     try {
         const { username, password, display_name } = req.body;
         const User = getUserModel();

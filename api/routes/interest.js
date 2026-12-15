@@ -7,6 +7,7 @@ import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
 
 const router = express.Router();
+router.use(authMiddleware);
 
 /**
  * GET /api/interest-configs

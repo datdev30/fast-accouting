@@ -158,7 +158,7 @@ export default function BackupData() {
                         ) : null}
 
                         <p className="text-sm text-slate-500">
-                            Dữ liệu nhập sau ngày sao lưu không bị xóa. Tài khoản đang có giữ nguyên mật khẩu và vai trò.
+                            Dữ liệu nhập sau ngày sao lưu không bị xóa. Nếu nhật ký trả tiền đã thay đổi sau ngày đó thì cần hủy các lần trả mới trước. Tài khoản đang có giữ nguyên mật khẩu và vai trò.
                         </p>
                         <Button look="danger" icon={History} disabled={!file} onClick={() => setIsConfirming(true)} className="w-full sm:w-auto">Khôi phục</Button>
                     </div>

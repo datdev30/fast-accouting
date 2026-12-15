@@ -7,7 +7,7 @@ import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserP
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
-import { formatDate } from '../utils/dateUtils';
+import { formatDate, todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
 import AlertModal from '../components/AlertModal';
@@ -126,9 +126,9 @@ export default function Transactions() {
         type: '',
         amount: '',
         content: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: todayYmd(),
         status: 'OPEN',
-        closed_at: new Date().toISOString().split('T')[0]
+        closed_at: todayYmd()
     });
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -290,9 +290,9 @@ export default function Transactions() {
             type: '',
             amount: '',
             content: '',
-            transaction_date: new Date().toISOString().split('T')[0],
+            transaction_date: todayYmd(),
             status: 'OPEN',
-            closed_at: new Date().toISOString().split('T')[0]
+            closed_at: todayYmd()
         });
         setCustomerSearch('');
     }, []);
@@ -488,9 +488,9 @@ export default function Transactions() {
                                 type: '',
                                 amount: '',
                                 content: '',
-                                transaction_date: new Date().toISOString().split('T')[0],
+                                transaction_date: todayYmd(),
                                 status: 'OPEN',
-                                closed_at: new Date().toISOString().split('T')[0]
+                                closed_at: todayYmd()
                             }));
                             setPendingUploadFile(null);
                             setTxImageUrl(null);
@@ -514,9 +514,9 @@ export default function Transactions() {
                         type: '',
                         amount: '',
                         content: '',
-                        transaction_date: new Date().toISOString().split('T')[0],
+                        transaction_date: todayYmd(),
                         status: 'OPEN',
-                        closed_at: new Date().toISOString().split('T')[0]
+                        closed_at: todayYmd()
                     }));
                     setPendingUploadFile(null);
                     setTxImageUrl(null);
@@ -594,7 +594,7 @@ export default function Transactions() {
             status: tx.status,
             closed_at: tx.closed_at
                 ? String(tx.closed_at).split('T')[0]
-                : new Date().toISOString().split('T')[0]
+                : todayYmd()
         });
         setCustomerSearch(selectedCustomer ? selectedCustomer.name : '');
         setIsOpen(true);
@@ -647,16 +647,14 @@ export default function Transactions() {
         e.stopPropagation(); // Prevent row click
         const newStatus = tx.status === 'OPEN' ? 'PAID' : 'OPEN';
 
-        const now = new Date();
-        const txDate = tx?.transaction_date ? new Date(tx.transaction_date) : null;
-        const effectivePaidAt = txDate && !isNaN(txDate.getTime()) && txDate > now ? txDate : now;
-        const nowIso = effectivePaidAt.toISOString();
+        // Giao dịch ghi ngày tương lai thì ngày trả là chính ngày đó
+        const paidDay = [String(tx.transaction_date ?? '').slice(0, 10), todayYmd()].sort().at(-1);
 
         updateMutation.mutate({
             id: tx._id,
             data: {
                 status: newStatus,
-                closed_at: newStatus === 'PAID' ? nowIso : null
+                closed_at: newStatus === 'PAID' ? paidDay : null
             }
         });
     }, [updateMutation]);
@@ -1247,7 +1245,7 @@ export default function Transactions() {
                                                                 closed_at:
                                                                     nextStatus === 'PAID'
                                                                         ? (() => {
-                                                                            const today = new Date().toISOString().split('T')[0];
+                                                                            const today = todayYmd();
                                                                             const candidate = prev.closed_at || today;
                                                                             const txDate = new Date(prev.transaction_date);
                                                                             const payDate = new Date(candidate);

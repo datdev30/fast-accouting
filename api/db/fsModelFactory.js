@@ -275,7 +275,9 @@ export function createFsModel(collectionName, { idKeys = ['id', '_id'] } = {}) {
 
     Model.findOneAndUpdate = async (query, update, opts = {}) => {
         let doc = await Model.findOne(query);
-        const patch = update.$set || update;
+        // ponytail: $inc ở đây không nguyên tử; cần thì dùng FieldValue.increment
+        const increments = Object.entries(update.$inc ?? {}).map(([key, by]) => [key, (doc?.[key] ?? 0) + by]);
+        const patch = { ...(update.$set ?? (update.$inc ? {} : update)), ...Object.fromEntries(increments) };
         if (!doc) {
             if (!opts.upsert) return null;
             doc = new FsDocument(collectionName, {
