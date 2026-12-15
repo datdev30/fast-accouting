@@ -98,6 +98,10 @@ export const getTransactions = async (customerId, startDate, endDate) => {
     return response.data;
 };
 export const createTransaction = (data) => api.post('/transactions', data).then(res => res.data);
+/** Khách có khoản chưa trả ở năm trước, để đồng bộ sang năm đang làm việc (Admin) */
+export const getCarryOver = () => api.get('/transactions/carry-over').then(res => res.data);
+export const carryOverTransactions = (toYear, customerIds) =>
+    api.post('/transactions/carry-over', { to_year: toYear, customer_ids: customerIds }).then(res => res.data);
 export const updateTransaction = (id, data) => api.patch(`/transactions/${id}`, data).then(res => res.data);
 
 // Transaction Image (Google Drive via backend)
@@ -109,6 +113,13 @@ export const uploadTransactionImage = (id, file) => {
     formData.append('image', file);
     return api.post(`/transactions/${id}/image`, formData).then(res => res.data);
 };
+
+// Khách trả một phần nợ
+export const getPayments = (customerId) => api.get('/payments', { params: { customer_id: customerId } }).then(res => res.data);
+export const previewPayment = (data) => api.post('/payments/preview', data).then(res => res.data);
+export const createPayment = (data) => api.post('/payments', data).then(res => res.data);
+export const previewVoidPayment = (id) => api.post('/payments/void/preview', { id }).then(res => res.data);
+export const voidPayment = (data) => api.post('/payments/void', data).then(res => res.data);
 
 export const getDebtReport = () => api.get('/transactions/reports/debt').then(res => res.data);
 export const getOverviewSummary = () => api.get('/transactions/reports/summary').then(res => res.data);
@@ -228,9 +239,10 @@ export const exportBackupBundle = async () => {
     return { blob: res.data, filename };
 };
 
-export const importBackupBundle = (ejsonText) =>
-    api.post('/backup/import', ejsonText, {
-        headers: { 'Content-Type': 'application/json' },
+/** Gửi dạng text/plain: express.json của API chặn nội dung quá 100kb */
+export const importBackupBundle = (backup, pin) =>
+    api.post('/backup/import', JSON.stringify({ pin, backup }), {
+        headers: { 'Content-Type': 'text/plain' },
         transformRequest: [(data) => data]
     }).then(res => res.data);
 

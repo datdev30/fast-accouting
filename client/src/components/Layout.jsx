@@ -264,7 +264,7 @@ export default function Layout() {
                                     </div>
                                     <button
                                         onClick={handleLogout}
-                                        className="p-1.5 min-w-[var(--tap-min)] min-h-[var(--tap-min)] flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                        className="icon-btn hover:bg-red-50 hover:text-red-600"
                                         title="Đăng xuất"
                                         aria-label="Đăng xuất"
                                     >
@@ -274,7 +274,7 @@ export default function Layout() {
                             ) : (
                                 <button
                                     onClick={handleLogout}
-                                    className="mt-1.5 p-1.5 min-w-[var(--tap-min)] min-h-[var(--tap-min)] flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                    className="mt-1.5 icon-btn hover:bg-red-50 hover:text-red-600"
                                     title="Đăng xuất"
                                     aria-label="Đăng xuất"
                                 >
@@ -305,7 +305,7 @@ export default function Layout() {
                     </div>
                     <Link
                         to="/settings"
-                        className="flex min-h-[var(--tap-min)] items-center gap-1 rounded-lg bg-blue-50 px-2.5 font-mono text-xs font-bold text-blue-700"
+                        className="chip border-blue-100 bg-blue-50 tabular-nums text-blue-700"
                         aria-label={`Năm làm việc ${workingYear} — đổi trong Cài đặt`}
                     >
                         <CalendarRange size={14} />

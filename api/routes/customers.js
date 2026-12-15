@@ -1,12 +1,12 @@
 import express from 'express';
-import { getCustomerModel, getTransactionModel } from '../db/models.js';
+import { getCustomerModel, getPaymentModel, getTransactionModel } from '../db/models.js';
 import { getNextId } from '../utils/counter.js';
 import { isMongoWriteForbidden, verifyAdminPin } from '../utils/helpers.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { validate, customerSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
-import { buildCustomerIdResolver, calculateCustomerDebt, getCustomerStatus, resolveCustomerId } from '../utils/customerHelpers.js';
+import { buildCustomerIdResolver, calculateCustomerDebt, getCustomerStatus, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
 
 const router = express.Router();
 
@@ -37,6 +37,7 @@ router.get('/', async (req, res, next) => {
         }
 
         const now = new Date();
+        const lineMap = await loadPaymentLines({ working_year: year });
         const results = customers.map(c => {
             const rawCustomId = c?.id;
             const customId = rawCustomId !== null && rawCustomId !== undefined
@@ -50,7 +51,7 @@ router.get('/', async (req, res, next) => {
             const cTxs = key ? (txMap[key] || []) : [];
 
             const status = getCustomerStatus(cTxs);
-            const debt = calculateCustomerDebt(cTxs, now);
+            const debt = calculateCustomerDebt(cTxs, now, lineMap);
 
             return {
                 _id: c._id,
@@ -176,6 +177,8 @@ router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, nex
                 { customer_id: id }
             ]
         });
+
+        await getPaymentModel().deleteMany({ customer_id: String(customerKey) });
 
         await Customer.deleteOne({ $or: [{ id: customer.id }, { _id: customer._id }] });
 

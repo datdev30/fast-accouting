@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Building2, User, QrCode, Save, X, AlertCircle, CheckCircle, Lock, Eye, ChevronDown, Loader2, Search, FileText } from 'lucide-react';
+import { CreditCard, Building2, User, QrCode, AlertCircle, CheckCircle, Eye, ChevronDown, Loader2, Search, FileText } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import { getVietQRBankList, generateVietQRUrl, getBankAccountConfig, saveBankAccountConfig, updateBankAccountConfig } from '../services/api';
+import Button from '../components/Button';
 
 export default function BankAccountConfig() {
     const queryClient = useQueryClient();
@@ -326,7 +327,7 @@ export default function BankAccountConfig() {
                                             disabled={!isAdmin}
                                             onClick={() => isAdmin && setIsDropdownOpen(!isDropdownOpen)}
                                             className={clsx(
-                                                "w-full bg-slate-50 border rounded-xl pl-10 pr-10 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-left shadow-inner flex items-center justify-between cursor-pointer",
+                                                "min-h-[var(--field-h)] w-full bg-slate-50 border rounded-xl px-3 outline-none focus:ring-2 focus:bg-white transition-all text-[length:var(--field-fs)] font-medium text-left shadow-inner flex items-center justify-between cursor-pointer",
                                                 !isAdmin && "cursor-not-allowed opacity-75 bg-slate-100",
                                                 !formData.bank_code && "text-slate-400",
                                                 validationErrors.bank_code
@@ -533,24 +534,13 @@ export default function BankAccountConfig() {
                             </div>
 
                             {isAdmin && (
-                                <div className="flex flex-col gap-3 pt-4">
-                                    <button
-                                        type="submit"
-                                        disabled={saveMutation.isPending}
-                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                    >
+                                <div className="modal-actions pt-4">
+                                    <Button type="submit" action="save" loading={saveMutation.isPending} className="order-last">
                                         {saveMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}
-                                        <Save size={16} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={generateQRCode}
-                                        disabled={isGeneratingQR || saveMutation.isPending}
-                                        className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                    >
+                                    </Button>
+                                    <Button icon={QrCode} loading={isGeneratingQR} disabled={saveMutation.isPending} onClick={generateQRCode}>
                                         {isGeneratingQR ? 'Đang tạo...' : 'Tạo mã QR'}
-                                        <QrCode size={16} />
-                                    </button>
+                                    </Button>
                                 </div>
                             )}
                         </form>
@@ -590,8 +580,8 @@ export default function BankAccountConfig() {
                                 <p className="text-xs text-slate-600">{formData.account_holder}</p>
                             </div>
                             {isAdmin && (
-                                <button
-                                    type="button"
+                                <Button
+                                    action="delete"
                                     onClick={async () => {
                                         try {
                                             await updateBankAccountConfig({ qr_code_url: null });
@@ -603,11 +593,9 @@ export default function BankAccountConfig() {
                                             showToast('Lỗi', getApiErrorMessage(error, 'Xóa mã QR trên máy chủ'), 'error');
                                         }
                                     }}
-                                    className="px-4 py-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
                                 >
-                                    <X size={14} />
                                     Xóa mã QR
-                                </button>
+                                </Button>
                             )}
                         </div>
                     ) : (

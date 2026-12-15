@@ -28,7 +28,8 @@ export const validate = (schema) => {
                 url: req.url,
                 method: req.method,
                 errors: errors,
-                body: req.body
+                // Không ghi mã PIN, mật khẩu vào log
+                body: { ...req.body, pin: undefined, password: undefined }
             });
 
             return res.status(400).json({
@@ -141,7 +142,53 @@ export const transactionSchemas = {
         }).min(1).messages({
             'object.min': 'Phải cung cấp ít nhất một trường để cập nhật'
         })
+    }),
+
+    carryOver: Joi.object({
+        body: Joi.object({
+            to_year: Joi.number().integer().required(),
+            customer_ids: Joi.array().items(Joi.string().trim()).min(1).required()
+                .messages({ 'array.min': 'Hãy chọn ít nhất một khách hàng' })
+        })
     })
+};
+
+const paymentFields = {
+    replaces: Joi.string().trim(),
+    customer_id: Joi.string().trim().required(),
+    amount: Joi.number().integer().positive().required()
+        .messages({
+            'number.base': 'Số tiền trả phải là số',
+            'number.integer': 'Số tiền trả phải là số nguyên',
+            'number.positive': 'Số tiền trả phải lớn hơn 0',
+            'any.required': 'Số tiền trả là bắt buộc'
+        }),
+    payment_date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required()
+        .custom((value, helpers) => (Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value
+            ? helpers.error('string.pattern.base')
+            : value))
+        .messages({
+            'string.pattern.base': 'Ngày trả không hợp lệ',
+            'any.required': 'Ngày trả là bắt buộc'
+        })
+};
+
+/**
+ * Payment validation schemas
+ */
+export const paymentSchemas = {
+    list: Joi.object({ query: Joi.object({ customer_id: Joi.string().trim().required() }) }),
+    preview: Joi.object({ body: Joi.object(paymentFields) }),
+    create: Joi.object({
+        body: Joi.object({
+            ...paymentFields,
+            token: Joi.string().hex().required(),
+            note: Joi.string().trim().max(200).allow(null, ''),
+            pin: Joi.string().required()
+        })
+    }),
+    voidPreview: Joi.object({ body: Joi.object({ id: Joi.string().trim().required() }) }),
+    void: Joi.object({ body: Joi.object({ id: Joi.string().trim().required(), token: Joi.string().hex().required(), pin: Joi.string().required() }) })
 };
 
 /**

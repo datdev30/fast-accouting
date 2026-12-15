@@ -63,25 +63,46 @@
      Đổi ở đây thì toàn bộ .input / .btn-* / .icon-btn của mọi
      page tự đúng — không cần sửa JSX.
      -------------------------------------------------------- */
-  --tap-min: 40px;
-  --field-h: 40px;
-  --field-fs: 0.875rem;
-  /* 14px */
+  --tap-min: 44px;
+  --field-h: var(--tap-min);
+  /* 16px là ngưỡng chặn iOS Safari tự phóng to khi focus ô nhập */
+  --field-fs: 1rem;
+  --btn-fs: 14px;
+  --btn-glyph: 20px;
+  --btn-pad: 14px;
   --gutter: 0.75rem;
   --modal-max-h: 90dvh;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
 
-/* Thiết bị cảm ứng — phone VÀ mọi tablet, kể cả iPad landscape 1194px.
-   Điều kiện theo loại con trỏ, không theo bề rộng (F14).
-   --field-fs: 1rem = 16px là ngưỡng chặn iOS Safari tự phóng to
-   khi focus ô nhập (F5). */
-@media (pointer: coarse) {
+/* Mặc định ở trên dành cho điện thoại. Tablet dùng cỡ lớn hơn vì nhìn từ xa hơn;
+   máy dùng chuột bấm chính xác nên gọn lại, màn hình rộng thì nới thêm một nấc. */
+@media (min-width: 48rem) {
   :root {
-    --tap-min: 44px;
-    --field-h: 44px;
-    --field-fs: 1rem;
+    --tap-min: 48px;
+    --btn-fs: 16px;
+    --btn-glyph: 24px;
+    --btn-pad: 20px;
+  }
+}
+
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+  :root {
+    --tap-min: 36px;
+    --field-fs: 0.875rem;
+    --btn-fs: 13px;
+    --btn-glyph: 16px;
+    --btn-pad: 12px;
+  }
+}
+
+@media (min-width: 96rem) and (hover: hover) and (pointer: fine) {
+  :root {
+    --tap-min: 40px;
+    --btn-fs: 14px;
+    --btn-glyph: 18px;
+    --btn-pad: 14px;
   }
 }
 
@@ -204,37 +225,141 @@ body {
     @apply px-4 py-3 border-b border-slate-100 bg-slate-50/50;
   }
 
-  /* Buttons */
+  /* --- Nút của dự án (components/Button.jsx) ------------------
+     Mỗi kiểu chỉ khai báo màu; hình dáng nằm chung ở .btn và .btn-icon. */
+  .btn-primary { --btn-bg: #1d4ed8; --btn-hover: #1e40af; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
+  .btn-success { --btn-bg: #047857; --btn-hover: #065f46; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
+  .btn-danger { --btn-bg: #dc2626; --btn-hover: #b91c1c; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
+  .btn-secondary { --btn-line: #cbd5e1; --btn-cell: #f1f5f9; }
+  .btn-edit { --btn-line: #bfdbfe; --btn-hover: #eff6ff; --btn-fg: #1d4ed8; --btn-cell: #dbeafe; }
+  .btn-delete { --btn-line: #fecaca; --btn-hover: #fef2f2; --btn-fg: #b91c1c; --btn-cell: #fee2e2; }
+  .btn-neutral { --btn-fg: #475569; --btn-cell: #f1f5f9; }
+
+  .btn,
+  .btn-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+    color: var(--btn-fg, #334155);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, transform 0.1s;
+  }
+
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--btn-line, transparent);
+    border-radius: 10px;
+    background: var(--btn-bg, #fff);
+    font-size: var(--btn-fs);
+    font-weight: 600;
+    white-space: nowrap;
   }
 
-  .btn-md {
-    @apply px-4 py-2;
+  .btn-icon {
+    align-items: center;
+    justify-content: center;
   }
 
-  .btn-lg {
-    @apply px-5 py-2.5 text-base font-semibold;
+  .btn__icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--tap-min) - 2px);
+    background: var(--btn-cell);
+    transition: inherit;
   }
 
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-200/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
-    min-height: var(--tap-min);
+  .btn__icon > svg {
+    width: var(--btn-glyph);
+    height: var(--btn-glyph);
   }
 
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
-    min-height: var(--tap-min);
+  .btn-icon > .btn__icon {
+    width: calc(var(--tap-min) - 4px);
+    height: calc(var(--tap-min) - 4px);
+    border-radius: 10px;
   }
 
-  .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-200/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2;
-    min-height: var(--tap-min);
+  .btn__label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding-inline: var(--btn-pad);
   }
 
-  .btn-success {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-200/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2;
-    min-height: var(--tap-min);
+  .btn:hover:not(:disabled) {
+    background: var(--btn-hover, #f8fafc);
+  }
+
+  .btn-icon:hover:not(:disabled) > .btn__icon {
+    background: var(--btn-fg);
+    color: #fff;
+  }
+
+  :is(.btn, .btn-icon):active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  :is(.btn, .btn-icon):disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  :is(.btn, .btn-icon):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 639.98px) {
+    .btn-compact > .btn__label {
+      display: none;
+    }
+
+    .btn-compact > .btn__icon {
+      flex: 1;
+    }
+  }
+
+  /* Nút thêm của trang: trên điện thoại thành nút nổi ở góc dưới phải, chừa chỗ cuối trang để không che nội dung */
+  @media (max-width: 47.9375rem) {
+    .btn-fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--tabbar-h, 0px) + 16px);
+      z-index: 30;
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      box-shadow: 0 8px 20px -4px rgb(29 78 216 / 0.5);
+      --btn-cell: transparent;
+    }
+
+    .btn-fab > .btn__label {
+      display: none;
+    }
+
+    .btn-fab > .btn__icon {
+      flex: 1;
+    }
+
+    .btn-fab > .btn__icon > svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    .btn-fab rect {
+      display: none;
+    }
+
+    #app-scroll:has(.btn-fab)::after {
+      content: '';
+      display: block;
+      height: 64px;
+    }
   }
 
   .icon-btn {
@@ -258,7 +383,7 @@ body {
     @apply pl-10;
   }
 
-  /* Ô lọc / tìm kiếm trên toolbar — cùng chiều cao tối thiểu với btn-md (40px); không @apply input (Tailwind v4) */
+  /* Ô lọc / tìm kiếm trên toolbar — cùng chiều cao với nút; không @apply input (Tailwind v4) */
   .input-filter {
     @apply min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400;
   }
@@ -279,25 +404,6 @@ body {
     @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors;
     @apply hover:bg-red-50 hover:text-red-600;
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1;
-  }
-
-  /* Nút phụ / đóng modal — trước đây thiếu định nghĩa */
-  .btn-sm {
-    @apply px-2.5 py-1 text-xs font-semibold;
-    min-height: 32px;
-  }
-
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-slate-600 transition-colors;
-    @apply hover:bg-slate-100 hover:text-slate-900;
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
-    min-height: var(--tap-min);
-    @apply px-3;
-  }
-
-  .btn-ghost.btn-sm {
-    min-height: 32px;
-    @apply gap-1 px-2 py-1 text-xs;
   }
 
   /* Date Picker Styling */
@@ -371,7 +477,7 @@ body {
      phần khác biệt là danh sách bên dưới do trang vẽ chứ không phải
      hệ điều hành, nên mới style được. */
   .select-menu__button {
-    @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm outline-none transition-all;
+    @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700 shadow-sm outline-none transition-all;
     min-height: var(--field-h);
     font-size: var(--field-fs);
   }
@@ -1219,6 +1325,7 @@ body {
   .select,
   .input-filter {
     min-height: var(--field-h);
+    padding-block: 0.375rem;
     font-size: var(--field-fs);
   }
 
@@ -1246,6 +1353,57 @@ body {
     justify-content: center;
     min-width: var(--tap-min);
     min-height: var(--tap-min);
+  }
+
+  /* Cỡ hình theo màn hình, bất kể size truyền ở từng trang */
+  .icon-btn > svg {
+    width: var(--btn-glyph);
+    height: var(--btn-glyph);
+  }
+
+  /* --- Nhãn lọc / lựa chọn nhỏ: thấp hơn nút hành động, vùng chạm vẫn đủ --- */
+  .chip {
+    @apply relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white font-semibold text-slate-600 transition-colors hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-60;
+    --chip-h: calc(var(--tap-min) - 6px);
+    min-height: var(--chip-h);
+    padding-inline: calc(var(--btn-pad) - 1px);
+    font-size: max(13px, var(--btn-fs) - 1px);
+  }
+
+  .chip::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--chip-h) - var(--tap-min)) / 2) 0;
+  }
+
+  .chip[aria-pressed='true'],
+  .chip[aria-checked='true'] {
+    @apply border-blue-600 bg-blue-600 text-white;
+  }
+
+  /* --- Hàng nút cuối hộp thoại: Xóa, Hủy, nút chính; bề rộng bằng nhau --- */
+  .modal-actions {
+    @apply flex w-full items-center gap-2;
+  }
+
+  .modal-actions > .btn:not(.btn-delete) {
+    flex: 1 1 0;
+    min-width: max-content;
+  }
+
+  @media (min-width: 640px) {
+    .modal-actions {
+      justify-content: flex-end;
+    }
+
+    .modal-actions > .btn:not(.btn-delete) {
+      flex: 0 1 auto;
+      min-width: 9rem;
+    }
+
+    .modal-actions > .btn-delete {
+      margin-right: auto;
+    }
   }
 
   /* --- Mở rộng vùng chạm mà KHÔNG đổi kích thước hiển thị ---
@@ -1360,11 +1518,6 @@ body {
     font-size: 16px;
   }
 
-  /* Nút nhỏ vẫn phải đủ hộp chạm */
-  .btn-sm,
-  .btn-ghost.btn-sm {
-    min-height: var(--tap-min);
-  }
 }
 
 /* --- F7: mọi max-h/h dựa trên vh chuyển sang dvh ------------
@@ -1756,8 +1909,8 @@ table .font-mono,
    cả những nút sẽ viết trong tương lai. */
 @media (pointer: coarse) {
 
-  button:has(> svg:only-child),
-  a[href]:has(> svg:only-child),
+  button:not(.chip):has(> svg:only-child),
+  a[href]:not(.chip):has(> svg:only-child),
   [role="button"]:has(> svg:only-child) {
     min-width: var(--tap-min);
     min-height: var(--tap-min);

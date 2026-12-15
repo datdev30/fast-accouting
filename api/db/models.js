@@ -10,6 +10,7 @@ import MongoCustomer from '../models/Customer.js';
 import MongoTransaction from '../models/Transaction.js';
 import MongoUser from '../models/User.js';
 import MongoInterestConfig from '../models/InterestConfig.js';
+import MongoPayment from '../models/Payment.js';
 import MongoCounter from '../models/Counter.js';
 import MongoBankAccountConfig from '../models/BankAccountConfig.js';
 import MongoDriveOAuthConfig from '../models/DriveOAuthConfig.js';
@@ -19,6 +20,7 @@ import MongoAppSettings from '../models/AppSettings.js';
 const fsModels = {
     customers: createFsModel('customers', { idKeys: ['_id', 'id'] }),
     transactions: createFsModel('transactions', { idKeys: ['_id', 'id'] }),
+    payments: createFsModel('payments', { idKeys: ['_id'] }),
     users: createFsModel('users', { idKeys: ['_id', 'username'] }),
     interest_configs: createFsModel('interest_configs', { idKeys: ['_id', 'code'] }),
     counters: createFsModel('counters', { idKeys: ['_id', 'code'] }),
@@ -37,6 +39,9 @@ export function getCustomerModel() {
 }
 export function getTransactionModel() {
     return isFirestore() ? fsModels.transactions : MongoTransaction;
+}
+export function getPaymentModel() {
+    return isFirestore() ? fsModels.payments : MongoPayment;
 }
 export function getUserModel() {
     return isFirestore() ? fsModels.users : MongoUser;
@@ -59,3 +64,16 @@ export function getSystemNotificationModel() {
 export function getAppSettingsModel() {
     return isFirestore() ? fsModels.app_settings : MongoAppSettings;
 }
+
+/** Các bảng có trong bản sao lưu. Token Google Drive là khóa bí mật nên không đưa vào file. */
+export const BACKUP_COLLECTIONS = {
+    customers: getCustomerModel,
+    transactions: getTransactionModel,
+    payments: getPaymentModel,
+    interest_configs: getInterestConfigModel,
+    bank_account_config: getBankAccountConfigModel,
+    system_notifications: getSystemNotificationModel,
+    app_settings: getAppSettingsModel,
+    users: getUserModel,
+    counters: getCounterModel
+};

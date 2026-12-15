@@ -22,6 +22,7 @@ import connectDB from '../config/db.js';
 import { initFirestore, getFirestore } from '../db/firestore.js';
 import Customer from '../models/Customer.js';
 import Transaction from '../models/Transaction.js';
+import Payment from '../models/Payment.js';
 import User from '../models/User.js';
 import InterestConfig from '../models/InterestConfig.js';
 import Counter from '../models/Counter.js';
@@ -111,6 +112,7 @@ async function main() {
         if (row.working_year == null) row.working_year = FALLBACK_YEAR;
         return row;
     });
+    const payments = (await Payment.find().lean()).map(plain);
     const users = (await User.find().lean()).map((u) => {
         const row = plain(u);
         // Prefer username as stable Firestore doc id
@@ -137,6 +139,7 @@ async function main() {
         const biz = r.id || r._id;
         return r.working_year ? `${r.working_year}_${biz}` : String(biz);
     });
+    results.payments = await writeCollection('payments', payments, (r) => String(r._id));
     results.users = await writeCollection('users', users, (r) => String(r.username || r._id));
     results.interest_configs = await writeCollection('interest_configs', interest, (r) => String(r.code || r._id));
     results.counters = await writeCollection('counters', counters, (r) => String(r.code || r._id));
@@ -153,6 +156,7 @@ async function main() {
     console.log({
         customers: customers.length,
         transactions: transactions.length,
+        payments: payments.length,
         users: users.length,
         interest_configs: interest.length,
         counters: counters.length,

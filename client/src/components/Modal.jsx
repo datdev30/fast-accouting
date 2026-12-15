@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { trapFocus, handleEscapeKey, preventBodyScroll } from '../utils/a11y';
+import Button from './Button';
 
 /**
  * Modal Component
@@ -142,15 +142,9 @@ export const ConfirmModal = ({
     message,
     confirmLabel = 'Xác nhận',
     cancelLabel = 'Hủy',
-    variant = 'primary', // 'primary', 'danger', 'warning'
+    variant = 'primary', // 'primary', 'danger'
     isLoading = false,
 }) => {
-    const variantClasses = {
-        primary: 'btn-primary',
-        danger: 'btn-danger',
-        warning: 'bg-amber-600 hover:bg-amber-700 text-white shadow-lg shadow-amber-200',
-    };
-
     return (
         <Modal
             isOpen={isOpen}
@@ -159,28 +153,8 @@ export const ConfirmModal = ({
             size="sm"
             footer={
                 <>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="btn-secondary btn-md"
-                        disabled={isLoading}
-                    >
-                        {cancelLabel}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onConfirm}
-                        className={clsx(
-                            'btn-md',
-                            variant === 'warning'
-                                ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white shadow-md shadow-amber-200/40 hover:bg-amber-700'
-                                : variantClasses[variant]
-                        )}
-                        disabled={isLoading}
-                    >
-                        {isLoading && <div className="spinner"></div>}
-                        {confirmLabel}
-                    </button>
+                    <Button onClick={onClose} disabled={isLoading}>{cancelLabel}</Button>
+                    <Button look={variant === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={isLoading}>{confirmLabel}</Button>
                 </>
             }
         >

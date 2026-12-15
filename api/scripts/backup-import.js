@@ -4,11 +4,9 @@ import path from 'path';
 import mongoose from 'mongoose';
 import { EJSON } from 'bson';
 
-import Customer from '../models/Customer.js';
-import Transaction from '../models/Transaction.js';
-import InterestConfig from '../models/InterestConfig.js';
-import User from '../models/User.js';
-import Counter from '../models/Counter.js';
+import { BACKUP_COLLECTIONS } from '../db/models.js';
+import { isFirestore } from '../db/dataStore.js';
+import { planRestore } from '../utils/restore.js';
 
 function getArg(name, fallback = null) {
   const idx = process.argv.indexOf(name);
@@ -20,54 +18,19 @@ function hasFlag(name) {
   return process.argv.includes(name);
 }
 
-async function readEjsonArray(filePath) {
-  const raw = await fs.readFile(filePath, 'utf8');
-  const value = EJSON.parse(raw, { relaxed: false });
-  if (!Array.isArray(value)) {
-    throw new Error(`Expected array in ${filePath}`);
-  }
-  return value;
-}
-
-async function upsertMany(model, docs) {
-  if (!docs.length) return 0;
-
-  const ops = docs.map((doc) => {
-    if (!doc || !doc._id) {
-      // Without _id we cannot safely upsert. Skip.
-      return null;
-    }
-    return {
-      replaceOne: {
-        filter: { _id: doc._id },
-        replacement: doc,
-        upsert: true,
-      },
-    };
-  }).filter(Boolean);
-
-  if (!ops.length) return 0;
-
-  const res = await model.collection.bulkWrite(ops, { ordered: false });
-  return (res.upsertedCount || 0) + (res.modifiedCount || 0) + (res.insertedCount || 0);
-}
-
-async function dropIfRequested(model, drop) {
-  if (!drop) return;
-  try {
-    await model.collection.drop();
-  } catch (err) {
-    // If collection doesn't exist, ignore.
-    if (err?.codeName !== 'NamespaceNotFound') throw err;
-  }
-}
-
-async function importCollection({ name, model, backupDir, drop }) {
+/** Đọc một bảng trong thư mục sao lưu; trả về null nếu bản sao lưu cũ không có bảng này. */
+async function readCollection(backupDir, name) {
   const filePath = path.join(backupDir, `${name}.ejson.json`);
-  const docs = await readEjsonArray(filePath);
-  await dropIfRequested(model, drop);
-  const affected = await upsertMany(model, docs);
-  return { count: docs.length, affected };
+  let raw;
+  try {
+    raw = await fs.readFile(filePath, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+  const docs = EJSON.parse(raw, { relaxed: true });
+  if (!Array.isArray(docs) || docs.some((doc) => doc?._id == null)) throw new Error(`File không hợp lệ: ${filePath}`);
+  return docs;
 }
 
 async function main() {
@@ -93,6 +56,24 @@ async function main() {
     process.exit(1);
   }
 
+  if (isFirestore()) {
+    console.error('Lệnh này chỉ dùng với MongoDB, hiện DATA_STORE=firestore.');
+    process.exit(1);
+  }
+
+  // Đọc và kiểm tra hết các file trước khi kết nối hay ghi gì
+  const files = {};
+  for (const name of Object.keys(BACKUP_COLLECTIONS)) {
+    // Bản sao lưu cũ chưa có lần trả tiền: coi như rỗng để --drop không để lại lần trả lạc chủ
+    const docs = await readCollection(backupDir, name) ?? (name === 'payments' ? [] : null);
+    if (docs) files[name] = docs;
+    else console.log(`${name}: không có trong bản sao lưu, giữ nguyên dữ liệu đang có`);
+  }
+  for (const name of ['customers', 'transactions', 'users']) {
+    if (!files[name]) throw new Error(`Thiếu file ${name}.ejson.json trong ${backupDir}`);
+  }
+  if (drop && !files.users.length) throw new Error('Bản sao lưu không có người dùng nào, dùng --drop sẽ không đăng nhập được nữa');
+
   await mongoose.connect(mongoUri);
 
   console.log(`Backup import <- ${backupDir}`);
@@ -102,18 +83,25 @@ async function main() {
     console.log('Mode: UPSERT (safe)');
   }
 
-  const results = {};
-
-  results.customers = await importCollection({ name: 'customers', model: Customer, backupDir, drop });
-  results.transactions = await importCollection({ name: 'transactions', model: Transaction, backupDir, drop });
-  results.interest_configs = await importCollection({ name: 'interest_configs', model: InterestConfig, backupDir, drop });
-  results.users = await importCollection({ name: 'users', model: User, backupDir, drop });
-  results.counters = await importCollection({ name: 'counters', model: Counter, backupDir, drop });
-
-  console.log('Done.');
-  for (const [k, v] of Object.entries(results)) {
-    console.log(`${k}: read=${v.count} affected=${v.affected}`);
+  const plans = {};
+  for (const [name, docs] of Object.entries(files)) {
+    const existing = drop ? [] : await BACKUP_COLLECTIONS[name]().find().lean();
+    plans[name] = planRestore(name, docs, existing);
   }
+  const conflicts = Object.values(plans).flatMap((plan) => plan.conflicts);
+  if (conflicts.length) {
+    throw new Error(`Chưa khôi phục gì, các mã sau đang thuộc về bản ghi khác trong hệ thống: ${conflicts.join(', ')}`);
+  }
+
+  console.log('Đang ghi...');
+  for (const [name, { ops, added, updated, kept }] of Object.entries(plans)) {
+    const { collection } = BACKUP_COLLECTIONS[name]();
+    // Xóa bản ghi chứ không drop bảng, để giữ các ràng buộc chống trùng mã
+    if (drop) await collection.deleteMany({});
+    if (ops.length) await collection.bulkWrite(ops, { ordered: false });
+    console.log(`${name}: thêm ${added}, ghi đè ${updated}, giữ nguyên ${kept}`);
+  }
+  console.log('Done.');
 
   await mongoose.disconnect();
 }

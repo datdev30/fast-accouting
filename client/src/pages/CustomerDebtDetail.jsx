@@ -2,13 +2,13 @@ import useScrollLock from '../hooks/useScrollLock';
 import React, { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { getTransactions, getCustomers, getInterestConfigs, getCustomer, downloadAllTransactionsPdf, downloadDebtReportPdf, getBankAccountConfig, generateVietQRUrl } from '../services/api';
+import { getTransactions, getCustomers, getInterestConfigs, getCustomer, downloadAllTransactionsPdf, downloadDebtReportPdf, getBankAccountConfig, getPayments, generateVietQRUrl } from '../services/api';
 import api from '../services/api'; // Import default api instance
 import { useReactToPrint } from 'react-to-print';
 import PrintableReport from '../components/PrintableReport';
 import PrintableAllTransactions from '../components/PrintableAllTransactions';
 import PrintPreviewFrame from '../components/PrintPreviewFrame';
-import { ArrowLeft, Printer, Calendar, X, FileText, Download, Loader2, QrCode, Phone, MessageCircle, CheckCheck } from 'lucide-react';
+import { ArrowLeft, Printer, X, FileText, Download, Loader2, QrCode, Phone, MessageCircle, CheckCheck, HandCoins } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import DebtHistoryEntry from '../components/DebtHistoryEntry';
 import { readMoney } from '../utils/numberToWords';
@@ -21,6 +21,10 @@ import { getApiErrorMessage } from '../utils/errorMessage';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
+import Button from '../components/Button';
+import PartialPaymentModal from '../components/PartialPaymentModal';
+import PaymentLog from '../components/PaymentLog';
+import { txBalance } from '../utils/txBalance';
 
 const CustomerDebtDetail = () => {
     const { id } = useParams();
@@ -33,6 +37,8 @@ const CustomerDebtDetail = () => {
     const [historyStatus, setHistoryStatus] = useState('ALL');
     const [showPreview, setShowPreview] = useState(false);
     const [showAllTransactionsPreview, setShowAllTransactionsPreview] = useState(false);
+
+    const [partialPayOpen, setPartialPayOpen] = useState(false);
 
     // Bulk Pay State
     const [bulkPayOpen, setBulkPayOpen] = useState(false);
@@ -137,6 +143,8 @@ const CustomerDebtDetail = () => {
     });
 
     // Load bank account config for QR code
+    const { data: payments } = useQuery({ queryKey: ['payments', id], queryFn: () => getPayments(id), retry: 1 });
+
     const { data: bankConfig, isLoading: isLoadingBankConfig } = useQuery({
         queryKey: ['bank-account-config'],
         queryFn: getBankAccountConfig,
@@ -148,11 +156,7 @@ const CustomerDebtDetail = () => {
         if (!transactions) return 0;
         return transactions
             .filter(tx => tx.status === 'OPEN')
-            .reduce((sum, tx) => {
-                const principal = tx.amount || 0;
-                const interest = tx.interest_calculation?.rounded_interest || 0;
-                return sum + principal + interest;
-            }, 0);
+            .reduce((sum, tx) => sum + txBalance(tx).total, 0);
     }, [transactions]);
 
     // Generate QR code for payment
@@ -271,8 +275,9 @@ const CustomerDebtDetail = () => {
     let remainingInterest = 0;
     for (const tx of transactions ?? []) {
         if (tx.status !== 'OPEN') continue;
-        remainingPrincipal += tx.amount || 0;
-        remainingInterest += tx.interest_calculation?.rounded_interest || 0;
+        const balance = txBalance(tx);
+        remainingPrincipal += balance.principal;
+        remainingInterest += balance.interest;
     }
     const totalRemaining = remainingPrincipal + remainingInterest;
 
@@ -291,7 +296,7 @@ const CustomerDebtDetail = () => {
         let g = historyGroups.at(-1);
         if (g?.key !== key) historyGroups.push((g = { key, items: [], total: 0 }));
         g.items.push(tx);
-        g.total += (tx.amount || 0) + (tx.interest_calculation?.rounded_interest || 0);
+        g.total += txBalance(tx).total;
     }
 
     if (!customer) return <div className="p-4 text-center text-sm text-slate-500">Đang tải dữ liệu khách hàng...</div>;
@@ -302,76 +307,102 @@ const CustomerDebtDetail = () => {
         .match(/(?:\+84|0)\d{9,10}/)?.[0]
         ?.replace(/^\+84/, '0');
     const hasOpenTx = transactions?.some((tx) => tx.status === 'OPEN');
+    const isCleared = !isLoading && !transactionsError && !hasOpenTx;
 
     return (
         <div className="space-y-4 pb-20 lg:space-y-6 lg:pb-0">
-            <Link to="/customers" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-slate-500 hover:text-blue-600">
+            <Link to="/customers" className="inline-flex min-h-[var(--tap-min)] items-center gap-1 text-sm font-semibold text-slate-500 hover:text-blue-600">
                 <ArrowLeft size={18} /> Khách hàng
             </Link>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-                <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label="Khách hàng">
-                    <div className="flex items-center gap-3">
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Khách hàng và công nợ">
+                <div className="flex flex-col gap-3 p-4 lg:flex-row lg:flex-wrap lg:items-center lg:px-5">
+                    <div className="flex min-w-0 items-center gap-3 lg:min-w-64 lg:flex-1">
                         <Avatar name={customer.name} className="h-14 w-14 rounded-2xl font-heading text-base font-bold" />
-                        <div className="min-w-0 flex-1">
-                            <h1 className="truncate font-heading text-lg font-bold text-slate-900 lg:text-xl">{customer.name}</h1>
+                        <div className="min-w-0 flex-1 lg:flex-initial">
+                            <h1 className="break-words font-heading text-lg font-bold leading-snug text-slate-900 lg:text-xl">{customer.name}</h1>
                             <p className="truncate text-sm text-slate-500">{customer.contact_info || 'Không có thông tin liên hệ'}</p>
                         </div>
+                        <Button
+                            action="edit"
+                            iconOnly
+                            to="/customers"
+                            state={{ edit: { id: customer.id || customer._id, name: customer.name, contact_info: customer.contact_info } }}
+                            aria-label="Sửa thông tin khách hàng"
+                            className="shrink-0"
+                        />
                     </div>
-                    {phone && (
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                            <a href={`tel:${phone}`} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
-                                <Phone size={18} /> Gọi
-                            </a>
-                            <a href={`https://zalo.me/${phone}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100">
-                                <MessageCircle size={18} /> Zalo
-                            </a>
-                        </div>
-                    )}
-                    <div className="mt-3 grid grid-cols-4 gap-2">
+                    <div className={clsx('grid gap-2 lg:flex', phone ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4')}>
                         {[
+                            ...(phone ? [
+                                { label: 'Gọi', icon: Phone, tone: 'text-emerald-600', href: `tel:${phone}` },
+                                { label: 'Zalo', icon: MessageCircle, tone: 'text-blue-600', href: `https://zalo.me/${phone}`, target: '_blank', rel: 'noreferrer' },
+                            ] : []),
                             { label: 'Mã QR', icon: QrCode, tone: 'text-teal-600', onClick: handleGenerateQR, disabled: isGeneratingQR || totalDebtAmount === 0 || isLoadingBankConfig },
                             { label: 'Phiếu nợ', icon: Printer, tone: 'text-blue-600', onClick: () => setShowPreview(true) },
                             { label: 'Tải PDF', icon: downloadPdfLoading ? Loader2 : Download, tone: 'text-violet-600', onClick: handleDownloadPdf, disabled: downloadPdfLoading },
                             { label: 'Tất cả GD', icon: FileText, tone: 'text-slate-600', onClick: () => setShowAllTransactionsPreview(true) },
-                        ].map((action) => (
-                            <button
-                                key={action.label}
-                                type="button"
-                                onClick={action.onClick}
-                                disabled={action.disabled}
-                                className="flex min-w-0 flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white px-1 py-2.5 text-[11px] font-semibold whitespace-nowrap text-slate-700 min-[360px]:text-xs hover:bg-slate-50 disabled:opacity-50"
-                            >
-                                <action.icon size={20} className={clsx(action.tone, action.icon === Loader2 && 'animate-spin')} />
-                                {action.label}
-                            </button>
-                        ))}
+                        ].map(({ label, icon: Icon, tone, ...props }) => {
+                            const Tile = props.href ? 'a' : 'button';
+                            return (
+                                <Tile
+                                    key={label}
+                                    {...(!props.href && { type: 'button' })}
+                                    {...props}
+                                    className="flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]"
+                                >
+                                    <Icon size={20} className={clsx(tone, Icon === Loader2 && 'animate-spin')} />
+                                    {label}
+                                </Tile>
+                            );
+                        })}
                     </div>
-                </section>
+                </div>
 
-                <section className="space-y-3" aria-label="Công nợ còn lại">
-                    <div className="ledger-summary">
-                        <p className="ledger-caption">Còn phải thu</p>
-                        <p className="ledger-total mt-1">{isLoading || transactionsError ? '—' : `${totalRemaining.toLocaleString('vi-VN')} ₫`}</p>
-                        {!isLoading && !transactionsError && totalRemaining > 0 && <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{readMoney(totalRemaining)}</p>}
-                        <dl className="ledger-breakdown">
-                            <div><dt>Nợ gốc</dt><dd>{isLoading || transactionsError ? '—' : `${remainingPrincipal.toLocaleString('vi-VN')} ₫`}</dd></div>
-                            <div><dt>Tiền lãi</dt><dd>{isLoading || transactionsError ? '—' : `${remainingInterest.toLocaleString('vi-VN')} ₫`}</dd></div>
-                        </dl>
-                        <p className="mt-3 text-[13px] text-slate-600">{isLoading ? 'Đang tải công nợ…' : transactionsError ? 'Chưa tải được công nợ' : startDate || endDate ? 'Theo khoảng ngày đang lọc' : 'Các khoản chưa thanh toán'}</p>
+                <div className={clsx('flex flex-col gap-4 px-4 py-4 text-white lg:flex-row lg:items-center lg:gap-10 lg:px-5', isCleared ? 'bg-emerald-700' : 'bg-blue-700')}>
+                    <div className="min-w-0 lg:flex-1">
+                        <p className="text-[13px] text-white/85">
+                            {isLoading ? 'Đang tải công nợ…' : transactionsError ? 'Chưa tải được công nợ' : startDate || endDate ? 'Còn phải thu trong khoảng ngày đang lọc' : 'Còn phải thu'}
+                        </p>
+                        <p className="text-3xl font-bold leading-tight tabular-nums">{isLoading || transactionsError ? '—' : `${totalRemaining.toLocaleString('vi-VN')} ₫`}</p>
+                        {!isLoading && !transactionsError && totalRemaining > 0 && <p className="mt-1 text-[13px] text-white/85">{readMoney(totalRemaining)}</p>}
                     </div>
+                    {!isCleared && (
+                        <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
+                            {[['Nợ gốc', remainingPrincipal], ['Tiền lãi', remainingInterest]].map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="text-[13px] text-white/85">{label}</dt>
+                                    <dd className="whitespace-nowrap text-base font-semibold">{isLoading || transactionsError ? '—' : `${value.toLocaleString('vi-VN')} ₫`}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
                     {hasOpenTx && (
                         <div
-                            className="fixed inset-x-0 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:p-0"
+                            className="fixed inset-x-0 z-30 grid grid-cols-2 gap-2 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-md lg:static lg:flex lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
                             style={{ bottom: 'var(--tabbar-h)' }}
                         >
-                            <button type="button" onClick={() => setBulkPayOpen(true)} className="btn-primary btn-md w-full">
-                                <CheckCheck size={18} /> Tất toán công nợ
-                            </button>
+                            <Button
+                                icon={HandCoins}
+                                onClick={() => setPartialPayOpen(true)}
+                                className="lg:[--btn-bg:transparent] lg:[--btn-cell:rgb(255_255_255/0.12)] lg:[--btn-fg:#fff] lg:[--btn-hover:rgb(255_255_255/0.12)] lg:[--btn-line:rgb(255_255_255/0.4)]"
+                            >
+                                Trả một phần
+                            </Button>
+                            <Button
+                                look="primary"
+                                icon={CheckCheck}
+                                onClick={() => setBulkPayOpen(true)}
+                                className="lg:[--btn-bg:#fff] lg:[--btn-cell:#dbeafe] lg:[--btn-fg:#1d4ed8] lg:[--btn-hover:#eff6ff]"
+                            >
+                                Tất toán
+                            </Button>
                         </div>
                     )}
-                </section>
-            </div>
+                </div>
+            </section>
+
+            {partialPayOpen && <PartialPaymentModal customerId={id} onClose={() => setPartialPayOpen(false)} />}
 
             {/* Bulk Pay Modal */}
             {bulkPayOpen && (
@@ -387,17 +418,7 @@ const CustomerDebtDetail = () => {
                             <form onSubmit={handleBulkPay} className="space-y-4 lg:space-y-6">
                                 <div>
                                     <label className="block text-[13px] font-semibold text-slate-600 mb-2 ml-1">Ngày thanh toán</label>
-                                    <div className="relative">
-                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                                            <Calendar size={18} />
-                                        </div>
-                                        <DateInput
-                                            required
-                                            className="input input-icon"
-                                            value={bulkDate}
-                                            onChange={e => setBulkDate(e.target.value)}
-                                        />
-                                    </div>
+                                    <DateInput required value={bulkDate} onChange={e => setBulkDate(e.target.value)} />
                                 </div>
 
                                 <div>
@@ -433,21 +454,11 @@ const CustomerDebtDetail = () => {
                                     </div>
                                 )}
 
-                                <div className="flex flex-row gap-2 pt-4 border-t border-slate-50 mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setBulkPayOpen(false)}
-                                        className="btn-secondary btn-md flex-1"
-                                    >
-                                        Hủy bỏ
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={bulkPayMutation.isPending}
-                                        className="btn-primary btn-md flex-1"
-                                    >
+                                <div className="modal-actions mt-3 border-t border-slate-100 pt-4">
+                                    <Button action="cancel" onClick={() => setBulkPayOpen(false)} />
+                                    <Button type="submit" action="save" loading={bulkPayMutation.isPending}>
                                         {bulkPayMutation.isPending ? 'Đang xử lý...' : 'Xác nhận ngay'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </div>
@@ -468,13 +479,7 @@ const CustomerDebtDetail = () => {
                                 <span className="truncate">Xem trước bản in</span>
                             </h3>
                             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                <button
-                                    onClick={() => (isNativeApp() ? handleDownloadPdf() : handlePrint())}
-                                    disabled={downloadPdfLoading}
-                                    className="btn-primary btn-md"
-                                >
-                                    <Printer size={18} /> <span className="hidden sm:inline">In ngay</span>
-                                </button>
+                                <Button look="primary" icon={Printer} compact aria-label="In ngay" onClick={() => (isNativeApp() ? handleDownloadPdf() : handlePrint())} loading={downloadPdfLoading}>In ngay</Button>
                                 <button
                                     onClick={() => setShowPreview(false)}
                                     className="icon-btn"
@@ -490,8 +495,8 @@ const CustomerDebtDetail = () => {
                             <PrintableReport
                                 ref={printRef}
                                 customer={customer}
+                                payments={payments}
                                 groupedTransactions={groupedTransactions}
-                                transactions={transactions}
                                 totalPrincipal={remainingPrincipal}
                                 totalInterest={remainingInterest}
                             />
@@ -511,21 +516,8 @@ const CustomerDebtDetail = () => {
                                 <span className="truncate">Xem trước tất cả giao dịch</span>
                             </h3>
                             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                <button
-                                    onClick={handleDownloadAllTransactionsPdf}
-                                    disabled={downloadAllTransactionsPdfLoading}
-                                    className="btn-secondary btn-md"
-                                >
-                                    {downloadAllTransactionsPdfLoading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
-                                    <span className="hidden sm:inline">Tải xuống</span>
-                                </button>
-                                <button
-                                    onClick={() => (isNativeApp() ? handleDownloadAllTransactionsPdf() : handlePrintAllTransactions())}
-                                    disabled={downloadAllTransactionsPdfLoading}
-                                    className="btn-primary btn-md"
-                                >
-                                    <Printer size={18} /> <span className="hidden sm:inline">In ngay</span>
-                                </button>
+                                <Button icon={Download} compact aria-label="Tải xuống" onClick={handleDownloadAllTransactionsPdf} loading={downloadAllTransactionsPdfLoading}>Tải xuống</Button>
+                                <Button look="primary" icon={Printer} compact aria-label="In ngay" onClick={() => (isNativeApp() ? handleDownloadAllTransactionsPdf() : handlePrintAllTransactions())} disabled={downloadAllTransactionsPdfLoading}>In ngay</Button>
                                 <button
                                     onClick={() => setShowAllTransactionsPreview(false)}
                                     className="icon-btn"
@@ -541,6 +533,7 @@ const CustomerDebtDetail = () => {
                             <PrintableAllTransactions
                                 ref={printAllTransactionsRef}
                                 customer={customer}
+                                payments={payments}
                                 groupedTransactions={groupedTransactions}
                                 transactions={transactions}
                             />
@@ -548,6 +541,8 @@ const CustomerDebtDetail = () => {
                     </div>
                 </div>
             )}
+
+            <PaymentLog customerId={id} />
 
             <section className="rounded-2xl border border-slate-200 bg-white" aria-label="Lịch sử giao dịch">
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-4 lg:px-5">
@@ -567,10 +562,7 @@ const CustomerDebtDetail = () => {
                                 type="button"
                                 aria-pressed={historyStatus === key}
                                 onClick={() => setHistoryStatus(key)}
-                                className={clsx(
-                                    'min-h-[var(--tap-min)] rounded-full px-3 text-xs font-semibold transition-colors',
-                                    historyStatus === key ? 'bg-blue-600 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                                )}
+                                className="chip"
                             >
                                 {label} · {historyCounts[key]}
                             </button>
@@ -593,18 +585,21 @@ const CustomerDebtDetail = () => {
                 ) : historyGroups.length === 0 ? (
                     <p className="p-8 text-center text-sm text-slate-500">Không có giao dịch {historyStatus === 'PAID' ? 'đã trả' : 'chưa trả'}.</p>
                 ) : (
-                    <div className="px-4 pb-2 lg:px-5">
+                    <div className="space-y-4 rounded-b-2xl bg-slate-100 py-4 sm:px-4">
                         {historyGroups.map((g) => (
-                            <div key={g.key}>
-                                <p className="sticky top-0 z-[1] -mx-4 flex justify-between bg-slate-50/95 px-4 py-1.5 text-xs font-semibold text-slate-500 backdrop-blur lg:-mx-5 lg:px-5">
-                                    <span>Tháng {g.key}</span>
-                                    <span className="font-mono tabular-nums">{g.total.toLocaleString('vi-VN')} ₫</span>
+                            <div key={g.key} className="border-y border-slate-200 bg-white sm:overflow-clip sm:rounded-xl sm:border">
+                                <p className="sticky top-0 z-[1] border-b border-slate-100 bg-white px-4 py-2 text-sm font-bold text-slate-900 lg:px-5">
+                                    Tháng {g.key}
                                 </p>
                                 <ol className="divide-y divide-slate-100">
                                     {g.items.map((tx) => (
                                         <DebtHistoryEntry key={tx._id} transaction={tx} typeName={configs?.find((c) => c.code === tx.type)?.name || tx.type} />
                                     ))}
                                 </ol>
+                                <p className="flex items-baseline justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-600 lg:px-5">
+                                    <span>Tổng tháng {g.key} · {g.items.length} khoản</span>
+                                    <span className="text-sm font-bold tabular-nums text-slate-900">{g.total.toLocaleString('vi-VN')} ₫</span>
+                                </p>
                             </div>
                         ))}
                     </div>
@@ -631,7 +626,7 @@ const CustomerDebtDetail = () => {
                                     setShowQRModal(false);
                                     setQrCodeUrl(null);
                                 }}
-                                className="shrink-0 p-2 -m-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                className="icon-btn -mr-2 -mt-1 shrink-0"
                                 aria-label="Đóng"
                             >
                                 <X size={20} />

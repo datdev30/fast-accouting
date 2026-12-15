@@ -1,18 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-    Bell,
-    Plus,
-    Edit2,
-    Trash2,
-    Info,
-    AlertTriangle,
-    Siren,
-    Eye,
-    ToggleLeft,
-    ToggleRight,
-    CalendarClock,
-} from 'lucide-react';
+import { Bell, Edit2, Info, AlertTriangle, Siren, Eye, ToggleLeft, ToggleRight, CalendarClock } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -26,10 +14,11 @@ import {
 } from '../services/api';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import AppModal from '../components/AppModal';
-import DatePicker from '../components/DatePicker';
+import DateInput from '../components/DateInput';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { ErrorStates } from '../components/ErrorState';
 import EmptyState from '../components/EmptyState';
+import Button from '../components/Button';
 
 const LEVELS = [
     { id: 'info', label: 'Thông tin', icon: Info, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
@@ -243,17 +232,14 @@ export default function SystemNotificationConfig() {
 
     return (
         <div className="mx-auto max-w-6xl space-y-4 lg:space-y-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+            <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                     <h2 className="section-title">Cấu hình thông báo hệ thống</h2>
                     <p className="section-subtitle mt-1">
                         Thẻ thông báo nổi trên đầu trang cho mọi người — kể cả chưa đăng nhập. Tự ẩn sau 30 giây.
                     </p>
                 </div>
-                <button type="button" onClick={openCreate} className="btn-primary btn-md shrink-0 whitespace-nowrap">
-                    <Plus size={18} />
-                    Thêm thông báo
-                </button>
+                <Button action="add" onClick={openCreate} aria-label="Thêm thông báo" className="btn-fab" />
             </div>
 
             {items.length === 0 ? (
@@ -302,38 +288,22 @@ export default function SystemNotificationConfig() {
                                 </div>
 
                                 <div className="-mx-1 -mb-1 flex shrink-0 items-center justify-end gap-1 border-t border-slate-100 pt-2 sm:m-0 sm:border-0 sm:p-0">
-                                    <button
-                                        type="button"
-                                        title={item.is_active ? 'Tắt' : 'Bật'}
-                                        onClick={() =>
-                                            toggleActiveMutation.mutate({
-                                                id: item._id,
-                                                is_active: !item.is_active,
-                                            })
-                                        }
-                                        className="rounded-lg p-2 text-slate-500 hover:bg-slate-50 hover:text-blue-600"
-                                    >
-                                        {item.is_active ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Sửa"
-                                        onClick={() => openEdit(item)}
-                                        className="rounded-lg p-2 text-slate-500 hover:bg-slate-50 hover:text-blue-600"
-                                    >
-                                        <Edit2 size={16} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Xóa"
+                                    <Button
+                                        look="neutral"
+                                        icon={item.is_active ? ToggleRight : ToggleLeft}
+                                        iconOnly
+                                        aria-label={item.is_active ? 'Tắt' : 'Bật'}
+                                        onClick={() => toggleActiveMutation.mutate({ id: item._id, is_active: !item.is_active })}
+                                    />
+                                    <Button action="edit" iconOnly onClick={() => openEdit(item)} />
+                                    <Button
+                                        action="delete"
+                                        iconOnly
                                         onClick={() => {
                                             setDeletingId(item._id);
                                             setIsDeleteOpen(true);
                                         }}
-                                        className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
+                                    />
                                 </div>
                             </div>
                         </li>
@@ -355,20 +325,13 @@ export default function SystemNotificationConfig() {
                     </div>
                 )}
                 footer={(
-                    <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
-                        <button
-                            type="submit"
-                            form="system-notification-form"
-                            disabled={createMutation.isPending || updateMutation.isPending}
-                            className="btn-primary btn-md flex-1"
-                        >
+                    <div className="modal-actions">
+                        <Button action="cancel" onClick={handleClose} />
+                        <Button type="submit" form="system-notification-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
                             {createMutation.isPending || updateMutation.isPending
                                 ? 'Đang lưu…'
                                 : isEditing ? 'Lưu thay đổi' : 'Tạo thông báo'}
-                        </button>
-                        <button type="button" onClick={handleClose} className="btn-secondary btn-md flex-1">
-                            Hủy
-                        </button>
+                        </Button>
                     </div>
                 )}
             >
@@ -382,10 +345,8 @@ export default function SystemNotificationConfig() {
                                     key={id}
                                     type="button"
                                     onClick={() => setFormData({ ...formData, level: id })}
-                                    className={clsx(
-                                        'flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold',
-                                        selected ? tone : 'border-slate-200 bg-slate-50 text-slate-500'
-                                    )}
+                                    aria-pressed={selected}
+                                    className={clsx('chip px-2', selected && tone)}
                                 >
                                     <Icon size={14} />
                                     {label}
@@ -430,7 +391,7 @@ export default function SystemNotificationConfig() {
                             <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                                 Bắt đầu
                             </label>
-                            <DatePicker
+                            <DateInput
                                 value={formData.starts_at}
                                 onChange={(e) => setFormData({ ...formData, starts_at: e.target.value })}
                                 placeholder="Không giới hạn"
@@ -440,7 +401,7 @@ export default function SystemNotificationConfig() {
                             <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                                 Kết thúc
                             </label>
-                            <DatePicker
+                            <DateInput
                                 value={formData.ends_at}
                                 onChange={(e) => setFormData({ ...formData, ends_at: e.target.value })}
                                 placeholder="Không giới hạn"

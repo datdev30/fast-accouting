@@ -2,7 +2,9 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Calendar, ChevronDown, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import Popover from './Popover';
+import DateInput from './DateInput';
 import { useWorkingYear } from '../context/WorkingYearContext';
+import Button from './Button';
 
 const toYMD = (d) => {
     const y = d.getFullYear();
@@ -37,7 +39,7 @@ function short(ymd, withYear) {
 }
 
 function rangeLabel(start, end) {
-    if (!start && !end) return 'Tất cả thời gian';
+    if (!start && !end) return 'Thời gian';
     if (start && !end) return `Từ ${short(start, true)}`;
     if (!start && end) return `Đến ${short(end, true)}`;
     if (start === end) return short(start, true);
@@ -85,11 +87,8 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
                 aria-expanded={open}
                 aria-label={`Lọc theo ngày: ${label}`}
                 className={clsx(
-                    'inline-flex min-h-[var(--tap-min)] items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
-                    active
-                        ? 'rounded-r-none border-r-0 border-blue-200 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    'chip',
+                    active && 'rounded-r-none border-r-0 border-blue-200 bg-blue-50 text-blue-700'
                 )}
             >
                 <Calendar size={14} className="shrink-0" aria-hidden />
@@ -101,7 +100,7 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
                     type="button"
                     onClick={() => apply('', '')}
                     aria-label="Xóa lọc ngày"
-                    className="inline-flex min-h-[var(--tap-min)] min-w-[var(--tap-min)] items-center justify-center rounded-r-full border border-l-0 border-blue-200 bg-blue-50 pl-1 pr-2.5 text-blue-700 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="chip !min-h-[36px] rounded-l-none border-l-0 border-blue-200 bg-blue-50 px-2 text-blue-700 hover:text-red-600"
                 >
                     <X size={14} aria-hidden />
                 </button>
@@ -121,12 +120,7 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
                                         apply(p.start, p.end);
                                         close();
                                     }}
-                                    className={clsx(
-                                        'min-h-[var(--tap-min)] rounded-full border px-3 text-sm font-semibold transition-colors',
-                                        selected
-                                            ? 'border-blue-600 bg-blue-600 text-white'
-                                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                                    )}
+                                    className="chip"
                                 >
                                     {p.label}
                                 </button>
@@ -138,33 +132,20 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
                         <p id={`${id}-custom`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Tùy chọn</p>
                         <div className="grid grid-cols-2 gap-2">
                             {[
-                                ['start', 'Từ ngày', startDate, (v) => apply(v, endDate), { max: endDate || undefined }],
-                                ['end', 'Đến ngày', endDate, (v) => apply(startDate, v), { min: startDate || undefined }],
-                            ].map(([key, text, value, set, limits]) => (
-                                <label key={key} htmlFor={`${id}-${key}`} className="block min-w-0">
-                                    <span className="mb-1 block text-xs font-medium text-slate-500">{text}</span>
-                                    <span className="relative flex min-h-[var(--tap-min)] items-center rounded-xl border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
-                                        <input
-                                            id={`${id}-${key}`}
-                                            type="date"
-                                            value={value || ''}
-                                            {...limits}
-                                            onChange={(e) => set(e.target.value)}
-                                            className="min-w-0"
-                                        />
-                                    </span>
-                                </label>
+                                ['start', 'Từ ngày', startDate, (v) => apply(v, v && endDate && v > endDate ? '' : endDate)],
+                                ['end', 'Đến ngày', endDate, (v) => apply(v && startDate && v < startDate ? '' : startDate, v)],
+                            ].map(([key, text, value, set]) => (
+                                <div key={key} className="min-w-0">
+                                    <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-medium text-slate-500">{text}</label>
+                                    <DateInput id={`${id}-${key}`} value={value} onChange={(e) => set(e.target.value)} />
+                                </div>
                             ))}
                         </div>
                     </div>
 
                     <div className="flex gap-2">
-                        <button type="button" onClick={() => apply('', '')} disabled={!active} className="btn-secondary btn-md flex-1">
-                            Xóa lọc
-                        </button>
-                        <button type="button" onClick={close} className="btn-primary btn-md flex-1">
-                            Xong
-                        </button>
+                        <Button onClick={() => apply('', '')} disabled={!active} className="flex-1">Xóa lọc</Button>
+                        <Button look="primary" onClick={close} className="flex-1">Xong</Button>
                     </div>
                 </div>
             </Popover>

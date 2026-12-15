@@ -1,10 +1,10 @@
 import React, { forwardRef } from 'react';
 import { Phone } from 'lucide-react';
-import { clsx } from 'clsx';
-import { formatDate } from '../utils/dateUtils';
+import { PaymentsTable, TransactionRows } from './PrintableStatement';
+import { txBalance } from '../utils/txBalance';
 import { readMoney } from '../utils/numberToWords';
 
-const PrintableReport = forwardRef(({ customer, transactions, groupedTransactions, totalPrincipal, totalInterest }, ref) => {
+const PrintableReport = forwardRef(({ customer, payments, groupedTransactions, totalPrincipal, totalInterest }, ref) => {
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('vi-VN', {
@@ -37,6 +37,8 @@ const PrintableReport = forwardRef(({ customer, transactions, groupedTransaction
                 </div>
             </div>
 
+            <PaymentsTable payments={payments} />
+
             {/* Content */}
             {Object.keys(groupedTransactions).length === 0 ? (
                 <div className="text-center italic py-4">Không có giao dịch nợ nào.</div>
@@ -65,14 +67,14 @@ const PrintableReport = forwardRef(({ customer, transactions, groupedTransaction
                             let monthInterest = 0;
 
                             unpaidTxs.forEach(tx => {
-                                const calc = tx.interest_calculation;
-                                monthPrincipal += tx.amount;
-                                monthInterest += (calc?.rounded_interest || 0);
+                                const balance = txBalance(tx);
+                                monthPrincipal += balance.principal;
+                                monthInterest += balance.interest;
                             });
 
                             return (
                                 <div key={month} className="mb-4 break-inside-avoid">
-                                    <h3 className="font-bold border-b border-black mb-2">Tháng: {month}</h3>
+                                    <h3 className="text-sm font-bold border-b border-black mb-2">Tháng: {month}</h3>
                                     <table className="w-full text-sm border-collapse">
                                         <thead>
                                             <tr className="border border-black bg-slate-100">
@@ -86,37 +88,7 @@ const PrintableReport = forwardRef(({ customer, transactions, groupedTransaction
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {unpaidTxs.map(tx => {
-                                                const calc = tx.interest_calculation;
-                                                const interest = calc?.rounded_interest || 0;
-                                                const total = tx.amount + interest;
-
-                                                return (
-                                                    <tr key={tx._id} className="border border-black">
-                                                        <td className="border border-black px-2 py-1 text-center align-top">
-                                                            {formatDate(tx.transaction_date)}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-left align-top whitespace-pre-wrap">
-                                                            {tx.content}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-right align-top">
-                                                            {tx.amount.toLocaleString('vi-VN')}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-center align-top">
-                                                            {tx.interest_rate_snapshot}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-center align-top">
-                                                            {calc?.months?.toFixed(1)}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-right align-top">
-                                                            {interest.toLocaleString('vi-VN')}
-                                                        </td>
-                                                        <td className="border border-black px-2 py-1 text-right align-top font-bold">
-                                                            {total.toLocaleString('vi-VN')}
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
+                                            {unpaidTxs.map(tx => <TransactionRows key={tx._id} tx={tx} />)}
                                             {/* Month Subtotal */}
                                             <tr className="border border-black bg-slate-50 font-bold">
                                                 <td colSpan="2" className="border border-black px-2 py-1 text-right">Tổng Tháng</td>

@@ -12,6 +12,7 @@ import logger from './utils/logger.js';
 import authRoutes from './routes/auth.js';
 import customerRoutes from './routes/customers.js';
 import transactionRoutes from './routes/transactions.js';
+import paymentRoutes from './routes/payments.js';
 import interestRoutes from './routes/interest.js';
 import reportRoutes from './routes/reports.js';
 import userRoutes from './routes/users.js';
@@ -157,6 +158,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/transactions', transactionRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/interest-configs', interestRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/users', userRoutes);

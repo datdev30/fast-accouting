@@ -34,10 +34,17 @@ Chạy trong thư mục `api/`:
 Kết quả tạo ra các file:
 - `customers.ejson.json`
 - `transactions.ejson.json`
+- `payments.ejson.json`
 - `interest_configs.ejson.json`
+- `bank_account_config.ejson.json`
+- `system_notifications.ejson.json`
+- `app_settings.ejson.json`
 - `users.ejson.json`
 - `counters.ejson.json`
 - `backup.meta.ejson.json`
+
+Không gồm ảnh chứng từ (nằm trên Google Drive) và token kết nối Drive.
+Hai lệnh này chỉ dùng với MongoDB (`DATA_STORE=mongo`).
 
 ## 3) Restore (tải lên lại) khi có sự cố
 
@@ -46,14 +53,18 @@ Dùng khi DB còn chạy nhưng thiếu/thiệt hại một phần dữ liệu.
 
 - `npm run backup:import -- --dir D:\FastAccounting\_backups\prod_2026-01-02`
 
-Script sẽ **upsert theo `_id`** (có `_id` thì replace + upsert). Record nào đã tồn tại sẽ được cập nhật đúng theo bản backup.
+Script sẽ **upsert theo `_id`** (có `_id` thì replace + upsert). Record nào đã tồn tại sẽ được cập nhật đúng theo bản backup, trừ:
+- Tài khoản đang có: giữ nguyên mật khẩu và vai trò, chỉ thêm tài khoản bị thiếu.
+- Bộ đếm mã: chỉ tăng, không lùi về số cũ.
+
+Nếu một mã (vd `GD0001`) trong bản backup đang thuộc về record khác, script dừng và không ghi gì.
 
 ### Mode 2 — DROP + RESTORE (nguy hiểm, xoá sạch rồi khôi phục)
 Chỉ dùng khi bạn **chắc chắn** cần phục hồi toàn bộ DB.
 
 - `npm run backup:import -- --dir D:\FastAccounting\_backups\prod_2026-01-02 --drop --force`
 
-Cảnh báo: lệnh này sẽ xoá các collection trước khi restore.
+Cảnh báo: lệnh này xoá hết record của các collection có trong bản backup rồi mới nạp lại, kể cả tài khoản và bộ đếm. Collection không có file trong bản backup cũ thì được giữ nguyên, riêng `payments` bị xoá sạch.
 
 ## 4) Quy trình vận hành đề xuất (thực tế, dễ làm)
 

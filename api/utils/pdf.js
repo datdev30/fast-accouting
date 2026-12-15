@@ -1,7 +1,6 @@
 import PDFDocument from 'pdfkit';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { calculateInterestAmount } from './interest.js';
 import { readMoney } from './money.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,7 +18,7 @@ const FONTS = {
  * Format money with Vietnamese style (1.000.000)
  */
 function formatMoney(val) {
-    return val.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (Math.round(val) || 0).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 function getPrintableTableLayout(doc) {
@@ -126,6 +125,67 @@ function drawPrintableHeaderRow(doc, layout, headers) {
     doc.y = y + h;
 }
 
+/** Các dòng của một giao dịch: một dòng nếu chưa trả lần nào, ngược lại là các dòng diễn giải. */
+function transactionRows(tx, dateCell) {
+    const { principal, interest, months, months_since, steps } = tx.balance;
+    const rate = (tx.interest_rate_snapshot ?? '').toString();
+    const content = tx.content || '';
+    if (!steps.length) {
+        return [{ cells: [dateCell, content, formatMoney(principal), rate, Number(months_since ?? months ?? 0).toFixed(1), formatMoney(interest), formatMoney(principal + interest)], strong: true }];
+    }
+    return steps.map((s, i) => ({
+        cells: [
+            s.date,
+            i === 0 ? [content, s.label].filter(Boolean).join('\n') : s.label,
+            formatMoney(s.principal),
+            s.months === null ? '' : rate,
+            s.months === null ? '' : s.months.toFixed(1),
+            formatMoney(s.interest),
+            formatMoney(s.total)
+        ],
+        strong: i === steps.length - 1,
+        paid: s.kind === 'paid'
+    }));
+}
+
+const ROW_ALIGN = ['center', 'left', 'right', 'center', 'center', 'right', 'right'];
+
+function rowHeightOf(doc, colWidths, cells) {
+    doc.font('TimesNewRoman-Bold').fontSize(10);
+    return Math.max(...cells.map((text, i) => doc.heightOfString(text, { width: colWidths[i] - 8 })), 10) + 6;
+}
+
+/** Vẽ bảng các lần khách trả một phần ở đầu phiếu. */
+function drawPaymentsTable(doc, payments) {
+    const { left, width } = getContentBox(doc);
+    const colWidths = [0.08, 0.16, 0.18, 0.18, 0.18, 0.22].map((r) => r * width);
+    const draw = (cells, opts) => {
+        if (doc.y + 18 > doc.page.height - doc.page.margins.bottom) doc.addPage();
+        const y = doc.y;
+        let x = left;
+        cells.forEach((text, i) => {
+            drawCell(doc, x, y, colWidths[i], 18, text, { align: i < 2 ? 'center' : 'right', ...opts });
+            x += colWidths[i];
+        });
+        doc.y = y + 18;
+    };
+    const sum = (key) => payments.reduce((total, p) => total + p[key], 0);
+
+    doc.font('TimesNewRoman-Bold').fontSize(10);
+    doc.text('Các lần khách trả một phần', left, doc.y, { width });
+    doc.moveDown(0.3);
+    draw(['Lần', 'Ngày trả', 'Số tiền', 'Trừ vào lãi', 'Trừ vào gốc', 'Còn nợ sau khi trả'], { bold: true, fill: '#f1f5f9' });
+    payments.forEach((p, n) => {
+        const date = new Date(p.payment_date).toISOString().slice(0, 10).split('-').reverse().join('/');
+        draw([String(n + 1), date, ...[p.amount, p.interest_paid, p.principal_paid, p.total_after].map(formatMoney)], {});
+    });
+    if (payments.length > 1) draw(['', 'Cộng', formatMoney(sum('amount')), formatMoney(sum('interest_paid')), formatMoney(sum('principal_paid')), ''], { bold: true, fill: '#f8fafc' });
+    doc.moveDown(0.3);
+    doc.font('TimesNewRoman-Italic').fontSize(10);
+    doc.text('Mỗi lần trả: trừ hết tiền lãi của các khoản trước, còn dư mới trừ vào gốc, khoản cũ nhất trước.', left, doc.y, { width });
+    doc.moveDown(1);
+}
+
 function getContentBox(doc) {
     const left = doc.page.margins.left;
     const right = doc.page.margins.right;
@@ -189,8 +249,9 @@ function drawRightAlignedMixed(doc, prefix, value, opts = {}) {
  * @param {Object} customer - Customer object
  * @param {Array} transactions - Array of transaction objects
  * @param {boolean} includeAll - If true, include all transactions (PAID and OPEN), otherwise only OPEN
+ * @param {Array} payments - Các lần khách trả một phần còn hiệu lực, xếp từ cũ tới mới
  */
-export async function generatePDF(customer, transactions, includeAll = false) {
+export async function generatePDF(customer, transactions, includeAll = false, payments = []) {
     return new Promise((resolve, reject) => {
         try {
             const doc = new PDFDocument({
@@ -249,6 +310,8 @@ export async function generatePDF(customer, transactions, includeAll = false) {
             doc.text(dateStr);
             doc.moveDown(1);
 
+            if (payments.length) drawPaymentsTable(doc, payments);
+
             // Group transactions by month
             const groups = {};
             for (const tx of transactions) {
@@ -286,7 +349,7 @@ export async function generatePDF(customer, transactions, includeAll = false) {
             // Draw each month's transactions
             for (const [month, txs] of Object.entries(groups)) {
                 // Month header
-                doc.font('TimesNewRoman-Bold').fontSize(11);
+                doc.font('TimesNewRoman-Bold').fontSize(10);
                 {
                     const { left, width } = getContentBox(doc);
                     doc.text(`Tháng: ${month}`, left, doc.y, { width, align: 'left' });
@@ -326,131 +389,61 @@ export async function generatePDF(customer, transactions, includeAll = false) {
                             continue; // Skip transactions with invalid dates
                         }
                         
-                        // For PAID transactions, use saved final_interest if available
-                        let interest = 0;
-                        let calc = null;
-                        
-                        try {
-                            if (tx.status === 'PAID' && tx.final_interest !== undefined && tx.final_interest !== null) {
-                                interest = tx.final_interest;
-                                // Still calculate months for display (use saved final_interest months if available, otherwise calculate)
-                                if (tx.final_interest_months !== undefined && tx.final_interest_months !== null) {
-                                    calc = { months: tx.final_interest_months };
-                                } else {
-                                    // Calculate months for display purposes
-                                    calc = calculateInterestAmount(
-                                        tx.amount || 0,
-                                        tx.interest_rate_snapshot || 0,
-                                        txDate,
-                                        now
-                                    );
-                                }
-                            } else {
-                                calc = calculateInterestAmount(
-                                    tx.amount || 0,
-                                    tx.interest_rate_snapshot || 0,
-                                    txDate,
-                                    now
-                                );
-                                interest = calc.rounded_interest;
-                            }
-                        } catch (calcError) {
-                            console.warn('Error calculating interest for transaction:', tx._id, calcError);
-                            // Use default values
-                            interest = 0;
-                            calc = { months: 0 };
-                        }
-                        
-                        const total = (tx.amount || 0) + interest;
+                        // Khoản còn nợ: số dư sau các lần trả trước. Khoản đã trả: số đã tất toán.
+                        const { principal, interest } = tx.balance;
 
-                        monthPrincipal += tx.amount || 0;
-                        monthInterest += interest;
+                        // Bản đầy đủ cộng cả phần đã trả trước vào tổng và vào mục đã thanh toán
+                        const prepaid = includeAll && tx.status !== 'PAID' ? tx.balance.prepaid : { principal: 0, interest: 0 };
+                        monthPrincipal += principal + prepaid.principal;
+                        monthInterest += interest + prepaid.interest;
+                        globalPaidPrincipal += prepaid.principal;
+                        globalPaidInterest += prepaid.interest;
 
                         // Track paid vs unpaid for summary
                         if (includeAll) {
                             if (tx.status === 'PAID') {
-                                globalPaidPrincipal += tx.amount || 0;
+                                globalPaidPrincipal += principal;
                                 globalPaidInterest += interest;
                             } else {
-                                globalUnpaidPrincipal += tx.amount || 0;
+                                globalUnpaidPrincipal += principal;
                                 globalUnpaidInterest += interest;
                                 // Track unpaid for month subtotal
-                                monthUnpaidPrincipal += tx.amount || 0;
+                                monthUnpaidPrincipal += principal;
                                 monthUnpaidInterest += interest;
                             }
                         } else {
                             // If not includeAll, all are unpaid (OPEN only)
-                            monthUnpaidPrincipal += tx.amount || 0;
+                            monthUnpaidPrincipal += principal;
                             monthUnpaidInterest += interest;
                         }
 
                         const dateCell = `${txDate.getDate().toString().padStart(2, '0')}/${(txDate.getMonth() + 1).toString().padStart(2, '0')}/${txDate.getFullYear()}`;
-                        const contentCell = tx.content || '';
-                        const amountCell = formatMoney(tx.amount || 0);
-                        const rateCell = (tx.interest_rate_snapshot ?? '').toString();
-                        const timeCell = calc && calc.months !== undefined ? calc.months.toFixed(1) : '0.0';
-                        const interestCell = formatMoney(interest);
-                        const totalCell = formatMoney(total);
+                        const fill = includeAll && tx.status === 'PAID' ? '#f9fc88' : null;
 
-                        // Calculate row height (top-aligned like PrintableReport).
-                        const padX = 4;
-                        const padY = 3;
-                        const heights = [
-                            doc.heightOfString(dateCell, { width: layout.colWidths[0] - padX * 2, align: 'center' }),
-                            doc.heightOfString(contentCell, { width: layout.colWidths[1] - padX * 2, align: 'left' }),
-                            doc.heightOfString(amountCell, { width: layout.colWidths[2] - padX * 2, align: 'right' }),
-                            doc.heightOfString(rateCell, { width: layout.colWidths[3] - padX * 2, align: 'center' }),
-                            doc.heightOfString(timeCell, { width: layout.colWidths[4] - padX * 2, align: 'center' }),
-                            doc.heightOfString(interestCell, { width: layout.colWidths[5] - padX * 2, align: 'right' }),
-                            doc.heightOfString(totalCell, { width: layout.colWidths[6] - padX * 2, align: 'right' })
-                        ];
-                        const rowHeight = Math.max(...heights, 10) + padY * 2;
+                        for (const { cells, strong, paid } of transactionRows(tx, dateCell)) {
+                            const rowHeight = rowHeightOf(doc, layout.colWidths, cells);
 
-                        // Page break if needed (repeat month + header).
-                        const bottomLimit = doc.page.height - doc.page.margins.bottom - 130;
-                        if (doc.y + rowHeight > bottomLimit) {
-                            doc.addPage();
-                            doc.font('TimesNewRoman-Bold').fontSize(11);
-                            {
+                            // Page break if needed (repeat month + header).
+                            const bottomLimit = doc.page.height - doc.page.margins.bottom - 130;
+                            if (doc.y + rowHeight > bottomLimit) {
+                                doc.addPage();
+                                doc.font('TimesNewRoman-Bold').fontSize(10);
                                 const { left, width } = getContentBox(doc);
                                 doc.text(`Tháng: ${month} (tiếp)`, left, doc.y, { width, align: 'left' });
+                                const underlineY2 = doc.y + 2;
+                                doc.moveTo(left, underlineY2).lineTo(left + width, underlineY2).stroke();
+                                doc.moveDown(0.4);
+                                drawPrintableHeaderRow(doc, layout, headers);
                             }
-                            const underlineY2 = doc.y + 2;
-                            doc.moveTo(doc.page.margins.left, underlineY2).lineTo(doc.page.width - doc.page.margins.right, underlineY2).stroke();
-                            doc.moveDown(0.4);
-                            const layout2 = getPrintableTableLayout(doc);
-                            drawPrintableHeaderRow(doc, layout2, headers);
-                            doc.font('TimesNewRoman').fontSize(10);
+
+                            const rowY = doc.y;
+                            let x = layout.left;
+                            cells.forEach((text, i) => {
+                                drawCell(doc, x, rowY, layout.colWidths[i], rowHeight, text, { align: ROW_ALIGN[i], bold: strong && i === 6, fill: fill ?? (paid ? '#ecfdf5' : null) });
+                                x += layout.colWidths[i];
+                            });
+                            doc.y = rowY + rowHeight;
                         }
-
-                        const rowY = doc.y;
-                        let xPos = layout.left;
-
-                        // Background color for PAID transactions (yellow: #f9fc88)
-                        const isPaid = tx.status === 'PAID';
-                        const fillColor = (includeAll && isPaid) ? '#f9fc88' : null;
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[0], rowHeight, dateCell, { align: 'center', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[0];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[1], rowHeight, contentCell, { align: 'left', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[1];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[2], rowHeight, amountCell, { align: 'right', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[2];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[3], rowHeight, rateCell, { align: 'center', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[3];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[4], rowHeight, timeCell, { align: 'center', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[4];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[5], rowHeight, interestCell, { align: 'right', padX, padY, fontSize: 10, fill: fillColor });
-                        xPos += layout.colWidths[5];
-
-                        drawCell(doc, xPos, rowY, layout.colWidths[6], rowHeight, totalCell, { align: 'right', padX, padY, fontSize: 10, bold: true, fill: fillColor });
-
-                        doc.y = rowY + rowHeight;
                     } catch (txError) {
                         console.error('Error processing transaction:', tx._id, txError);
                         console.error('Transaction data:', {
@@ -543,8 +536,8 @@ export async function generatePDF(customer, transactions, includeAll = false) {
                 }
             }
 
-            // Đảm bảo có chỗ cho tổng cuối + "Bằng chữ" + chữ ký (~160pt) trước khi sang trang
-            const spaceForTotalsAndSignatures = 160;
+            // Đảm bảo có chỗ cho tổng cuối + "Bằng chữ" + chữ ký (~230pt) trước khi sang trang
+            const spaceForTotalsAndSignatures = 230;
             if (doc.y + spaceForTotalsAndSignatures > doc.page.height - doc.page.margins.bottom) {
                 doc.addPage();
                 doc.y = doc.page.margins.top;

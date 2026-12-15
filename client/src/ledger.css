@@ -32,7 +32,6 @@
 
   .accounting-app .table-td { padding-block: 0.625rem; }
   .accounting-app .table-th { padding-block: 0.5rem; }
-  .accounting-app .btn-primary { box-shadow: none; }
   .accounting-app :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
   .accounting-app label { font-size: 0.8125rem; letter-spacing: normal; text-transform: none; color: #475569; }
   .accounting-app .badge-warning { color: #92400e; }
@@ -79,7 +78,6 @@
   .transaction-amounts > div > p:last-child { text-align: right; overflow-wrap: anywhere; }
   .transaction-amounts > div:last-child { border-top: 1px solid #e2e8f0; padding-top: 0.5rem; }
   @media (pointer: coarse) {
-    html:root { --tap-min: 48px; --field-h: 48px; }
     .accounting-app .table-td { padding-block: 0.75rem; }
     .accounting-app input:not([type='checkbox']):not([type='radio']):not([type='range']),
     .accounting-app select { min-height: var(--field-h); }

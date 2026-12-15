@@ -1,5 +1,7 @@
 import React from 'react';
 import { getApiErrorMessage } from '../utils/errorMessage';
+import { CircleHelp, RotateCw } from 'lucide-react';
+import Button from './Button';
 
 /**
  * ErrorState Component
@@ -63,27 +65,11 @@ const ErrorState = ({
 
             <div className="flex items-center gap-3">
                 {onRetry && (
-                    <button
-                        onClick={onRetry}
-                        className="btn-primary btn-md"
-                    >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        {retryLabel}
-                    </button>
+                    <Button look="primary" icon={RotateCw} onClick={onRetry}>{retryLabel}</Button>
                 )}
 
                 {onHelp && (
-                    <button
-                        onClick={onHelp}
-                        className="btn-secondary btn-md"
-                    >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        {helpLabel}
-                    </button>
+                    <Button icon={CircleHelp} onClick={onHelp}>{helpLabel}</Button>
                 )}
             </div>
         </div>

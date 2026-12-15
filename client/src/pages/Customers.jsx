@@ -1,10 +1,9 @@
-import PaidRibbon from '../components/PaidRibbon';
 import AppModal from '../components/AppModal';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getCustomers, createCustomer, updateCustomer, deleteCustomerSecure, getTransactions, getInterestConfigs, updateTransaction, deleteTransactionSecure, fetchTransactionImageBlob } from '../services/api';
-import { Plus, Search, Edit2, Trash2, User, MapPin, ChevronRight, Users, Check, Award, X, History, Clock, FileText, Calendar, Tag, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { Plus, Search, Edit2, User, MapPin, ChevronRight, Check, History, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
@@ -12,12 +11,52 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import { clsx } from 'clsx';
 import Avatar from '../components/Avatar';
 import DebtHistoryEntry from '../components/DebtHistoryEntry';
-import { getInterestConfigColorScheme } from '../utils/colorSchemes';
 import DateInput from '../components/DateInput';
 import StatusDropdown from '../components/StatusDropdown';
-import { SkeletonCard } from '../components/SkeletonLoader';
+import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
+import Button from '../components/Button';
+
+const debtOf = (c) => Number(c.total_debt) || 0;
+
+/** Thẻ một khách: bấm vào thì mở trang công nợ. Trên điện thoại thu gọn thành một dòng. */
+function CustomerCard({ customer, onHistory, onEdit }) {
+    const debt = debtOf(customer);
+    const owing = debt > 0;
+    return (
+        <li className="relative flex items-center gap-3 p-4 transition hover:bg-slate-50 lg:flex-col lg:items-stretch lg:gap-4 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-5 lg:hover:border-blue-300 lg:hover:bg-white lg:hover:shadow-md">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Avatar name={customer.name} className="h-11 w-11 rounded-xl font-heading text-sm lg:h-12 lg:w-12" />
+                <div className="min-w-0 flex-1">
+                    <Link
+                        to={`/customers/${customer.id}/debt`}
+                        className="block break-words font-heading font-bold leading-snug text-slate-900 after:absolute after:inset-0 after:rounded-2xl"
+                    >
+                        {customer.name}
+                    </Link>
+                    <p className="truncate text-[13px] text-slate-500">
+                        {[`${customer.transaction_count || 0} giao dịch`, customer.contact_info?.trim()].filter(Boolean).join(' · ')}
+                    </p>
+                </div>
+            </div>
+            <div className="flex shrink-0 items-end justify-between gap-3">
+                <div className="text-right lg:text-left">
+                    <p className="hidden text-[13px] text-slate-500 lg:block">{owing ? 'Còn phải thu' : 'Công nợ'}</p>
+                    {owing ? (
+                        <p className="whitespace-nowrap font-bold tabular-nums text-slate-900 lg:text-xl">{debt.toLocaleString('vi-VN')}<span className="hidden lg:inline"> ₫</span></p>
+                    ) : (
+                        <p className="flex items-center gap-1 font-semibold text-emerald-700 lg:text-xl lg:font-bold"><Check size={18} aria-hidden /> Hết nợ</p>
+                    )}
+                </div>
+                <div className="relative z-[1] -mb-1 -mr-2 hidden lg:flex">
+                    <Button look="neutral" icon={History} iconOnly onClick={() => onHistory(customer)} aria-label={`Lịch sử giao dịch của ${customer.name}`} />
+                    <Button action="edit" iconOnly onClick={() => onEdit(customer)} aria-label={`Sửa thông tin ${customer.name}`} />
+                </div>
+            </div>
+        </li>
+    );
+}
 
 export default function Customers() {
     const queryClient = useQueryClient();
@@ -32,17 +71,20 @@ export default function Customers() {
     };
     const location = useLocation();
     const navigate = useNavigate();
-    // Lối tắt "Khách mới" ở trang Tổng quan mở thẳng form tạo mới
-    const [isOpen, setIsOpen] = useState(() => Boolean(location.state?.create));
+    // Tổng quan mở thẳng form tạo mới (create); trang công nợ mở thẳng form sửa (edit)
+    const editRequest = location.state?.edit;
+    const returnAfterClose = useRef(Boolean(editRequest));
+    const [isOpen, setIsOpen] = useState(() => Boolean(location.state?.create || editRequest));
     useEffect(() => {
-        if (location.state?.create) navigate('.', { replace: true, state: null });
+        if (location.state?.create || location.state?.edit) navigate('.', { replace: true, state: null });
     }, [location.state, navigate]);
-    const [isEdit, setIsEdit] = useState(false);
+    const [isEdit, setIsEdit] = useState(() => Boolean(editRequest));
     const [isHistoryView, setIsHistoryView] = useState(false);
-    const [currentId, setCurrentId] = useState(null);
+    const [currentId, setCurrentId] = useState(() => editRequest?.id ?? null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debtFilter, setDebtFilter] = useState('ALL');
 
-    const [formData, setFormData] = useState({ name: '', contact_info: '' });
+    const [formData, setFormData] = useState(() => ({ name: editRequest?.name ?? '', contact_info: editRequest?.contact_info ?? '' }));
     const [nameError, setNameError] = useState('');
     const [contactInfoError, setContactInfoError] = useState('');
 
@@ -113,6 +155,7 @@ export default function Customers() {
         onSuccess: () => {
             queryClient.invalidateQueries(['customers']);
             setIsDeleteModalOpen(false);
+            returnAfterClose.current = false;
             handleClose();
             showToast('Thành công', 'Đã xóa khách hàng và dữ liệu liên quan', 'success');
         },
@@ -227,7 +270,11 @@ export default function Customers() {
         setFormData({ name: '', contact_info: '' });
         setNameError('');
         setContactInfoError('');
-    }, []);
+        if (returnAfterClose.current) {
+            returnAfterClose.current = false;
+            navigate(-1);
+        }
+    }, [navigate]);
 
 
 
@@ -337,42 +384,56 @@ export default function Customers() {
     const filteredCustomers = customers?.filter(c =>
         c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.contact_info || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    ) ?? [];
+    const debtors = filteredCustomers.filter(c => debtOf(c) > 0).sort((a, b) => debtOf(b) - debtOf(a));
+    const cleared = filteredCustomers.filter(c => debtOf(c) <= 0);
+    const shownCustomers = { ALL: [...debtors, ...cleared], OPEN: debtors, CLEARED: cleared }[debtFilter];
+    const allDebtors = customers?.filter(c => debtOf(c) > 0) ?? [];
+    const totalDebt = allDebtors.reduce((sum, c) => sum + debtOf(c), 0);
 
     return (
         <div className="space-y-4 lg:space-y-5">
-            {/* Header Section */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-                {/* Left: Title & Subtitle */}
-                <div>
-                    <h2 className="section-title">Danh sách khách hàng</h2>
-                    <p className="section-subtitle mt-1">Quản lý thông tin đối tác và khách hàng</p>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Tổng quan khách hàng">
+                <div className="flex items-center justify-between gap-3 p-4 lg:px-5">
+                    <h2 className="section-title">Khách hàng</h2>
+                    <Button action="add" onClick={() => setIsOpen(true)} aria-label="Thêm khách hàng" className="btn-fab" />
                 </div>
-
-                {/* Right: Search & Create Button */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 w-full lg:w-auto">
-                    {/* Search */}
-                    <div className="relative group flex-1 min-w-0 max-w-md lg:max-w-xs xl:max-w-sm">
-                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 transition-colors group-focus-within:text-blue-500">
-                            <Search size={18} className="shrink-0" />
-                        </div>
-                        <input
-                            type="text"
-                            placeholder="Tìm kiếm khách hàng..."
-                            className="input-filter input-icon min-w-0 w-full pr-3"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
+                <div className="flex flex-col gap-4 bg-blue-700 p-4 text-white lg:flex-row lg:items-center lg:px-5">
+                    <div className="min-w-0 lg:flex-1">
+                        <p className="text-[13px] text-white/85">Tổng phải thu</p>
+                        <p className="whitespace-nowrap text-3xl font-bold leading-tight tabular-nums">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
                     </div>
+                    <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
+                        {[['Còn nợ', allDebtors.length], ['Hết nợ', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
+                            <div key={label}>
+                                <dt className="text-[13px] text-white/85">{label}</dt>
+                                <dd className="whitespace-nowrap text-base font-semibold">{customers ? `${count} khách` : '—'}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            </section>
 
-                    {/* Create Button */}
-                    <button
-                        onClick={() => setIsOpen(true)}
-                        className="btn-primary btn-md justify-center whitespace-nowrap shrink-0 w-full sm:w-auto"
-                    >
-                        <Plus size={18} className="shrink-0" />
-                        <span>Thêm Khách Hàng</span>
-                    </button>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                <div className="group relative lg:flex-1">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 transition-colors group-focus-within:text-blue-500">
+                        <Search size={18} className="shrink-0" />
+                    </div>
+                    <input
+                        type="text"
+                        aria-label="Tìm khách hàng"
+                        placeholder="Tìm theo tên, số điện thoại, địa chỉ"
+                        className="input-filter input-icon w-full min-w-0 pr-3"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+                <div className="flex gap-1.5" role="group" aria-label="Lọc theo công nợ">
+                    {[['ALL', 'Tất cả', filteredCustomers.length], ['OPEN', 'Còn nợ', debtors.length], ['CLEARED', 'Hết nợ', cleared.length]].map(([key, label, count]) => (
+                        <button key={key} type="button" aria-pressed={debtFilter === key} onClick={() => setDebtFilter(key)} className="chip">
+                            {label} · {count}
+                        </button>
+                    ))}
                 </div>
             </div>
             {/* Modal khách hàng — hai chế độ loại trừ nhau: form hoặc xem lịch sử */}
@@ -391,30 +452,16 @@ export default function Customers() {
                 )}
                 bodyClassName={isHistoryView ? 'bg-slate-50/30 p-0' : undefined}
                 footer={!isHistoryView && (
-                    <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
-                        <button
-                            type="submit"
-                            form="customer-form"
-                            disabled={createMutation.isPending || updateMutation.isPending}
-                            className="btn-primary btn-md flex-1"
-                        >
+                    <div className="modal-actions">
+                        {isEdit && isAdmin && (
+                            <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
+                        )}
+                        <Button action="cancel" onClick={handleClose} />
+                        <Button type="submit" form="customer-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
                             {createMutation.isPending || updateMutation.isPending
                                 ? 'Đang xử lý…'
                                 : (isEdit ? 'Lưu thay đổi' : 'Tạo khách hàng')}
-                        </button>
-                        <button type="button" onClick={handleClose} className="btn-secondary btn-md flex-1">
-                            Hủy
-                        </button>
-                        {isEdit && isAdmin && (
-                            <button
-                                type="button"
-                                onClick={() => setIsDeleteModalOpen(true)}
-                                className="btn-ghost btn-md text-red-600 hover:text-red-700 sm:mr-auto"
-                            >
-                                <Trash2 size={16} />
-                                Xóa hồ sơ
-                            </button>
-                        )}
+                        </Button>
                     </div>
                 )}
             >
@@ -509,7 +556,7 @@ export default function Customers() {
                                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
                                 </div>
                             ) : customerTransactions?.length > 0 ? (
-                                <ol className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4">
+                                <ol className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                     {[...customerTransactions]
                                         .sort((a, b) => new Date(b.transaction_date) - new Date(a.transaction_date))
                                         .map(tx => (
@@ -557,41 +604,21 @@ export default function Customers() {
                         onClick={handleOpenTxImage}
                         title="Xem ảnh giao dịch"
                         aria-label="Xem ảnh giao dịch"
-                        className={clsx(
-                            'rounded-xl border p-2.5 transition-all',
-                            txImageLoading && 'cursor-not-allowed opacity-60',
-                            txHasImage
-                                ? 'border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100'
-                                : 'border-slate-200 bg-white text-slate-300'
-                        )}
+                        className={clsx('icon-btn', txHasImage && 'bg-blue-50 text-blue-600 hover:bg-blue-100')}
                         disabled={txImageLoading}
                     >
                         <ImageIcon size={22} />
                     </button>
                 )}
                 footer={(
-                    <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
-                        <button
-                            type="submit"
-                            form="customer-tx-form"
-                            disabled={updateTxMutation.isPending}
-                            className="btn-primary btn-md flex-1"
-                        >
-                            {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu thay đổi'}
-                        </button>
-                        <button type="button" onClick={handleTxClose} className="btn-secondary btn-md flex-1">
-                            Hủy
-                        </button>
+                    <div className="modal-actions">
                         {isAdmin && (
-                            <button
-                                type="button"
-                                onClick={() => setIsTxDeleteModalOpen(true)}
-                                className="btn-ghost btn-md text-red-600 hover:text-red-700 sm:mr-auto"
-                            >
-                                <Trash2 size={16} />
-                                Xóa giao dịch
-                            </button>
+                            <Button action="delete" onClick={() => setIsTxDeleteModalOpen(true)} />
                         )}
+                        <Button action="cancel" onClick={handleTxClose} />
+                        <Button type="submit" form="customer-tx-form" action="save" loading={updateTxMutation.isPending}>
+                            {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu thay đổi'}
+                        </Button>
                     </div>
                 )}
             >
@@ -602,17 +629,14 @@ export default function Customers() {
                         <label className="block text-xs font-semibold text-slate-600  mb-2 ml-1">Loại giao dịch</label>
                         <div className="flex flex-wrap gap-2">
                             {configs?.map((config) => {
-                                const colors = getInterestConfigColorScheme(config.code);
                                 const isSelected = txFormData.type === config.code;
                                 return (
                                     <button
                                         key={config.code}
                                         type="button"
                                         onClick={() => setTxFormData({ ...txFormData, type: config.code })}
-                                        className={clsx(
-                                            "px-3 py-2 rounded-lg text-xs font-bold border transition-all whitespace-nowrap",
-                                            isSelected ? `${colors.badge} ring-2 ${colors.ring}` : "bg-slate-50 text-slate-500 border-slate-100 hover:border-slate-200"
-                                        )}
+                                        aria-pressed={isSelected}
+                                        className="chip"
                                     >
                                         {config.name}
                                     </button>
@@ -650,15 +674,12 @@ export default function Customers() {
                         </div>
                         <div className="space-y-2">
                             <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày giao dịch</label>
-                            <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><Calendar size={18} /></div>
-                                <DateInput
-                                    required
-                                    className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
-                                    value={txFormData.transaction_date}
-                                    onChange={e => setTxFormData({ ...txFormData, transaction_date: e.target.value })}
-                                />
-                            </div>
+                            <DateInput
+                                required
+                                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
+                                value={txFormData.transaction_date}
+                                onChange={e => setTxFormData({ ...txFormData, transaction_date: e.target.value })}
+                            />
                         </div>
                     </div>
 
@@ -668,21 +689,17 @@ export default function Customers() {
                             <StatusDropdown
                                 value={txFormData.status}
                                 onChange={(next) => setTxFormData({ ...txFormData, status: next })}
-                                size="md"
                             />
                         </div>
                         {txFormData.status === 'PAID' && (
                             <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
                                 <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày thanh toán</label>
-                                <div className="relative group">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><Check size={18} /></div>
-                                    <DateInput
-                                        required
-                                        className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
-                                        value={txFormData.closed_at}
-                                        onChange={e => setTxFormData({ ...txFormData, closed_at: e.target.value })}
-                                    />
-                                </div>
+                                <DateInput
+                                    required
+                                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
+                                    value={txFormData.closed_at}
+                                    onChange={e => setTxFormData({ ...txFormData, closed_at: e.target.value })}
+                                />
                             </div>
                         )}
                     </div>
@@ -741,114 +758,30 @@ export default function Customers() {
                 isDeleting={deleteMutation.isPending}
             />
 
-            {/* Customer Grid */}
             {customersError ? (
                 <ErrorStates.Network
                     onRetry={refetchCustomers}
                     error={customersError}
                     showDetails={true}
                 />
+            ) : isLoadingCustomers ? (
+                <SkeletonTable rows={8} columns={3} />
+            ) : !customers?.length ? (
+                <EmptyStates.NoCustomers
+                    action={() => setIsOpen(true)}
+                    actionLabel="Thêm khách hàng đầu tiên"
+                />
+            ) : shownCustomers.length === 0 ? (
+                <EmptyStates.NoResults
+                    action={() => { setSearchTerm(''); setDebtFilter('ALL'); }}
+                    actionLabel="Xóa bộ lọc"
+                />
             ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-3">
-            {isLoadingCustomers ? (
-                // Show skeleton loaders while loading
-                Array.from({ length: 8 }).map((_, i) => (
-                    <SkeletonCard key={i} />
-                ))
-            ) : customers?.length === 0 ? (
-                // No customers at all
-                <div className="col-span-full">
-                    <EmptyStates.NoCustomers
-                        action={() => setIsOpen(true)}
-                        actionLabel="Thêm khách hàng đầu tiên"
-                    />
-                </div>
-            ) : filteredCustomers?.length === 0 ? (
-                // Filtered results empty
-                <div className="col-span-full">
-                    <EmptyStates.NoResults
-                        action={() => setSearchTerm('')}
-                        actionLabel="Xóa bộ lọc"
-                    />
-                </div>
-            ) : (
-                filteredCustomers?.map(customer => {
-                    return (
-                        <div
-                            key={customer._id}
-                            onClick={() => handleEdit(customer)}
-                            className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 cursor-pointer card-hover hover:border-blue-200 hover:shadow-md hover:shadow-blue-500/10 sm:flex sm:flex-col sm:items-stretch sm:p-4"
-                        >
-
-                            {/* Paid in Full Ribbon */}
-                            {customer.is_paid_in_full && (
-                                <span className="hidden sm:block"><PaidRibbon /></span>
-                            )}
-
-                            <div className="relative z-10 flex min-w-0 items-center gap-2.5 sm:mb-4 sm:gap-3">
-                                {/* Avatar Circle */}
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-400 transition-colors duration-300 group-hover:border-blue-100 group-hover:bg-blue-50 group-hover:text-blue-500 sm:h-11 sm:w-11">
-                                    <User size={18} className="sm:hidden" />
-                                    <User size={22} className="hidden sm:block" />
-                                </div>
-                                <div className="min-w-0 flex-1 text-left">
-                                    {/* Chừa chỗ cho dải băng ở góc phải — nếu không, tên dài sẽ
-                                        chạy xuống dưới băng và không đọc được. Dưới sm không có
-                                        dải băng (nó đè lên cụm nút ở bố cục compact) nên không chừa. */}
-                                    <h3 className={clsx(
-                                        "break-words text-[15px] font-semibold text-slate-900 transition-colors group-hover:text-blue-600 sm:text-lg",
-                                        customer.is_paid_in_full && "sm:pr-16"
-                                    )}>
-                                        <button type="button" className="text-left" onClick={(e) => { e.stopPropagation(); handleEdit(customer); }}>{customer.name}</button>
-                                    </h3>
-                                </div>
-                                {customer.is_paid_in_full && (
-                                    <span
-                                        title="Đã tất toán"
-                                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 sm:hidden"
-                                    >
-                                        <Check size={13} strokeWidth={3} />
-                                    </span>
-                                )}
-                            </div>
-
-                            <div className="relative z-10 col-span-2 col-start-1 row-start-2 space-y-2 sm:col-span-1 sm:mb-4 sm:row-auto">
-                                <div className="flex items-start gap-1.5 text-xs text-slate-500 sm:gap-2.5 sm:text-sm">
-                                    <div className="rounded-lg bg-slate-50 p-0.5 text-slate-400 transition-colors group-hover:bg-blue-50 group-hover:text-blue-500 sm:p-1.5">
-                                        <MapPin size={14} />
-                                    </div>
-                                    <span className="line-clamp-1 pt-0.5 font-normal leading-relaxed text-slate-600 sm:line-clamp-2">
-                                        {customer.contact_info || 'Chưa cập nhật địa chỉ'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Nút lịch sử chuyển xuống đây: góc phải trên đã dành cho dải băng */}
-                            <div className="relative z-10 col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:col-auto sm:row-auto sm:mt-auto sm:gap-2 sm:border-t sm:border-slate-50 sm:pt-3">
-                                <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); handleOpenHistory(customer); }}
-                                    aria-label={`Lịch sử giao dịch của ${customer.name}`}
-                                    title="Lịch sử giao dịch"
-                                    className="shrink-0 rounded-xl border border-slate-100 text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors duration-200 active:opacity-70 cursor-pointer min-w-[var(--tap-min)] min-h-[var(--tap-min)] flex items-center justify-center"
-                                >
-                                    <History size={18} />
-                                </button>
-                                <Link
-                                    to={`/customers/${customer.id}/debt`}
-                                    aria-label={`Xem công nợ của ${customer.name}`}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="group/btn flex min-h-[var(--tap-min)] min-w-[var(--tap-min)] items-center justify-center gap-2 rounded-xl border border-blue-100 text-[13px] font-bold  text-blue-600 shadow-sm transition-all hover:border-blue-600 hover:bg-blue-600 hover:text-white sm:flex-1 sm:px-3 sm:py-2.5"
-                                >
-                                    <span className="hidden sm:inline">Xem chi tiết nợ</span>
-                                    <ChevronRight size={16} className="transition-transform group-hover/btn:translate-x-1" />
-                                </Link>
-                            </div>
-                        </div>
-                    );
-                })
-            )}
-                </div>
+                <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white lg:grid lg:grid-cols-2 lg:gap-4 lg:divide-y-0 lg:overflow-visible lg:border-0 lg:bg-transparent xl:grid-cols-3">
+                    {shownCustomers.map(c => (
+                        <CustomerCard key={c._id} customer={c} onHistory={handleOpenHistory} onEdit={handleEdit} />
+                    ))}
+                </ul>
             )}
         </div>
     );

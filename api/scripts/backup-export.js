@@ -4,11 +4,8 @@ import path from 'path';
 import mongoose from 'mongoose';
 import { EJSON } from 'bson';
 
-import Customer from '../models/Customer.js';
-import Transaction from '../models/Transaction.js';
-import InterestConfig from '../models/InterestConfig.js';
-import User from '../models/User.js';
-import Counter from '../models/Counter.js';
+import { BACKUP_COLLECTIONS } from '../db/models.js';
+import { isFirestore } from '../db/dataStore.js';
 
 function getArg(name, fallback = null) {
   const idx = process.argv.indexOf(name);
@@ -55,6 +52,11 @@ async function main() {
     process.exit(1);
   }
 
+  if (isFirestore()) {
+    console.error('Lệnh này chỉ dùng với MongoDB, hiện DATA_STORE=firestore.');
+    process.exit(1);
+  }
+
   const outArg = getArg('--out');
   const rootOut = outArg
     ? path.resolve(outArg)
@@ -69,11 +71,9 @@ async function main() {
   const startedAt = new Date();
   const counts = {};
 
-  counts.customers = await exportCollection({ name: 'customers', model: Customer, outDir: rootOut });
-  counts.transactions = await exportCollection({ name: 'transactions', model: Transaction, outDir: rootOut });
-  counts.interest_configs = await exportCollection({ name: 'interest_configs', model: InterestConfig, outDir: rootOut });
-  counts.users = await exportCollection({ name: 'users', model: User, outDir: rootOut });
-  counts.counters = await exportCollection({ name: 'counters', model: Counter, outDir: rootOut });
+  for (const [name, getModel] of Object.entries(BACKUP_COLLECTIONS)) {
+    counts[name] = await exportCollection({ name, model: getModel(), outDir: rootOut });
+  }
 
   const meta = {
     app: 'FastAccounting',
@@ -89,11 +89,7 @@ async function main() {
   const finishedAt = new Date();
   console.log('Done.');
   console.log(`Duration: ${Math.round((finishedAt - startedAt) / 1000)}s`);
-  console.log(`Customers: ${counts.customers}`);
-  console.log(`Transactions: ${counts.transactions}`);
-  console.log(`Interest configs: ${counts.interest_configs}`);
-  console.log(`Users: ${counts.users}`);
-  console.log(`Counters: ${counts.counters}`);
+  for (const [name, count] of Object.entries(counts)) console.log(`${name}: ${count}`);
 
   await mongoose.disconnect();
 
