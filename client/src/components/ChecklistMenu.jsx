@@ -7,6 +7,7 @@ import Popover from './Popover';
  * Nút mở danh sách ô tick.
  *
  * - items: [{ id, label, swatch }], swatch là lớp màu nền của ô mẫu (tùy chọn).
+ * - Trên điện thoại nút chỉ hiện hình để vừa hàng bộ lọc.
  * - checked: các id đang chọn. minChecked: số mục ít nhất phải giữ lại.
  */
 export default function ChecklistMenu({ icon, label, title, items, checked, onChange, minChecked = 0, className }) {
@@ -22,10 +23,10 @@ export default function ChecklistMenu({ icon, label, title, items, checked, onCh
 
     return (
         <div ref={anchorRef} className={clsx('shrink-0', className)}>
-            <button ref={triggerRef} type="button" className="chip" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}>
+            <button ref={triggerRef} type="button" className="chip" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open} aria-label={title}>
                 <Icon size={14} className="shrink-0" aria-hidden />
-                {label}
-                <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden />
+                <span className="hidden sm:inline">{label}</span>
+                <ChevronDown size={14} className="hidden shrink-0 opacity-60 sm:block" aria-hidden />
             </button>
             <Popover anchorRef={anchorRef} open={open} onClose={close} title={title} minWidth={220}>
                 <div role="group" aria-label={title}>

@@ -128,12 +128,14 @@ const TX_COLUMNS = [
 export default function Transactions() {
     const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ['rate', 'months']));
     const visibleColumns = TX_COLUMNS.filter((col) => !hiddenColumns.includes(col.id));
+    const isVisible = (id) => !hiddenColumns.includes(id);
     const changeVisibleColumns = (visibleIds) => {
         const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
         setHiddenColumns(ids);
         storeIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ids);
     };
     const [highlighted, setHighlighted] = useState(() => readStoredIds(TX_HIGHLIGHT_STORAGE_KEY, []));
+    const highlightClass = (tx) => highlighted.includes(tx.status) && TX_HIGHLIGHTS.find((h) => h.id === tx.status)?.rowClass;
     const changeHighlighted = (ids) => {
         setHighlighted(ids);
         storeIds(TX_HIGHLIGHT_STORAGE_KEY, ids);
@@ -1027,7 +1029,6 @@ export default function Transactions() {
                             items={TX_HIGHLIGHTS}
                             checked={highlighted}
                             onChange={changeHighlighted}
-                            className="ml-auto hidden xl:block"
                         />
                         <ChecklistMenu
                             icon={Columns3}
@@ -1037,7 +1038,6 @@ export default function Transactions() {
                             checked={visibleColumns.map((col) => col.id)}
                             onChange={changeVisibleColumns}
                             minChecked={1}
-                            className="hidden xl:block"
                         />
                     </div>
                 </div>
@@ -1426,39 +1426,57 @@ export default function Transactions() {
                                         const customerName = resolveCustomerName(customers, tx);
                                         const { principal, interest, total, prepaid } = txBalance(tx);
                                         const isPaid = tx.status === 'PAID';
+                                        const amounts = [
+                                            { id: 'principal', label: 'Gốc', value: principal.toLocaleString('vi-VN') },
+                                            { id: 'rate', label: 'Lãi suất', value: `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
+                                            { id: 'months', label: 'Số tháng', value: interestMonths(tx).toLocaleString('vi-VN') },
+                                            { id: 'interest', label: 'Lãi', value: interest.toLocaleString('vi-VN'), valueClass: !isPaid && 'text-amber-800' },
+                                            { id: 'total', label: 'Tổng', value: total.toLocaleString('vi-VN'), valueClass: !isPaid && 'text-blue-700' },
+                                        ].filter(({ id }) => isVisible(id));
 
                                         return (
                                             <div
                                                 key={tx._id}
                                                 onClick={() => setSelectedTxId(tx._id)}
-                                                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors active:bg-slate-50"
+                                                className={clsx('cursor-pointer space-y-2.5 rounded-2xl border border-slate-200 p-3.5 transition-colors active:bg-slate-50', highlightClass(tx) || 'bg-white')}
                                             >
-                                                <div className="flex items-start gap-3">
-                                                    <Avatar name={customerName} />
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate font-semibold text-slate-900">{customerName}</p>
-                                                        <p className="text-xs text-slate-500">
-                                                            {formatDate(tx.transaction_date)}{tx.carried_from && ` · Từ năm ${tx.carried_from.split('/')[0]}`}
-                                                        </p>
+                                                {['customer', 'date', 'status'].some(isVisible) && (
+                                                    <div className="flex items-start gap-3">
+                                                        {isVisible('customer') && <Avatar name={customerName} />}
+                                                        <div className="min-w-0 flex-1">
+                                                            {isVisible('customer') && <p className="truncate font-semibold text-slate-900">{customerName}</p>}
+                                                            {isVisible('date') && (
+                                                                <p className="text-xs text-slate-500">
+                                                                    {formatDate(tx.transaction_date)}{tx.carried_from && ` · Từ năm ${tx.carried_from.split('/')[0]}`}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                        {isVisible('status') && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => handleStatusToggle(e, tx)}
+                                                                aria-label={`Đổi trạng thái: hiện đang ${isPaid ? 'đã trả' : 'mở'}`}
+                                                                className="tap-expand"
+                                                            >
+                                                                <TxStatusBadge paid={isPaid} />
+                                                            </button>
+                                                        )}
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => handleStatusToggle(e, tx)}
-                                                        aria-label={`Đổi trạng thái: hiện đang ${isPaid ? 'đã trả' : 'mở'}`}
-                                                        className="tap-expand"
-                                                    >
-                                                        <TxStatusBadge paid={isPaid} />
-                                                    </button>
-                                                </div>
-                                                {tx.content?.trim() && (
-                                                    <p className="mt-2.5 line-clamp-3 whitespace-pre-line break-words text-sm text-slate-800">{tx.content.trim()}</p>
                                                 )}
-                                                <div className={'transaction-amounts mt-2.5 grid grid-cols-3 gap-2 border-t border-dashed border-slate-200 pt-2.5 text-xs'}>
-                                                    <div><p className="text-slate-500">Gốc</p><p className="font-mono text-sm font-bold tabular-nums">{principal.toLocaleString('vi-VN')}</p></div>
-                                                    <div><p className="text-slate-500">Lãi</p><p className={clsx('font-mono text-sm font-bold tabular-nums', !isPaid && 'text-amber-800')}>{interest.toLocaleString('vi-VN')}</p></div>
-                                                    <div className="text-right"><p className="text-slate-500">Tổng</p><p className={clsx('font-mono text-sm font-bold tabular-nums', !isPaid && 'text-blue-700')}>{total.toLocaleString('vi-VN')}</p></div>
-                                                    {prepaid.total > 0 && !isPaid && <p className="col-span-full text-right font-medium tabular-nums text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</p>}
-                                                </div>
+                                                {isVisible('content') && tx.content?.trim() && (
+                                                    <p className="line-clamp-3 whitespace-pre-line break-words text-sm text-slate-800">{tx.content.trim()}</p>
+                                                )}
+                                                {amounts.length > 0 && (
+                                                    <div className="transaction-amounts grid gap-2 border-t border-dashed border-slate-200 pt-2.5 text-xs">
+                                                        {amounts.map(({ id, label, value, valueClass }) => (
+                                                            <div key={id}>
+                                                                <p className="text-slate-500">{label}</p>
+                                                                <p className={clsx('font-mono text-sm font-bold tabular-nums', valueClass)}>{value}</p>
+                                                            </div>
+                                                        ))}
+                                                        {isVisible('total') && prepaid.total > 0 && !isPaid && <p className="text-right font-medium tabular-nums text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</p>}
+                                                    </div>
+                                                )}
                                             </div>
                                         );
                                     })}
@@ -1494,7 +1512,6 @@ export default function Transactions() {
                                         const customerName = resolveCustomerName(customers, tx);
                                         const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id) };
                                         const isSelected = selectedTx?._id === tx._id;
-                                        const highlight = highlighted.includes(tx.status) && TX_HIGHLIGHTS.find((h) => h.id === tx.status)?.rowClass;
 
                                         return (
                                             <tr
@@ -1502,7 +1519,7 @@ export default function Transactions() {
                                                 className={clsx(
                                                     'table-row cursor-pointer border-l-4 transition-colors',
                                                     isSelected ? 'border-l-blue-600' : 'border-l-transparent',
-                                                    highlight || (isSelected ? '!bg-blue-50/70' : 'hover:bg-slate-50/90')
+                                                    highlightClass(tx) || (isSelected ? '!bg-blue-50/70' : 'hover:bg-slate-50/90')
                                                 )}
                                                 onClick={() => setSelectedTxId(tx._id)}
                                                 onDoubleClick={() => handleEdit(tx)}
@@ -1628,7 +1645,7 @@ export default function Transactions() {
 
                         <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">
                             <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && !isPaid ? 'Gốc còn' : 'Gốc'}</dt><dd className="font-semibold text-slate-900">{principal.toLocaleString('vi-VN')}</dd></div>
-                            <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && isPaid ? 'Lãi' : `Lãi ${rate}% × ${months} tháng`}</dt><dd className="font-semibold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
+                            <div className="flex justify-between gap-3"><dt className="text-slate-500">Lãi{!(prepaid.total > 0 && isPaid) && <strong className="font-bold text-slate-900"> {rate}% × {months} tháng</strong>}</dt><dd className="font-bold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
                             {prepaid.total > 0 && (
                                 <div className="flex justify-between gap-3 text-emerald-700"><dt>{isPaid ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}; ${interestPeriod(selectedTx.balance)})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
                             )}
