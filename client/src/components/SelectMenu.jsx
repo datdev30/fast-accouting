@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ListFilter } from 'lucide-react';
 import { clsx } from 'clsx';
 import Popover from './Popover';
 import { handleComboboxKeyboard } from '../utils/keyboardNav';
@@ -24,6 +24,7 @@ import { handleComboboxKeyboard } from '../utils/keyboardNav';
  * @param {boolean} [disabled]
  * @param {React.ReactNode} [trailing] Phần tử phụ cạnh mũi tên (vd. spinner)
  * @param {string} [buttonClassName] Ghi đè cỡ chữ/màu chữ của nút
+ * @param {string} [chip] Tên bộ lọc: nút hiện dạng chip, mục đầu tiên được coi là không lọc
  * @param {string} [sheetTitle] Tiêu đề khi hiện dạng bottom sheet
  */
 export default function SelectMenu({
@@ -36,6 +37,7 @@ export default function SelectMenu({
     trailing,
     className,
     buttonClassName,
+    chip,
     sheetTitle,
 }) {
     const reactId = useId();
@@ -49,6 +51,8 @@ export default function SelectMenu({
         [options, value]
     );
     const selected = selectedIndex >= 0 ? options[selectedIndex] : null;
+
+    const filtering = Boolean(chip) && selectedIndex > 0;
 
     const close = () => {
         setOpen(false);
@@ -97,24 +101,32 @@ export default function SelectMenu({
                 id={id}
                 type="button"
                 disabled={disabled}
-                className={clsx('select-menu__button', buttonClassName)}
+                className={clsx(chip ? 'chip' : 'select-menu__button', filtering && 'border-blue-200 bg-blue-50 text-blue-700', buttonClassName)}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={open ? listboxId : undefined}
-                aria-label={ariaLabel}
+                aria-label={chip ? `${chip}: ${selected?.label}` : ariaLabel}
                 onClick={() => (open ? close() : openMenu())}
                 onKeyDown={onKeyDown}
             >
-                <span className="min-w-0 flex-1 truncate text-left">
-                    {selected ? selected.label : ''}
-                </span>
+                {chip ? (
+                    <>
+                        <ListFilter size={14} className="hidden shrink-0 sm:block" aria-hidden />
+                        {filtering ? `${selected.label} · ${selected.hint}` : chip}
+                    </>
+                ) : (
+                    <span className="min-w-0 flex-1 truncate text-left">
+                        {selected ? selected.label : ''}
+                    </span>
+                )}
                 {trailing}
                 <ChevronDown
-                    size={16}
+                    size={chip ? 14 : 16}
                     aria-hidden
                     className={clsx(
-                        'shrink-0 text-slate-400 transition-transform duration-200',
-                        open && 'rotate-180 text-blue-500'
+                        'shrink-0 transition-transform duration-200',
+                        chip ? 'opacity-60' : open ? 'text-blue-500' : 'text-slate-400',
+                        open && 'rotate-180'
                     )}
                 />
             </button>
@@ -123,11 +135,11 @@ export default function SelectMenu({
                 anchorRef={buttonRef}
                 open={open}
                 onClose={close}
-                title={sheetTitle || ariaLabel}
+                title={sheetTitle || chip || ariaLabel}
                 minWidth={buttonRef.current?.offsetWidth || 180}
                 className="select-menu__panel"
             >
-                <ul id={listboxId} role="listbox" aria-label={ariaLabel} onKeyDown={onKeyDown}>
+                <ul id={listboxId} role="listbox" aria-label={chip || ariaLabel} onKeyDown={onKeyDown}>
                     {options.map((opt, idx) => {
                         const isSelected = idx === selectedIndex;
                         return (

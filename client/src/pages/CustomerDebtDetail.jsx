@@ -17,6 +17,7 @@ import { isNativeApp, saveFile } from '../utils/saveFile';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
+import SelectMenu from '../components/SelectMenu';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import LoadingSkeleton from '../components/LoadingSkeleton';
@@ -545,7 +546,7 @@ const CustomerDebtDetail = () => {
 
             <section className="rounded-2xl border border-slate-200 bg-white" aria-label="Lịch sử giao dịch">
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-4 lg:px-5">
-                    <h2 className="mr-auto font-heading font-bold text-slate-900">Lịch sử giao dịch</h2>
+                    <h2 className="w-full font-heading font-bold text-slate-900 sm:mr-auto sm:w-auto">Lịch sử giao dịch</h2>
                     <DateRangeFilter
                         startDate={startDate}
                         endDate={endDate}
@@ -554,19 +555,17 @@ const CustomerDebtDetail = () => {
                             setEndDate(end);
                         }}
                     />
-                    <div className="flex w-full gap-1.5" role="group" aria-label="Lọc theo trạng thái">
-                        {[['ALL', 'Tất cả'], ['OPEN', 'Chưa trả'], ['PAID', 'Đã trả']].map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                aria-pressed={historyStatus === key}
-                                onClick={() => setHistoryStatus(key)}
-                                className="chip"
-                            >
-                                {label} · {historyCounts[key]}
-                            </button>
-                        ))}
-                    </div>
+                    <SelectMenu
+                        className="shrink-0"
+                        chip="Trạng thái"
+                        value={historyStatus}
+                        onChange={setHistoryStatus}
+                        options={[
+                            { value: 'ALL', label: 'Tất cả', hint: historyCounts.ALL },
+                            { value: 'OPEN', label: 'Chưa trả', hint: historyCounts.OPEN },
+                            { value: 'PAID', label: 'Đã trả', hint: historyCounts.PAID },
+                        ]}
+                    />
                 </div>
 
                 {transactionsError ? (

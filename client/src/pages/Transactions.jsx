@@ -8,6 +8,7 @@ import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
 import ChecklistMenu from '../components/ChecklistMenu';
+import SelectMenu from '../components/SelectMenu';
 import { formatDate, todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
@@ -81,6 +82,12 @@ function storeIds(key, ids) {
         /* ignore */
     }
 }
+
+const TX_STATUS_OPTIONS = [
+    { value: 'ALL', label: 'Tất cả' },
+    { value: 'OPEN', label: 'Chưa trả' },
+    { value: 'PAID', label: 'Đã trả' },
+];
 
 /** Màu tô dòng theo trạng thái giao dịch. */
 const TX_HIGHLIGHTS = [
@@ -1002,26 +1009,24 @@ export default function Transactions() {
                         </div>
                     </div>
 
-                    <div className="-mx-3 -my-1.5 flex gap-2 overflow-x-auto px-3 py-1.5 sm:mx-0 sm:px-0" role="group" aria-label="Bộ lọc" style={{ scrollbarWidth: 'none' }}>
-                        <DateRangeFilter
-                            startDate={startDate}
-                            endDate={endDate}
-                            onChange={(start, end) => {
-                                setStartDate(start);
-                                setEndDate(end);
-                            }}
-                        />
-                        {[['ALL', 'Tất cả'], ['OPEN', 'Chưa trả'], ['PAID', 'Đã trả']].map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                onClick={() => setStatusFilter(key)}
-                                aria-pressed={statusFilter === key}
-                                className="chip"
-                            >
-                                {label} · {statusCounts[key]}
-                            </button>
-                        ))}
+                    <div className="flex items-center gap-2">
+                        <div className="-my-1.5 -ml-3 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1.5 pl-3 sm:ml-0 sm:pl-0" role="group" aria-label="Bộ lọc" style={{ scrollbarWidth: 'none' }}>
+                            <DateRangeFilter
+                                startDate={startDate}
+                                endDate={endDate}
+                                onChange={(start, end) => {
+                                    setStartDate(start);
+                                    setEndDate(end);
+                                }}
+                            />
+                            <SelectMenu
+                                className="shrink-0"
+                                value={statusFilter}
+                                onChange={setStatusFilter}
+                                options={TX_STATUS_OPTIONS.map((opt) => ({ ...opt, hint: statusCounts[opt.value] }))}
+                                chip="Trạng thái"
+                            />
+                        </div>
                         <ChecklistMenu
                             icon={Highlighter}
                             label="Tô màu"

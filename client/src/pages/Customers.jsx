@@ -13,6 +13,7 @@ import Avatar from '../components/Avatar';
 import DebtHistoryEntry from '../components/DebtHistoryEntry';
 import DateInput from '../components/DateInput';
 import StatusDropdown from '../components/StatusDropdown';
+import SelectMenu from '../components/SelectMenu';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
@@ -48,7 +49,7 @@ function CustomerCard({ customer, onHistory, onEdit }) {
                     {owing ? (
                         <p className="whitespace-nowrap font-bold tabular-nums text-slate-900 lg:text-xl">{debt.toLocaleString('vi-VN')}<span className="hidden lg:inline"> ₫</span></p>
                     ) : (
-                        <p className="flex items-center gap-1 font-semibold text-emerald-700 lg:text-xl lg:font-bold"><Check size={18} aria-hidden /> Hết nợ</p>
+                        <p className="flex items-center gap-1 whitespace-nowrap font-semibold text-emerald-700 lg:text-xl lg:font-bold"><Check size={18} aria-hidden /> Đã tất toán</p>
                     )}
                 </div>
                 <div className="relative z-[1] -mb-1 -mr-2 hidden lg:flex">
@@ -395,18 +396,18 @@ export default function Customers() {
 
     return (
         <div className="space-y-4 lg:space-y-5">
+            <div className="flex items-center gap-3">
+                <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Khách hàng</h1>
+                <Button action="add" onClick={() => setIsOpen(true)} aria-label="Thêm khách hàng" className="btn-fab" />
+            </div>
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Tổng quan khách hàng">
-                <div className="flex items-center justify-between gap-3 p-4 lg:px-5">
-                    <h2 className="section-title">Khách hàng</h2>
-                    <Button action="add" onClick={() => setIsOpen(true)} aria-label="Thêm khách hàng" className="btn-fab" />
-                </div>
-                <div className="flex flex-col gap-4 border-t border-slate-100 p-4 text-ink lg:flex-row lg:items-center lg:px-5">
+                <div className="flex flex-col gap-4 p-4 text-ink lg:flex-row lg:items-center lg:px-5">
                     <div className="min-w-0 lg:flex-1">
                         <p className="text-[13px] text-slate-500">Tổng phải thu</p>
                         <p className="whitespace-nowrap text-3xl font-bold leading-tight tabular-nums">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
                     </div>
                     <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
-                        {[['Còn nợ', allDebtors.length], ['Hết nợ', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
+                        {[['Còn nợ', allDebtors.length], ['Đã tất toán', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
                             <div key={label}>
                                 <dt className="text-[13px] text-slate-500">{label}</dt>
                                 <dd className="whitespace-nowrap text-base font-semibold">{customers ? `${count} khách` : '—'}</dd>
@@ -416,8 +417,8 @@ export default function Customers() {
                 </div>
             </section>
 
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                <div className="group relative lg:flex-1">
+            <div className="flex items-center gap-2">
+                <div className="group relative min-w-0 flex-1">
                     <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 transition-colors group-focus-within:text-blue-500">
                         <Search size={18} className="shrink-0" />
                     </div>
@@ -425,18 +426,22 @@ export default function Customers() {
                         type="text"
                         aria-label="Tìm khách hàng"
                         placeholder="Tìm theo tên, số điện thoại, địa chỉ"
-                        className="input-filter input-icon w-full min-w-0 pr-3"
+                        className="input-filter input-icon w-full min-w-0 text-ellipsis pr-3"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <div className="flex gap-1.5" role="group" aria-label="Lọc theo công nợ">
-                    {[['ALL', 'Tất cả', filteredCustomers.length], ['OPEN', 'Còn nợ', debtors.length], ['CLEARED', 'Hết nợ', cleared.length]].map(([key, label, count]) => (
-                        <button key={key} type="button" aria-pressed={debtFilter === key} onClick={() => setDebtFilter(key)} className="chip">
-                            {label} · {count}
-                        </button>
-                    ))}
-                </div>
+                <SelectMenu
+                    className="shrink-0"
+                    chip="Trạng thái"
+                    value={debtFilter}
+                    onChange={setDebtFilter}
+                    options={[
+                        { value: 'ALL', label: 'Tất cả', hint: filteredCustomers.length },
+                        { value: 'OPEN', label: 'Còn nợ', hint: debtors.length },
+                        { value: 'CLEARED', label: 'Đã tất toán', hint: cleared.length },
+                    ]}
+                />
             </div>
             {/* Modal khách hàng — hai chế độ loại trừ nhau: form hoặc xem lịch sử */}
             <AppModal
