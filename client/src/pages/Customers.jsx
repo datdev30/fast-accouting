@@ -18,6 +18,7 @@ import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
 import Button from '../components/Button';
 import { todayYmd } from '../utils/dateUtils';
+import { smartSearch } from '../utils/smartSearch';
 
 const debtOf = (c) => Number(c.total_debt) || 0;
 
@@ -382,13 +383,13 @@ export default function Customers() {
         }
     };
 
-    const filteredCustomers = customers?.filter(c =>
-        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.contact_info || '').toLowerCase().includes(searchTerm.toLowerCase())
-    ) ?? [];
-    const debtors = filteredCustomers.filter(c => debtOf(c) > 0).sort((a, b) => debtOf(b) - debtOf(a));
+    const searching = searchTerm.trim() !== '';
+    const filteredCustomers = smartSearch(customers, searchTerm, (c) => [c.name, c.contact_info]);
+    // Đang tìm thì giữ thứ tự khớp nhất, không thì xếp theo số nợ
+    const debtors = filteredCustomers.filter(c => debtOf(c) > 0);
+    if (!searching) debtors.sort((a, b) => debtOf(b) - debtOf(a));
     const cleared = filteredCustomers.filter(c => debtOf(c) <= 0);
-    const shownCustomers = { ALL: [...debtors, ...cleared], OPEN: debtors, CLEARED: cleared }[debtFilter];
+    const shownCustomers = { ALL: searching ? filteredCustomers : [...debtors, ...cleared], OPEN: debtors, CLEARED: cleared }[debtFilter];
     const allDebtors = customers?.filter(c => debtOf(c) > 0) ?? [];
     const totalDebt = allDebtors.reduce((sum, c) => sum + debtOf(c), 0);
 

@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import { getVietQRBankList, generateVietQRUrl, getBankAccountConfig, saveBankAccountConfig, updateBankAccountConfig } from '../services/api';
 import Button from '../components/Button';
+import { smartSearch } from '../utils/smartSearch';
 
 export default function BankAccountConfig() {
     const queryClient = useQueryClient();
@@ -160,20 +161,10 @@ export default function BankAccountConfig() {
         }
     };
 
-    const filteredBanks = bankList
+    const banksByName = bankList
         .filter(bank => bank.transferSupported === 1)
-        .filter(bank => {
-            if (!searchQuery.trim()) return true;
-            const query = searchQuery.toLowerCase();
-            const displayName = (bank.shortName || bank.name).toLowerCase();
-            const code = bank.code.toLowerCase();
-            return displayName.includes(query) || code.includes(query);
-        })
-        .sort((a, b) => {
-            const aName = a.shortName || a.name;
-            const bName = b.shortName || b.name;
-            return aName.localeCompare(bName, 'vi');
-        });
+        .sort((a, b) => (a.shortName || a.name).localeCompare(b.shortName || b.name, 'vi'));
+    const filteredBanks = smartSearch(banksByName, searchQuery, (bank) => [bank.name, bank.shortName, bank.code]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {

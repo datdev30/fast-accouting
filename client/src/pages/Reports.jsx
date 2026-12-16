@@ -11,6 +11,7 @@ import DataTable from '../components/DataTable';
 import Avatar from '../components/Avatar';
 import { formatDate } from '../utils/dateUtils';
 import Button from '../components/Button';
+import { smartSearch } from '../utils/smartSearch';
 
 const money = (n) => n == null ? '—' : Number(n).toLocaleString('vi-VN');
 
@@ -62,14 +63,7 @@ export default function Reports() {
     const processedData = useMemo(() => {
         if (!report) return [];
 
-        let data = [...report];
-
-        if (searchTerm) {
-            const lowerTerm = searchTerm.toLowerCase();
-            data = data.filter((item) =>
-                (item.customer_name ?? '').toLowerCase().includes(lowerTerm)
-            );
-        }
+        const data = [...smartSearch(report, searchTerm, (item) => [item.customer_name])];
 
         if (sortConfig.key) {
             data.sort((a, b) => {

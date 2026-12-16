@@ -26,6 +26,7 @@ import AppModal from '../components/AppModal';
 import Button from '../components/Button';
 import CarryOverModal from '../components/CarryOverModal';
 import { interestPeriod, txBalance } from '../utils/txBalance';
+import { isSameName, smartSearch } from '../utils/smartSearch';
 
 /** id khi API trả `id` hoặc `_id` */
 function getCustomerKey(c) {
@@ -38,6 +39,8 @@ function findCustomerById(customers, rawId) {
     const s = String(rawId);
     return customers.find((x) => String(getCustomerKey(x)) === s);
 }
+
+const searchCustomers = (customers, query) => smartSearch(customers, query, (c) => [c.name, c.contact_info]);
 
 function resolveCustomerName(customers, tx) {
     const cid = tx.customer_id ?? tx.customer?.id ?? tx.customer;
@@ -255,12 +258,8 @@ export default function Transactions() {
         let result = sortedTransactions;
 
         if (customerSearchTerm) {
-            const searchLower = customerSearchTerm.toLowerCase();
-            result = result.filter((t) => {
-                const customerId = t.customer_id || t.customer?.id || t.customer;
-                const customer = findCustomerById(customers, customerId);
-                return (customer?.name ?? '').toLowerCase().includes(searchLower);
-            });
+            const matchedIds = new Set(searchCustomers(customers, customerSearchTerm).map((c) => String(getCustomerKey(c))));
+            result = result.filter((t) => matchedIds.has(String(t.customer_id || t.customer?.id || t.customer)));
         }
 
         if (selectedCustomerId) {
@@ -827,10 +826,7 @@ export default function Transactions() {
 
     // Filter customers for combobox (memo: tránh tạo mảng mới mỗi lần parent re-render)
     const filteredCustomers = React.useMemo(
-        () =>
-            customers?.filter((c) =>
-                (c.name ?? '').toLowerCase().includes(customerSearch.toLowerCase())
-            ),
+        () => searchCustomers(customers, customerSearch),
         [customers, customerSearch]
     );
 
@@ -860,10 +856,7 @@ export default function Transactions() {
 
 
     const filteredCustomersForFilter = React.useMemo(
-        () =>
-            customers?.filter((c) =>
-                (c.name ?? '').toLowerCase().includes(customerSearchTerm.toLowerCase())
-            ),
+        () => searchCustomers(customers, customerSearchTerm),
         [customers, customerSearchTerm]
     );
 
@@ -939,14 +932,14 @@ export default function Transactions() {
                             onChange={e => {
                                 setCustomerSearchTerm(e.target.value);
                                 setIsFilterComboboxOpen(true);
-                                setHighlightedFilterIndex(-1);
+                                setHighlightedFilterIndex(e.target.value.trim() ? 0 : -1);
                                 if (selectedCustomerId) {
                                         setSelectedCustomerId('');
                                 }
                             }}
                             onFocus={() => setIsFilterComboboxOpen(true)}
                             onKeyDown={handleFilterComboboxKeyDown}
-                            placeholder="Tìm kiếm khách hàng..."
+                            placeholder="Tìm theo tên, số điện thoại, địa chỉ"
                         />
                             {customerSearchTerm ? (
                                 <button
@@ -1206,10 +1199,7 @@ export default function Transactions() {
                                                         </div>
                                                     ))}
                                                     {customerSearch &&
-                                                        !customers?.some(
-                                                            (c) =>
-                                                                (c.name ?? '').toLowerCase() === customerSearch.toLowerCase()
-                                                        ) && (
+                                                        !customers?.some((c) => isSameName(c.name, customerSearch)) && (
                                                         <div
                                                             onClick={() => {
                                                                 setNewCustomerName(customerSearch);

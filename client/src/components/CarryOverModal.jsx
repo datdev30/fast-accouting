@@ -7,9 +7,9 @@ import { getApiErrorMessage } from '../utils/errorMessage';
 import AppModal from './AppModal';
 import Avatar from './Avatar';
 import Button from './Button';
+import { smartSearch } from '../utils/smartSearch';
 
 const money = (n) => Number(n).toLocaleString('vi-VN');
-const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 /** Chọn khách để sao chép các khoản chưa trả của năm trước sang năm đang làm việc. */
 export default function CarryOverModal({ onClose }) {
@@ -21,7 +21,7 @@ export default function CarryOverModal({ onClose }) {
 
     const customers = data?.customers ?? [];
     const chosen = customers.filter((c) => !excluded.has(c.id));
-    const shown = customers.filter((c) => plain(c.name).includes(plain(search.trim())));
+    const shown = smartSearch(customers, search, (c) => [c.name]);
     const count = chosen.reduce((sum, c) => sum + c.count, 0);
     const total = chosen.reduce((sum, c) => sum + c.total, 0);
     const allShown = shown.length > 0 && shown.every((c) => !excluded.has(c.id));
