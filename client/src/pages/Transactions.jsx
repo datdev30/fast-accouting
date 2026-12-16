@@ -1017,15 +1017,15 @@ export default function Transactions() {
                         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
                             <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto lg:grid lg:min-h-[min(28rem,calc(90dvh-10rem))] lg:grid-cols-[5fr_6fr]">
                                 <div className="flex flex-col lg:border-r lg:border-slate-200">
-                                    <div className={clsx('px-5 py-5 text-center text-white transition-colors lg:flex lg:flex-1 lg:flex-col lg:justify-center', editingId && formData.status === 'PAID' ? 'bg-emerald-700' : 'bg-blue-700')}>
-                                        <label htmlFor="tx-amount" className="block font-semibold !text-white">Số tiền gốc</label>
-                                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-white/30 px-2 focus-within:border-white">
+                                    <div className={clsx('border-b border-slate-100 px-5 py-5 text-center transition-colors lg:flex lg:flex-1 lg:flex-col lg:justify-center', editingId && formData.status === 'PAID' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-ink')}>
+                                        <label htmlFor="tx-amount" className="block font-semibold !text-slate-600">Số tiền gốc</label>
+                                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-slate-300 px-2 focus-within:border-ink">
                                             <input
                                                 id="tx-amount"
                                                 type="text"
                                                 inputMode="numeric"
                                                 required
-                                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-white caret-white lg:text-4xl !outline-none placeholder:text-white/60"
+                                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-ink lg:text-4xl !outline-none placeholder:text-slate-400"
                                                 style={{ width: `${(formData.amount ? Number(formData.amount).toLocaleString('vi-VN').length : 1) + 1}ch` }}
                                                 value={formData.amount ? Number(formData.amount).toLocaleString('vi-VN') : ''}
                                                 onChange={e => {
@@ -1034,17 +1034,17 @@ export default function Transactions() {
                                                 }}
                                                 placeholder="0"
                                             />
-                                            <span className="shrink-0 text-2xl font-bold text-white/85">₫</span>
+                                            <span className="shrink-0 text-2xl font-bold text-slate-500">₫</span>
                                         </div>
                                         {Number(formData.amount) > 0 && (
-                                            <p className="mt-2 text-[13px] text-white/85">{readMoney(Number(formData.amount))}</p>
+                                            <p className="mt-2 text-[13px] text-slate-500">{readMoney(Number(formData.amount))}</p>
                                         )}
                                         <div className="mt-3 flex flex-wrap justify-center gap-2">
                                             {[['+1tr', 1_000_000], ['+5tr', 5_000_000], ['+10tr', 10_000_000]].map(([label, step]) => (
                                                 <button
                                                     key={label}
                                                     type="button"
-                                                    className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
+                                                    className="chip hover:border-slate-300"
                                                     onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) + step) }))}
                                                 >
                                                     {label}
@@ -1052,7 +1052,7 @@ export default function Transactions() {
                                             ))}
                                             <button
                                                 type="button"
-                                                className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
+                                                className="chip hover:border-slate-300"
                                                 onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) * 1000) }))}
                                                 aria-label="Nhân 1000"
                                             >
@@ -1061,7 +1061,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-customer" className="text-[13px] text-slate-600">Khách hàng</label>
                                         <div className="relative" ref={comboboxRef}>
                                             <input
@@ -1135,7 +1135,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 lg:border-b-0 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 lg:border-b-0 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-date" className="text-[13px] text-slate-600">Ngày</label>
                                         <div ref={dateInputRef}>
                                             <DateInput
@@ -1163,7 +1163,7 @@ export default function Transactions() {
                                                         onClick={() => setFormData({ ...formData, type: config.code })}
                                                         className={clsx(
                                                             'flex min-h-[var(--tap-min)] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-semibold leading-tight transition-colors lg:min-h-12 lg:text-sm',
-                                                            selected ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                                            selected ? 'border-ink bg-ink text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                                                         )}
                                                     >
                                                         <span className="min-w-0 break-words">{config.name}</span>
@@ -1174,7 +1174,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="border-b border-slate-100 px-5 pb-2 pt-4 transition-colors lg:flex lg:flex-1 lg:flex-col focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="border-b border-slate-100 px-5 pb-2 pt-4 transition-colors lg:flex lg:flex-1 lg:flex-col focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-content" className="block text-[13px] text-slate-600">Nội dung</label>
                                         <textarea
                                             id="tx-content"
@@ -1288,7 +1288,7 @@ export default function Transactions() {
                                     <label className="flex min-h-[var(--tap-min)] mr-auto cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
                                         <input
                                             type="checkbox"
-                                            className="h-5 w-5 cursor-pointer accent-blue-700"
+                                            className="h-5 w-5 cursor-pointer accent-ink"
                                             checked={createAnother}
                                             onChange={(e) => setCreateAnother(e.target.checked)}
                                         />
@@ -1535,25 +1535,22 @@ export default function Transactions() {
                         footer={
                             <div className="modal-actions">
                                 <Button action="edit" onClick={() => { closeDetail(); handleEdit(selectedTx); }} />
-                                <Button
-                                    look={isPaid ? 'secondary' : 'primary'}
-                                    icon={isPaid ? Clock : Check}
-                                    onClick={(e) => handleStatusToggle(e, selectedTx)}
-                                    loading={updateMutation.isPending}
-                                >
-                                    {isPaid ? 'Chuyển về chưa trả' : 'Đánh dấu đã trả'}
-                                </Button>
+                                {!isPaid && (
+                                    <Button look="primary" icon={Check} onClick={(e) => handleStatusToggle(e, selectedTx)} loading={updateMutation.isPending}>
+                                        Đánh dấu đã trả
+                                    </Button>
+                                )}
                             </div>
                         }
                     >
-                        <div className={clsx('px-5 py-6 text-center text-white', isPaid ? 'bg-emerald-700' : 'bg-blue-700')}>
-                            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold">
+                        <div className={clsx('px-5 py-6 text-center', isPaid ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-ink')}>
+                            <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[13px] font-semibold">
                                 {isPaid ? <Check size={14} aria-hidden /> : <Clock size={14} aria-hidden />}
                                 {isPaid ? 'Đã trả' : 'Chưa trả'}{isPaid && selectedTx.closed_at && ` ${formatDate(selectedTx.closed_at)}`}
                             </p>
                             <p className="mt-3 whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
-                            <p className="mt-1.5 text-sm text-white/85">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
-                            {selectedTx.carried_from && <p className="mt-1 text-sm text-white/85">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
+                            <p className="mt-1.5 text-sm text-slate-500">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
+                            {selectedTx.carried_from && <p className="mt-1 text-sm text-slate-500">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
                         </div>
 
                         <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">

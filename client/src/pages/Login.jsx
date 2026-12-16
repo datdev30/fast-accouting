@@ -45,37 +45,37 @@ export default function Login() {
     };
 
     return (
-        <main className="h-full overflow-y-auto bg-slate-100 text-slate-900" style={{ '--spacing': '0.25rem' }}>
+        <main className="h-full overflow-y-auto bg-canvas text-slate-900" style={{ '--spacing': '0.25rem' }}>
             <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-4 py-8 sm:px-8" style={{ paddingTop: 'max(2rem, var(--safe-t))', paddingBottom: 'max(2rem, env(safe-area-inset-bottom, 0px))' }}>
-                <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:grid-cols-2">
-                    <aside className="relative flex flex-col justify-between overflow-hidden bg-emerald-950 px-6 py-7 text-white sm:px-10 lg:p-12">
+                <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lift lg:grid-cols-2">
+                    <aside className="relative flex flex-col justify-between overflow-hidden bg-ink px-6 py-7 text-white sm:px-10 lg:p-12">
                         <div className="relative z-10 flex items-center gap-3">
                             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white">
                                 <AppBrandLogo variant="mark" alt="" className="h-10 w-10" />
                             </div>
                             <div>
                                 <p className="font-heading text-lg font-semibold tracking-tight">FastAccounting</p>
-                                <p className="mt-0.5 text-xs text-emerald-100">SỔ CÔNG NỢ</p>
+                                <p className="mt-0.5 text-xs text-slate-300">SỔ CÔNG NỢ</p>
                             </div>
                         </div>
                         <div className="relative z-10 hidden py-16 lg:block">
-                            <span className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-700 bg-emerald-900"><BookOpen className="h-6 w-6 text-emerald-200" aria-hidden /></span>
-                            <h2 className="font-heading text-4xl font-semibold leading-tight tracking-tight">Công nợ rõ ràng.<br /><span className="text-emerald-200">Quản lý dễ dàng.</span></h2>
-                            <p className="mt-5 max-w-sm text-base leading-7 text-emerald-100">Tập trung khoản vay, giao dịch và đối chiếu công nợ trong một không gian làm việc.</p>
-                            <ul className="mt-8 space-y-4 text-sm text-emerald-50">
+                            <span className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/10"><BookOpen className="h-6 w-6 text-slate-300" aria-hidden /></span>
+                            <h2 className="font-heading text-4xl font-semibold leading-tight tracking-tight">Công nợ rõ ràng.<br /><span className="text-slate-300">Quản lý dễ dàng.</span></h2>
+                            <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">Tập trung khoản vay, giao dịch và đối chiếu công nợ trong một không gian làm việc.</p>
+                            <ul className="mt-8 space-y-4 text-sm text-slate-200">
                                 {['Theo dõi khoản vay và khách hàng', 'Ghi nhận thu chi, đối chiếu số dư', 'Tổng hợp báo cáo công nợ'].map((item) => (
                                     <li key={item} className="flex items-center gap-3"><Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />{item}</li>
                                 ))}
                             </ul>
                         </div>
-                        <p className="relative z-10 hidden text-xs text-emerald-200 lg:block">Gọn gàng trong quản lý. Chủ động trong công việc.</p>
-                        <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full border border-emerald-800" aria-hidden />
-                        <div className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full border border-emerald-800" aria-hidden />
+                        <p className="relative z-10 hidden text-xs text-slate-300 lg:block">Gọn gàng trong quản lý. Chủ động trong công việc.</p>
+                        <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full border border-white/10" aria-hidden />
+                        <div className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full border border-white/10" aria-hidden />
                     </aside>
 
                     <section className="flex flex-col justify-center px-6 py-8 sm:px-12 sm:py-12 lg:px-14" aria-labelledby="login-heading">
                         <div className="mb-8">
-                            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-emerald-700">Chào mừng trở lại</p>
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-500">Chào mừng trở lại</p>
                             <h1 id="login-heading" className="font-heading text-3xl font-semibold tracking-tight text-slate-900">Đăng nhập</h1>
                             <p className="mt-3 text-sm leading-6 text-slate-500">Truy cập tài khoản để tiếp tục quản lý công nợ.</p>
                         </div>
@@ -136,7 +136,7 @@ export default function Login() {
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {isLoading ? <><div className="spinner" /><span>Đang đăng nhập…</span></> : <><span>Đăng nhập</span><ArrowRight className="h-4 w-4" aria-hidden /></>}
                         </button>

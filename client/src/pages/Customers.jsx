@@ -399,15 +399,15 @@ export default function Customers() {
                     <h2 className="section-title">Khách hàng</h2>
                     <Button action="add" onClick={() => setIsOpen(true)} aria-label="Thêm khách hàng" className="btn-fab" />
                 </div>
-                <div className="flex flex-col gap-4 bg-blue-700 p-4 text-white lg:flex-row lg:items-center lg:px-5">
+                <div className="flex flex-col gap-4 border-t border-slate-100 p-4 text-ink lg:flex-row lg:items-center lg:px-5">
                     <div className="min-w-0 lg:flex-1">
-                        <p className="text-[13px] text-white/85">Tổng phải thu</p>
+                        <p className="text-[13px] text-slate-500">Tổng phải thu</p>
                         <p className="whitespace-nowrap text-3xl font-bold leading-tight tabular-nums">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
                     </div>
-                    <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
+                    <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
                         {[['Còn nợ', allDebtors.length], ['Hết nợ', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
                             <div key={label}>
-                                <dt className="text-[13px] text-white/85">{label}</dt>
+                                <dt className="text-[13px] text-slate-500">{label}</dt>
                                 <dd className="whitespace-nowrap text-base font-semibold">{customers ? `${count} khách` : '—'}</dd>
                             </div>
                         ))}

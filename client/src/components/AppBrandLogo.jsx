@@ -28,7 +28,7 @@ export default function AppBrandLogo({
         return (
             <div
                 className={clsx(
-                    'flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-sm font-bold text-white shadow-lg shadow-blue-600/25',
+                    'flex items-center justify-center rounded-xl bg-ink text-sm font-bold text-white',
                     className,
                     fallbackClassName
                 )}

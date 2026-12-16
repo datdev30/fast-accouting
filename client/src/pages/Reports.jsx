@@ -4,7 +4,6 @@ import { getDebtReport, getOverviewSummary, getInterestConfigs } from '../servic
 import { ArrowUpRight, ArrowDownRight, Search, Plus, UserPlus, QrCode, FileDown } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import ReportsAdminCharts from '../components/ReportsAdminCharts';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
@@ -193,7 +192,7 @@ export default function Reports() {
                     </Link>
                 ))}
                 <button type="button" onClick={() => triggerBatchExport()} disabled={isBackingUp} className="flex flex-col items-center gap-1.5 rounded-xl py-1 active:bg-slate-100 disabled:opacity-60">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-700">
                         <FileDown size={20} className={isBackingUp ? 'animate-bounce' : ''} />
                     </span>
                     <span className="text-[13px] font-semibold text-slate-700">Xuất PDF</span>
@@ -204,7 +203,7 @@ export default function Reports() {
                 <div className="card-header">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                         <h2 className="section-kicker">
-                            <span className="h-4 w-1 rounded-full bg-blue-600" aria-hidden />
+                            <span className="h-4 w-1 rounded-full bg-ink" aria-hidden />
                             Công nợ theo khách hàng
                         </h2>
                         <div className="relative w-full sm:w-56 md:w-64">
@@ -327,38 +326,30 @@ export default function Reports() {
                 </div>
             </section>
 
-            <div className="grid gap-4 lg:grid-cols-3">
-                <section aria-label="Giao dịch gần đây">
-                    <div className="mb-2 flex items-center justify-between">
-                        <h2 className="font-bold text-slate-900">Giao dịch gần đây</h2>
-                        <Link to="/transactions" className="tap-expand text-sm font-semibold text-blue-600">Xem tất cả</Link>
-                    </div>
-                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-                        {summary?.recent?.map((tx) => (
-                            <li key={tx._id}>
-                                <Link to={`/customers/${tx.customer_id}/debt`} className="flex items-center gap-3 p-3 hover:bg-slate-50">
-                                    <Avatar name={tx.customer_name} className="h-9 w-9 rounded-full text-xs" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold text-slate-800">{tx.customer_name}</p>
-                                        <p className="text-[13px] text-slate-500">{formatDate(tx.transaction_date)} · {typeName(tx.type)}</p>
-                                    </div>
-                                    <div className="shrink-0 text-right">
-                                        <p className="font-mono text-sm font-semibold text-slate-900">{money(tx.amount)} ₫</p>
-                                        {tx.status === 'PAID' && <p className="text-[13px] text-emerald-700">Đã trả</p>}
-                                    </div>
-                                </Link>
-                            </li>
-                        ))}
-                        {summary?.recent?.length === 0 && <li className="p-4 text-center text-sm text-slate-500">Chưa có giao dịch</li>}
-                    </ul>
-                </section>
-
-                <section className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 lg:col-span-2" aria-label="Biểu đồ">
-                    <div className="reports-charts-root">
-                        <ReportsAdminCharts report={report ?? []} />
-                    </div>
-                </section>
-            </div>
+            <section aria-label="Giao dịch gần đây">
+                <div className="mb-2 flex items-center justify-between">
+                    <h2 className="font-bold text-slate-900">Giao dịch gần đây</h2>
+                    <Link to="/transactions" className="tap-expand text-sm font-semibold text-blue-600">Xem tất cả</Link>
+                </div>
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                    {summary?.recent?.map((tx) => (
+                        <li key={tx._id}>
+                            <Link to={`/customers/${tx.customer_id}/debt`} className="flex items-center gap-3 p-3 hover:bg-slate-50">
+                                <Avatar name={tx.customer_name} className="h-9 w-9 rounded-full text-xs" />
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-semibold text-slate-800">{tx.customer_name}</p>
+                                    <p className="text-[13px] text-slate-500">{formatDate(tx.transaction_date)} · {typeName(tx.type)}</p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                    <p className="font-mono text-sm font-semibold text-slate-900">{money(tx.amount)} ₫</p>
+                                    {tx.status === 'PAID' && <p className="text-[13px] text-emerald-700">Đã trả</p>}
+                                </div>
+                            </Link>
+                        </li>
+                    ))}
+                    {summary?.recent?.length === 0 && <li className="p-4 text-center text-sm text-slate-500">Chưa có giao dịch</li>}
+                </ul>
+            </section>
 
         </div>
     );

@@ -107,11 +107,11 @@ export default function BackupData() {
 
             <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="backup-download">
-                    <div className="flex items-start gap-3 bg-blue-700 p-4 text-white lg:px-5">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><DatabaseBackup size={20} aria-hidden /></span>
+                    <div className="flex items-start gap-3 border-b border-slate-100 p-4 lg:px-5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-white"><DatabaseBackup size={20} aria-hidden /></span>
                         <div>
                             <h3 id="backup-download" className="font-bold">Tải bản sao lưu</h3>
-                            <p className="mt-0.5 text-sm text-blue-50">Một file chứa dữ liệu của mọi năm làm việc.</p>
+                            <p className="mt-0.5 text-sm text-slate-600">Một file chứa dữ liệu của mọi năm làm việc.</p>
                         </div>
                     </div>
                     <div className="space-y-4 p-4 lg:p-5">
@@ -130,8 +130,8 @@ export default function BackupData() {
                 </section>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="backup-restore">
-                    <div className="flex items-start gap-3 bg-slate-100 p-4 lg:px-5">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-600"><History size={20} aria-hidden /></span>
+                    <div className="flex items-start gap-3 border-b border-slate-100 p-4 lg:px-5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><History size={20} aria-hidden /></span>
                         <div>
                             <h3 id="backup-restore" className="font-bold text-slate-900">Khôi phục từ file</h3>
                             <p className="mt-0.5 text-sm text-slate-600">Thêm lại dữ liệu bị thiếu và đưa dữ liệu đã sửa về như trong file.</p>

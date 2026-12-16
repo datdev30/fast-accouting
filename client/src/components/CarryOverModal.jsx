@@ -91,14 +91,14 @@ export default function CarryOverModal({ onClose }) {
                     </div>
                     <div className="overflow-hidden rounded-xl border border-slate-200">
                         <label className="flex min-h-[var(--tap-min)] cursor-pointer items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700">
-                            <input type="checkbox" className="h-5 w-5 shrink-0 accent-blue-700" checked={allShown} onChange={(e) => toggle(shown, e.target.checked)} />
+                            <input type="checkbox" className="h-5 w-5 shrink-0 accent-ink" checked={allShown} onChange={(e) => toggle(shown, e.target.checked)} />
                             {search.trim() ? `Chọn ${shown.length} khách tìm thấy` : `Tất cả ${customers.length} khách`}
                         </label>
                         <ul className="divide-y divide-slate-100">
                             {shown.map((c) => (
                                 <li key={c.id}>
                                     <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-slate-50">
-                                        <input type="checkbox" className="h-5 w-5 shrink-0 accent-blue-700" checked={!excluded.has(c.id)} onChange={(e) => toggle([c], e.target.checked)} />
+                                        <input type="checkbox" className="h-5 w-5 shrink-0 accent-ink" checked={!excluded.has(c.id)} onChange={(e) => toggle([c], e.target.checked)} />
                                         <Avatar name={c.name} />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate font-semibold text-slate-900">{c.name}</span>

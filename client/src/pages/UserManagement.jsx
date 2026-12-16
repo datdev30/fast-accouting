@@ -20,17 +20,17 @@ const ROLES = [
         label: 'Quản trị viên',
         summary: 'Toàn quyền: xóa dữ liệu, sửa hoặc hủy lần trả, sao lưu, cấu hình và quản lý người dùng.',
         icon: ShieldCheck,
-        band: 'bg-blue-700 text-white',
-        badge: 'bg-white/15',
-        muted: 'text-white/85',
+        band: 'border-b border-slate-100 text-ink',
+        badge: 'bg-ink text-white',
+        muted: 'text-slate-500',
     },
     {
         value: 'SALE',
         label: 'Nhân viên bán hàng',
         summary: 'Xem và ghi khách hàng, giao dịch, lần trả mới. Không xóa dữ liệu, không vào phần quản trị.',
         icon: Store,
-        band: 'border-b border-slate-200 bg-slate-100 text-slate-900',
-        badge: 'bg-white text-slate-600',
+        band: 'border-b border-slate-100 text-ink',
+        badge: 'bg-slate-100 text-slate-600',
         muted: 'text-slate-600',
     },
 ];
@@ -334,7 +334,7 @@ export default function UserManagement() {
                             {ROLES.map(({ value, label, summary, icon }) => (
                                 <label
                                     key={value}
-                                    className="cursor-pointer rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-slate-300 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/40"
+                                    className="cursor-pointer rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-slate-300 has-[:checked]:border-ink has-[:checked]:bg-slate-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/40"
                                 >
                                     <input
                                         type="radio"

@@ -341,7 +341,7 @@ const CustomerDebtDetail = () => {
                             ] : []),
                             { label: 'Mã QR', icon: QrCode, tone: 'text-teal-600', onClick: handleGenerateQR, disabled: isGeneratingQR || totalDebtAmount === 0 || isLoadingBankConfig },
                             { label: 'Phiếu nợ', icon: Printer, tone: 'text-blue-600', onClick: () => setShowPreview(true) },
-                            { label: 'Tải PDF', icon: downloadPdfLoading ? Loader2 : Download, tone: 'text-violet-600', onClick: handleDownloadPdf, disabled: downloadPdfLoading },
+                            { label: 'Tải PDF', icon: downloadPdfLoading ? Loader2 : Download, tone: 'text-slate-600', onClick: handleDownloadPdf, disabled: downloadPdfLoading },
                             { label: 'Tất cả GD', icon: FileText, tone: 'text-slate-600', onClick: () => setShowAllTransactionsPreview(true) },
                         ].map(({ label, icon: Icon, tone, ...props }) => {
                             const Tile = props.href ? 'a' : 'button';
@@ -350,7 +350,7 @@ const CustomerDebtDetail = () => {
                                     key={label}
                                     {...(!props.href && { type: 'button' })}
                                     {...props}
-                                    className="flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]"
+                                    className="flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]"
                                 >
                                     <Icon size={20} className={clsx(tone, Icon === Loader2 && 'animate-spin')} />
                                     {label}
@@ -360,19 +360,19 @@ const CustomerDebtDetail = () => {
                     </div>
                 </div>
 
-                <div className={clsx('flex flex-col gap-4 px-4 py-4 text-white lg:flex-row lg:items-center lg:gap-10 lg:px-5', isCleared ? 'bg-emerald-700' : 'bg-blue-700')}>
+                <div className={clsx('flex flex-col gap-4 border-t border-slate-100 px-4 py-4 lg:flex-row lg:items-center lg:gap-10 lg:px-5', isCleared ? 'bg-emerald-50 text-emerald-800' : 'text-ink')}>
                     <div className="min-w-0 lg:flex-1">
-                        <p className="text-[13px] text-white/85">
+                        <p className="text-[13px] text-slate-500">
                             {isLoading ? 'Đang tải công nợ…' : transactionsError ? 'Chưa tải được công nợ' : startDate || endDate ? 'Còn phải thu trong khoảng ngày đang lọc' : 'Còn phải thu'}
                         </p>
                         <p className="text-3xl font-bold leading-tight tabular-nums">{isLoading || transactionsError ? '—' : `${totalRemaining.toLocaleString('vi-VN')} ₫`}</p>
-                        {!isLoading && !transactionsError && totalRemaining > 0 && <p className="mt-1 text-[13px] text-white/85">{readMoney(totalRemaining)}</p>}
+                        {!isLoading && !transactionsError && totalRemaining > 0 && <p className="mt-1 text-[13px] text-slate-500">{readMoney(totalRemaining)}</p>}
                     </div>
                     {!isCleared && (
-                        <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
+                        <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
                             {[['Nợ gốc', remainingPrincipal], ['Tiền lãi', remainingInterest]].map(([label, value]) => (
                                 <div key={label}>
-                                    <dt className="text-[13px] text-white/85">{label}</dt>
+                                    <dt className="text-[13px] text-slate-500">{label}</dt>
                                     <dd className="whitespace-nowrap text-base font-semibold">{isLoading || transactionsError ? '—' : `${value.toLocaleString('vi-VN')} ₫`}</dd>
                                 </div>
                             ))}
@@ -380,13 +380,12 @@ const CustomerDebtDetail = () => {
                     )}
                     {hasOpenTx && (
                         <div
-                            className="fixed inset-x-0 z-30 grid grid-cols-2 gap-2 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-md lg:static lg:flex lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+                            className="fixed inset-x-3 z-30 mx-auto grid max-w-xl grid-cols-2 gap-2 rounded-full border border-slate-200 bg-white p-1.5 shadow-lift lg:static lg:mx-0 lg:flex lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
                             style={{ bottom: 'var(--tabbar-h)' }}
                         >
                             <Button
                                 icon={HandCoins}
                                 onClick={() => setPartialPayOpen(true)}
-                                className="lg:[--btn-bg:transparent] lg:[--btn-cell:rgb(255_255_255/0.12)] lg:[--btn-fg:#fff] lg:[--btn-hover:rgb(255_255_255/0.12)] lg:[--btn-line:rgb(255_255_255/0.4)]"
                             >
                                 Trả một phần
                             </Button>
@@ -394,7 +393,6 @@ const CustomerDebtDetail = () => {
                                 look="primary"
                                 icon={CheckCheck}
                                 onClick={() => setBulkPayOpen(true)}
-                                className="lg:[--btn-bg:#fff] lg:[--btn-cell:#dbeafe] lg:[--btn-fg:#1d4ed8] lg:[--btn-hover:#eff6ff]"
                             >
                                 Tất toán
                             </Button>
