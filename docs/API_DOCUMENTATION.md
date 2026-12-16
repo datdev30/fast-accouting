@@ -947,7 +947,7 @@ Authorization: Bearer <JWT_TOKEN>
 
 ### GET /api/info
 
-Lấy thông tin ứng dụng từ `app_info.json`.
+Lấy thông tin ứng dụng đã lưu trong database (`app_settings.app_info`). Chưa lưu lần nào thì trả nội dung mặc định trong `app_info.json`.
 
 **Response:**
 ```json
@@ -995,7 +995,6 @@ Authorization: Bearer <JWT_TOKEN>
 
 **Status Codes:**
 - `200 OK`: Cập nhật thành công
-- `409 Conflict`: Môi trường read-only (Vercel/serverless)
 - `401 Unauthorized`: Chưa đăng nhập
 - `403 Forbidden`: Không phải ADMIN
 

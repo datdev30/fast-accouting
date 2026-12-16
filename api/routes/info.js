@@ -2,7 +2,9 @@ import express from 'express';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { APIError, ErrorCodes } from '../utils/errors.js';
+import { getAppSettingsModel } from '../db/models.js';
+import { authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { vnDay } from '../utils/interest.js';
 import logger from '../utils/logger.js';
 
 const router = express.Router();
@@ -37,7 +39,15 @@ async function resolveAppInfoPath() {
     return candidates[0];
 }
 
+/** Trả thông tin đã lưu trong database; chưa lưu lần nào thì lấy từ app_info.json. */
 router.get('/', async (req, res, next) => {
+    try {
+        const settings = await getAppSettingsModel().findById('default').lean();
+        if (settings?.app_info) return res.json(settings.app_info);
+    } catch (error) {
+        return next(error);
+    }
+
     try {
         const infoPath = await resolveAppInfoPath();
         const raw = await fs.readFile(infoPath, 'utf-8');
@@ -57,14 +67,10 @@ router.get('/', async (req, res, next) => {
     }
 });
 
-import { authMiddleware, requireAdmin } from '../middleware/auth.js';
-import { vnDay } from '../utils/interest.js';
-
+/** Lưu vào database vì máy chủ Vercel không cho ghi file. */
 router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
     try {
         const { name, version, description, updated_at, author, summary } = req.body;
-
-        const infoPath = await resolveAppInfoPath();
 
         const newInfo = {
             name: name || 'FastAccounting',
@@ -75,21 +81,16 @@ router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
             summary: Array.isArray(summary) ? summary : []
         };
 
-        await fs.writeFile(infoPath, JSON.stringify(newInfo, null, 2), 'utf-8');
+        await getAppSettingsModel().findOneAndUpdate(
+            { _id: 'default' },
+            { $set: { app_info: newInfo } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
 
         logger.info('App info updated', { version: newInfo.version });
 
         res.json(newInfo);
     } catch (error) {
-        const code = error?.code;
-        // Vercel/serverless filesystem is typically read-only
-        if (code === 'EROFS' || code === 'EPERM') {
-            throw new APIError(
-                'Deployment environment is read-only; cannot update app_info.json on server.',
-                409,
-                ErrorCodes.READ_ONLY_MODE
-            );
-        }
         next(error);
     }
 });

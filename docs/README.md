@@ -120,7 +120,7 @@ Server chạy trên `http://localhost:3000`
 API được deploy trên Vercel (serverless).
 
 - Database connection: Lazy per request
-- File system: Read-only (không thể ghi app_info.json)
+- File system: Read-only (trang Thông tin hệ thống lưu trong database)
 - Environment variables: Cấu hình trên Vercel dashboard
 
 ## Support
