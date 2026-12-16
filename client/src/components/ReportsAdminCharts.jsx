@@ -27,9 +27,9 @@ function shortName(name, max = 14) {
     return `${s.slice(0, max - 1)}…`;
 }
 
-const COLORS = ['#3b82f6', '#8b5cf6', '#f59e0b', '#10b981', '#ec4899', '#06b6d4', '#64748b'];
+const COLORS = ['#2e7def', '#ff7a3d', '#0f9f6e', '#0e1116', '#f2b705', '#7fb2f5', '#8a93a3'];
 
-/** Biểu đồ trực quan trên trang Tổng quan (mọi vai trò đăng nhập) */
+/** Các biểu đồ nợ theo khách hàng trên trang Báo cáo. */
 export default function ReportsAdminCharts({ report }) {
     const datasets = useMemo(() => {
         if (!Array.isArray(report) || report.length === 0) return null;
@@ -140,35 +140,15 @@ export default function ReportsAdminCharts({ report }) {
     const pieHasData = concentrationPie.length > 0 && totalDebtAll > 0;
 
     return (
-        <div className="reports-charts-root space-y-5">
-            <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                    <h2 className="section-kicker text-slate-800">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 shadow-sm">
-                            <BarChart3 size={17} />
-                        </span>
-                        Biểu đồ trực quan
-                    </h2>
-                    <p className="section-subtitle mt-1.5 max-w-3xl">
-                        Tập trung nợ, top công nợ, cơ cấu thu / nợ và mối quan hệ số giao dịch.
-                    </p>
-                </div>
-                {top3Share != null && (
-                    <p className="shrink-0 rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-xs font-semibold text-slate-600 tabular-nums shadow-sm">
-                        Top 3 KH:{' '}
-                        <span className="text-blue-700">{top3Share}%</span> tổng còn nợ
-                    </p>
-                )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {/* 1. Tập trung nợ */}
                 <div className="reports-chart-card">
                     <h3 className="reports-chart-card__title">
                         <PieChartIcon size={16} className="text-blue-600" />
                         Tập trung còn nợ (Top 5 + khác)
                     </h3>
-                    <p className="reports-chart-card__desc">Tỷ trọng nợ hiện tại theo nhóm khách hàng.</p>
+                    <p className="reports-chart-card__desc">Tỷ trọng nợ hiện tại theo nhóm khách hàng.{top3Share != null && ` Top 3 khách chiếm ${top3Share}% tổng còn nợ.`}</p>
                     {pieHasData ? (
                         <ResponsiveContainer width="100%" height={300} minHeight={260}>
                             <PieChart>
@@ -178,11 +158,11 @@ export default function ReportsAdminCharts({ report }) {
                                     nameKey="name"
                                     cx="50%"
                                     cy="50%"
-                                    innerRadius={56}
-                                    outerRadius={88}
+                                    innerRadius={50}
+                                    outerRadius={80}
                                     paddingAngle={2}
                                     labelLine={false}
-                                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                    label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
                                 >
                                     {concentrationPie.map((entry, index) => (
                                         <Cell key={`cell-${index}`} fill={entry.color} stroke="#fff" strokeWidth={1} />
@@ -218,7 +198,7 @@ export default function ReportsAdminCharts({ report }) {
                                     labelFormatter={(_, p) => p?.[0]?.payload?.fullName ?? ''}
                                     contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12 }}
                                 />
-                                <Bar dataKey="debt" name="Còn nợ" fill="#f59e0b" radius={[0, 6, 6, 0]} />
+                                <Bar dataKey="debt" name="Còn nợ" fill="#ff7a3d" radius={[0, 6, 6, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
@@ -251,8 +231,8 @@ export default function ReportsAdminCharts({ report }) {
                                 contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12 }}
                             />
                             <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
-                            <Bar dataKey="daThu" stackId="s" fill="#10b981" name="Đã thu" radius={[0, 0, 0, 0]} />
-                            <Bar dataKey="conNo" stackId="s" fill="#f59e0b" name="Còn nợ" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="daThu" stackId="s" fill="#0f9f6e" name="Đã thu" radius={[0, 0, 0, 0]} />
+                            <Bar dataKey="conNo" stackId="s" fill="#ff7a3d" name="Còn nợ" radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
@@ -260,7 +240,7 @@ export default function ReportsAdminCharts({ report }) {
                 {/* 4. Scatter: số GD vs còn nợ */}
                 <div className="reports-chart-card">
                     <h3 className="reports-chart-card__title">
-                        <Waypoints size={16} className="text-indigo-600" />
+                        <Waypoints size={16} className="text-slate-600" />
                         Số giao dịch và quy mô còn nợ
                     </h3>
                     <p className="reports-chart-card__desc">Mỗi điểm là một khách — trục X: số giao dịch, trục Y: còn nợ.</p>
@@ -289,7 +269,7 @@ export default function ReportsAdminCharts({ report }) {
                                         );
                                     }}
                                 />
-                                <Scatter name="Khách hàng" data={scatter} fill="#6366f1" fillOpacity={0.75} />
+                                <Scatter name="Khách hàng" data={scatter} fill="#2e7def" fillOpacity={0.75} />
                             </ScatterChart>
                         </ResponsiveContainer>
                     ) : (
@@ -301,10 +281,10 @@ export default function ReportsAdminCharts({ report }) {
             {/* Hàng 2: Gốc vs lãi nhóm — full width */}
             <div className="reports-chart-card">
                 <h3 className="reports-chart-card__title">
-                    <BarChart3 size={16} className="text-sky-600" />
+                    <BarChart3 size={16} className="text-slate-600" />
                     Tổng gốc vay và tổng lãi (Top 6 theo gốc)
                 </h3>
-                <p className="reports-chart-card__desc">So sánh gốc (xanh dương) và lãi dự kiến (tím) theo khách.</p>
+                <p className="reports-chart-card__desc">So sánh gốc (đen) và lãi dự kiến (cam) theo khách.</p>
                 <ResponsiveContainer width="100%" height={300} minHeight={260}>
                     <BarChart data={groupedPrincipalInterest} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -316,8 +296,8 @@ export default function ReportsAdminCharts({ report }) {
                             contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12 }}
                         />
                         <Legend />
-                        <Bar dataKey="goc" name="Tổng gốc vay" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="lai" name="Tổng lãi" fill="#a855f7" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="goc" name="Tổng gốc vay" fill="#0e1116" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="lai" name="Tổng lãi" fill="#ff7a3d" radius={[4, 4, 0, 0]} />
                     </BarChart>
                 </ResponsiveContainer>
             </div>

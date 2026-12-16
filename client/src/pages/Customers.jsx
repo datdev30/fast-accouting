@@ -18,6 +18,7 @@ import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
 import Button from '../components/Button';
 import { todayYmd } from '../utils/dateUtils';
+import { smartSearch } from '../utils/smartSearch';
 
 const debtOf = (c) => Number(c.total_debt) || 0;
 
@@ -382,13 +383,13 @@ export default function Customers() {
         }
     };
 
-    const filteredCustomers = customers?.filter(c =>
-        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.contact_info || '').toLowerCase().includes(searchTerm.toLowerCase())
-    ) ?? [];
-    const debtors = filteredCustomers.filter(c => debtOf(c) > 0).sort((a, b) => debtOf(b) - debtOf(a));
+    const searching = searchTerm.trim() !== '';
+    const filteredCustomers = smartSearch(customers, searchTerm, (c) => [c.name, c.contact_info]);
+    // Đang tìm thì giữ thứ tự khớp nhất, không thì xếp theo số nợ
+    const debtors = filteredCustomers.filter(c => debtOf(c) > 0);
+    if (!searching) debtors.sort((a, b) => debtOf(b) - debtOf(a));
     const cleared = filteredCustomers.filter(c => debtOf(c) <= 0);
-    const shownCustomers = { ALL: [...debtors, ...cleared], OPEN: debtors, CLEARED: cleared }[debtFilter];
+    const shownCustomers = { ALL: searching ? filteredCustomers : [...debtors, ...cleared], OPEN: debtors, CLEARED: cleared }[debtFilter];
     const allDebtors = customers?.filter(c => debtOf(c) > 0) ?? [];
     const totalDebt = allDebtors.reduce((sum, c) => sum + debtOf(c), 0);
 
@@ -399,15 +400,15 @@ export default function Customers() {
                     <h2 className="section-title">Khách hàng</h2>
                     <Button action="add" onClick={() => setIsOpen(true)} aria-label="Thêm khách hàng" className="btn-fab" />
                 </div>
-                <div className="flex flex-col gap-4 bg-blue-700 p-4 text-white lg:flex-row lg:items-center lg:px-5">
+                <div className="flex flex-col gap-4 border-t border-slate-100 p-4 text-ink lg:flex-row lg:items-center lg:px-5">
                     <div className="min-w-0 lg:flex-1">
-                        <p className="text-[13px] text-white/85">Tổng phải thu</p>
+                        <p className="text-[13px] text-slate-500">Tổng phải thu</p>
                         <p className="whitespace-nowrap text-3xl font-bold leading-tight tabular-nums">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
                     </div>
-                    <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
+                    <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
                         {[['Còn nợ', allDebtors.length], ['Hết nợ', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
                             <div key={label}>
-                                <dt className="text-[13px] text-white/85">{label}</dt>
+                                <dt className="text-[13px] text-slate-500">{label}</dt>
                                 <dd className="whitespace-nowrap text-base font-semibold">{customers ? `${count} khách` : '—'}</dd>
                             </div>
                         ))}

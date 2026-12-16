@@ -37,7 +37,6 @@ export default function Analytics() {
     return (
         <div className="reports-page space-y-6 pb-10 animate-in fade-in duration-300 lg:space-y-8">
             <header className="reports-page__masthead">
-                <div className="reports-page__masthead-accent" aria-hidden />
                 <div className="relative z-[1] min-w-0 flex-1">
                     <p className="reports-page__kicker">Menu Báo cáo</p>
                     <h1 className="section-title">Phân tích &amp; báo cáo</h1>

@@ -9,9 +9,11 @@ import {
     YAxis,
     CartesianGrid,
     Tooltip,
+    Legend,
     ResponsiveContainer,
 } from 'recharts';
 import { TrendingUp, DollarSign, Users, Activity, PieChart, BarChart3 } from 'lucide-react';
+import ReportsAdminCharts from './ReportsAdminCharts';
 
 export default function AnalyticsDashboard({ report }) {
     const chartData = useMemo(() => {
@@ -21,21 +23,9 @@ export default function AnalyticsDashboard({ report }) {
         const totalPaid = report.reduce((sum, item) => sum + (item.total_collected || 0), 0);
 
         const pieData = [
-            { name: 'Đã thanh toán', value: totalPaid, color: '#10b981' },
-            { name: 'Còn nợ', value: totalDebt, color: '#f59e0b' },
+            { name: 'Đã thu', value: totalPaid, color: '#0f9f6e' },
+            { name: 'Còn nợ', value: totalDebt, color: '#ff7a3d' },
         ];
-
-        const topDebtors = [...report]
-            .sort((a, b) => b.total_debt - a.total_debt)
-            .slice(0, 5)
-            .map((item) => ({
-                name:
-                    item.customer_name.length > 15
-                        ? `${item.customer_name.substring(0, 15)}…`
-                        : item.customer_name,
-                debt: item.total_debt,
-                fullName: item.customer_name,
-            }));
 
         const txVolumeData = [...report]
             .sort((a, b) => b.transaction_count - a.transaction_count)
@@ -48,7 +38,7 @@ export default function AnalyticsDashboard({ report }) {
                 count: item.transaction_count,
             }));
 
-        return { pieData, topDebtors, txVolumeData, totalDebt, totalPaid };
+        return { pieData, txVolumeData, totalDebt, totalPaid };
     }, [report]);
 
     if (!chartData) {
@@ -61,7 +51,7 @@ export default function AnalyticsDashboard({ report }) {
         );
     }
 
-    const { pieData, topDebtors, txVolumeData } = chartData;
+    const { pieData, txVolumeData } = chartData;
     const denom = chartData.totalPaid + chartData.totalDebt;
     const recoveryPct = denom > 0 ? ((chartData.totalPaid / denom) * 100).toFixed(1) : '0.0';
     const avgDebtPerCustomer =
@@ -70,7 +60,7 @@ export default function AnalyticsDashboard({ report }) {
     return (
         <div className="reports-charts-root space-y-6 lg:space-y-8">
             <section className="reports-page__kpi-grid reports-page__kpi-grid--3" aria-label="Chỉ số phân tích">
-                <div className="reports-page__kpi-card reports-page__kpi-card--recovery">
+                <div className="reports-page__kpi-card">
                     <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
                         <div
                             className="reports-page__kpi-icon reports-page__kpi-icon--collected"
@@ -93,7 +83,7 @@ export default function AnalyticsDashboard({ report }) {
                     </div>
                 </div>
 
-                <div className="reports-page__kpi-card reports-page__kpi-card--principal">
+                <div className="reports-page__kpi-card">
                     <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
                         <div
                             className="reports-page__kpi-icon reports-page__kpi-icon--principal"
@@ -112,7 +102,7 @@ export default function AnalyticsDashboard({ report }) {
                     </div>
                 </div>
 
-                <div className="reports-page__kpi-card reports-page__kpi-card--avg-debt">
+                <div className="reports-page__kpi-card">
                     <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
                         <div
                             className="reports-page__kpi-icon reports-page__kpi-icon--avg-debt"
@@ -123,7 +113,7 @@ export default function AnalyticsDashboard({ report }) {
                         <div className="min-w-0 flex-1">
                             <p className="reports-page__kpi-label">Trung bình nợ / KH</p>
                             <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
-                                <span className="reports-page__kpi-value text-violet-950">
+                                <span className="reports-page__kpi-value text-ink">
                                     {avgDebtPerCustomer.toLocaleString('vi-VN', {
                                         maximumFractionDigits: 0,
                                     })}
@@ -137,7 +127,6 @@ export default function AnalyticsDashboard({ report }) {
             </section>
 
             <section className="reports-page__charts-panel" aria-label="Biểu đồ phân tích">
-                <div className="reports-page__charts-panel-accent" aria-hidden />
                 <div className="reports-page__charts-panel-inner space-y-5">
                     <div className="border-b border-slate-100 pb-4">
                         <h2 className="section-kicker text-slate-800">
@@ -147,7 +136,7 @@ export default function AnalyticsDashboard({ report }) {
                             Biểu đồ
                         </h2>
                         <p className="section-subtitle mt-1.5 max-w-3xl">
-                            Phân bổ đã thu / còn nợ, top nợ và tần suất giao dịch theo khách.
+                            Tình hình thu hồi, mức độ tập trung nợ và giao dịch theo khách.
                         </p>
                     </div>
 
@@ -158,7 +147,7 @@ export default function AnalyticsDashboard({ report }) {
                                 Phân bổ công nợ
                             </h3>
                             <p className="reports-chart-card__desc">
-                                Tỷ trọng đã thanh toán và còn nợ trên tổng số liệu tổng hợp.
+                                Tỷ trọng đã thu và còn nợ trên tổng số liệu tổng hợp.
                             </p>
                             <ResponsiveContainer width="100%" height={280} minHeight={220}>
                                 <RechartsPieChart>
@@ -167,10 +156,8 @@ export default function AnalyticsDashboard({ report }) {
                                         cx="50%"
                                         cy="50%"
                                         labelLine={false}
-                                        label={({ name, percent }) =>
-                                            `${name}: ${(percent * 100).toFixed(0)}%`
-                                        }
-                                        outerRadius={90}
+                                        label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                                        outerRadius={80}
                                         fill="#8884d8"
                                         dataKey="value"
                                     >
@@ -179,74 +166,14 @@ export default function AnalyticsDashboard({ report }) {
                                         ))}
                                     </Pie>
                                     <Tooltip formatter={(value) => `${Number(value).toLocaleString('vi-VN')} đ`} />
+                                    <Legend wrapperStyle={{ fontSize: 12 }} />
                                 </RechartsPieChart>
                             </ResponsiveContainer>
                         </div>
 
                         <div className="reports-chart-card">
                             <h3 className="reports-chart-card__title">
-                                <BarChart3 size={16} className="text-amber-600" />
-                                Top 5 khách còn nợ lớn
-                            </h3>
-                            <p className="reports-chart-card__desc">
-                                So sánh nhanh dư nợ hiện tại theo khách hàng.
-                            </p>
-                            <ResponsiveContainer width="100%" height={280} minHeight={220}>
-                                <BarChart data={topDebtors}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                    <XAxis
-                                        dataKey="name"
-                                        style={{ fontSize: '11px' }}
-                                        angle={-15}
-                                        textAnchor="end"
-                                        height={72}
-                                    />
-                                    <YAxis
-                                        tickFormatter={(value) =>
-                                            value >= 1e6
-                                                ? `${(value / 1e6).toFixed(1)}M`
-                                                : `${(value / 1e3).toFixed(0)}k`
-                                        }
-                                    />
-                                    <Tooltip
-                                        formatter={(value) => [
-                                            `${Number(value).toLocaleString('vi-VN')} đ`,
-                                            'Còn nợ',
-                                        ]}
-                                        labelFormatter={(label, payload) =>
-                                            payload?.[0]?.payload?.fullName || label
-                                        }
-                                        contentStyle={{
-                                            borderRadius: 10,
-                                            border: 'none',
-                                            fontSize: 12,
-                                        }}
-                                    />
-                                    <Bar
-                                        dataKey="debt"
-                                        name="Số nợ"
-                                        fill="url(#colorDebtAnalytics)"
-                                        radius={[6, 6, 0, 0]}
-                                    />
-                                    <defs>
-                                        <linearGradient
-                                            id="colorDebtAnalytics"
-                                            x1="0"
-                                            y1="0"
-                                            x2="0"
-                                            y2="1"
-                                        >
-                                            <stop offset="0%" stopColor="#f59e0b" stopOpacity={1} />
-                                            <stop offset="100%" stopColor="#ef4444" stopOpacity={0.85} />
-                                        </linearGradient>
-                                    </defs>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-
-                        <div className="reports-chart-card lg:col-span-2">
-                            <h3 className="reports-chart-card__title">
-                                <Activity size={16} className="text-indigo-600" />
+                                <Activity size={16} className="text-slate-600" />
                                 Hoạt động giao dịch (top khách)
                             </h3>
                             <p className="reports-chart-card__desc">
@@ -268,25 +195,15 @@ export default function AnalyticsDashboard({ report }) {
                                     <Bar
                                         dataKey="count"
                                         name="Số lượng GD"
-                                        fill="url(#colorTxAnalytics)"
+                                        fill="#2e7def"
                                         radius={[6, 6, 0, 0]}
                                     />
-                                    <defs>
-                                        <linearGradient
-                                            id="colorTxAnalytics"
-                                            x1="0"
-                                            y1="0"
-                                            x2="0"
-                                            y2="1"
-                                        >
-                                            <stop offset="0%" stopColor="#6366f1" stopOpacity={1} />
-                                            <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.85} />
-                                        </linearGradient>
-                                    </defs>
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
+
+                    <ReportsAdminCharts report={report} />
                 </div>
             </section>
         </div>

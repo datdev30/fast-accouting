@@ -3,10 +3,11 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter } from 'lucide-react';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
+import ChecklistMenu from '../components/ChecklistMenu';
 import { formatDate, todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
@@ -25,6 +26,7 @@ import AppModal from '../components/AppModal';
 import Button from '../components/Button';
 import CarryOverModal from '../components/CarryOverModal';
 import { interestPeriod, txBalance } from '../utils/txBalance';
+import { isSameName, smartSearch } from '../utils/smartSearch';
 
 /** id khi API trả `id` hoặc `_id` */
 function getCustomerKey(c) {
@@ -37,6 +39,8 @@ function findCustomerById(customers, rawId) {
     const s = String(rawId);
     return customers.find((x) => String(getCustomerKey(x)) === s);
 }
+
+const searchCustomers = (customers, query) => smartSearch(customers, query, (c) => [c.name, c.contact_info]);
 
 function resolveCustomerName(customers, tx) {
     const cid = tx.customer_id ?? tx.customer?.id ?? tx.customer;
@@ -56,7 +60,84 @@ function readStoredTxPageSize() {
     }
 }
 
+const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns';
+
+const TX_HIGHLIGHT_STORAGE_KEY = 'fa-transactions-highlight';
+
+/** Đọc danh sách id đã lưu trên trình duyệt, chưa có thì dùng mặc định. */
+function readStoredIds(key, fallback) {
+    try {
+        const ids = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(ids) ? ids : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function storeIds(key, ids) {
+    try {
+        localStorage.setItem(key, JSON.stringify(ids));
+    } catch {
+        /* ignore */
+    }
+}
+
+/** Màu tô dòng theo trạng thái giao dịch. */
+const TX_HIGHLIGHTS = [
+    { id: 'PAID', label: 'Đã trả', swatch: 'bg-green-200', rowClass: 'bg-green-100 hover:bg-green-200/70' },
+    { id: 'OPEN', label: 'Chưa trả', swatch: 'bg-yellow-200', rowClass: 'bg-yellow-100 hover:bg-yellow-200/70' },
+];
+
+/** Số tháng dùng để tính tiền lãi đang hiện; khoản đã trả trước thì tính từ lần trả gần nhất. */
+const interestMonths = (tx) => Number(tx.balance?.months_since ?? tx.balance?.months ?? tx.interest_calculation?.months ?? 0);
+
+/** Các cột của bảng giao dịch, theo thứ tự hiển thị. */
+const TX_COLUMNS = [
+    { id: 'date', header: 'Ngày', cellClass: 'font-mono tabular-nums text-slate-600', cell: ({ tx }) => formatDate(tx.transaction_date) },
+    {
+        id: 'customer', header: 'Khách hàng', cellClass: 'max-w-[14rem]',
+        cell: ({ customerName, open }) => (
+            <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800" aria-label={`Xem giao dịch của ${customerName}`} onClick={open}>{customerName}</button>
+        ),
+    },
+    {
+        id: 'content', header: 'Nội dung', cellClass: 'w-2/5 min-w-28 whitespace-normal',
+        cell: ({ tx }) => (
+            <>
+                <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
+                {tx.carried_from && <p className="mt-0.5 text-xs font-medium text-slate-500">Từ năm {tx.carried_from.split('/')[0]}</p>}
+            </>
+        ),
+    },
+    { id: 'principal', header: 'Gốc', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ balance }) => balance.principal.toLocaleString('vi-VN') },
+    { id: 'rate', header: 'Lãi suất', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
+    { id: 'months', header: 'Số tháng', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
+    { id: 'interest', header: 'Tiền lãi', align: 'text-right', cellClass: 'font-mono tabular-nums text-amber-800', cell: ({ balance }) => balance.interest.toLocaleString('vi-VN') },
+    {
+        id: 'total', header: 'Tổng cộng', align: 'text-right', cellClass: 'font-mono font-bold tabular-nums text-blue-700',
+        cell: ({ tx, balance: { total, prepaid } }) => (
+            <>
+                {total.toLocaleString('vi-VN')}
+                {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
+            </>
+        ),
+    },
+    { id: 'status', header: 'Trạng thái', align: 'text-center', cell: ({ tx }) => <TxStatusBadge paid={tx.status === 'PAID'} /> },
+];
+
 export default function Transactions() {
+    const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ['rate', 'months']));
+    const visibleColumns = TX_COLUMNS.filter((col) => !hiddenColumns.includes(col.id));
+    const changeVisibleColumns = (visibleIds) => {
+        const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
+        setHiddenColumns(ids);
+        storeIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ids);
+    };
+    const [highlighted, setHighlighted] = useState(() => readStoredIds(TX_HIGHLIGHT_STORAGE_KEY, []));
+    const changeHighlighted = (ids) => {
+        setHighlighted(ids);
+        storeIds(TX_HIGHLIGHT_STORAGE_KEY, ids);
+    };
     const queryClient = useQueryClient();
     const { showToast } = useToast();
     const { user, triggerBatchExport, isBackingUp } = useAuth();
@@ -177,12 +258,8 @@ export default function Transactions() {
         let result = sortedTransactions;
 
         if (customerSearchTerm) {
-            const searchLower = customerSearchTerm.toLowerCase();
-            result = result.filter((t) => {
-                const customerId = t.customer_id || t.customer?.id || t.customer;
-                const customer = findCustomerById(customers, customerId);
-                return (customer?.name ?? '').toLowerCase().includes(searchLower);
-            });
+            const matchedIds = new Set(searchCustomers(customers, customerSearchTerm).map((c) => String(getCustomerKey(c))));
+            result = result.filter((t) => matchedIds.has(String(t.customer_id || t.customer?.id || t.customer)));
         }
 
         if (selectedCustomerId) {
@@ -749,10 +826,7 @@ export default function Transactions() {
 
     // Filter customers for combobox (memo: tránh tạo mảng mới mỗi lần parent re-render)
     const filteredCustomers = React.useMemo(
-        () =>
-            customers?.filter((c) =>
-                (c.name ?? '').toLowerCase().includes(customerSearch.toLowerCase())
-            ),
+        () => searchCustomers(customers, customerSearch),
         [customers, customerSearch]
     );
 
@@ -782,10 +856,7 @@ export default function Transactions() {
 
 
     const filteredCustomersForFilter = React.useMemo(
-        () =>
-            customers?.filter((c) =>
-                (c.name ?? '').toLowerCase().includes(customerSearchTerm.toLowerCase())
-            ),
+        () => searchCustomers(customers, customerSearchTerm),
         [customers, customerSearchTerm]
     );
 
@@ -861,14 +932,14 @@ export default function Transactions() {
                             onChange={e => {
                                 setCustomerSearchTerm(e.target.value);
                                 setIsFilterComboboxOpen(true);
-                                setHighlightedFilterIndex(-1);
+                                setHighlightedFilterIndex(e.target.value.trim() ? 0 : -1);
                                 if (selectedCustomerId) {
                                         setSelectedCustomerId('');
                                 }
                             }}
                             onFocus={() => setIsFilterComboboxOpen(true)}
                             onKeyDown={handleFilterComboboxKeyDown}
-                            placeholder="Tìm kiếm khách hàng..."
+                            placeholder="Tìm theo tên, số điện thoại, địa chỉ"
                         />
                             {customerSearchTerm ? (
                                 <button
@@ -949,6 +1020,25 @@ export default function Transactions() {
                                 {label} · {statusCounts[key]}
                             </button>
                         ))}
+                        <ChecklistMenu
+                            icon={Highlighter}
+                            label="Tô màu"
+                            title="Tô màu dòng"
+                            items={TX_HIGHLIGHTS}
+                            checked={highlighted}
+                            onChange={changeHighlighted}
+                            className="ml-auto hidden xl:block"
+                        />
+                        <ChecklistMenu
+                            icon={Columns3}
+                            label="Cột"
+                            title="Ẩn hiện cột"
+                            items={TX_COLUMNS.map(({ id, header }) => ({ id, label: header }))}
+                            checked={visibleColumns.map((col) => col.id)}
+                            onChange={changeVisibleColumns}
+                            minChecked={1}
+                            className="hidden xl:block"
+                        />
                     </div>
                 </div>
             </div>
@@ -1017,15 +1107,15 @@ export default function Transactions() {
                         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
                             <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto lg:grid lg:min-h-[min(28rem,calc(90dvh-10rem))] lg:grid-cols-[5fr_6fr]">
                                 <div className="flex flex-col lg:border-r lg:border-slate-200">
-                                    <div className={clsx('px-5 py-5 text-center text-white transition-colors lg:flex lg:flex-1 lg:flex-col lg:justify-center', editingId && formData.status === 'PAID' ? 'bg-emerald-700' : 'bg-blue-700')}>
-                                        <label htmlFor="tx-amount" className="block font-semibold !text-white">Số tiền gốc</label>
-                                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-white/30 px-2 focus-within:border-white">
+                                    <div className={clsx('border-b border-slate-100 px-5 py-5 text-center transition-colors lg:flex lg:flex-1 lg:flex-col lg:justify-center', editingId && formData.status === 'PAID' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-ink')}>
+                                        <label htmlFor="tx-amount" className="block font-semibold !text-slate-600">Số tiền gốc</label>
+                                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-slate-300 px-2 focus-within:border-ink">
                                             <input
                                                 id="tx-amount"
                                                 type="text"
                                                 inputMode="numeric"
                                                 required
-                                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-white caret-white lg:text-4xl !outline-none placeholder:text-white/60"
+                                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-ink lg:text-4xl !outline-none placeholder:text-slate-400"
                                                 style={{ width: `${(formData.amount ? Number(formData.amount).toLocaleString('vi-VN').length : 1) + 1}ch` }}
                                                 value={formData.amount ? Number(formData.amount).toLocaleString('vi-VN') : ''}
                                                 onChange={e => {
@@ -1034,17 +1124,17 @@ export default function Transactions() {
                                                 }}
                                                 placeholder="0"
                                             />
-                                            <span className="shrink-0 text-2xl font-bold text-white/85">₫</span>
+                                            <span className="shrink-0 text-2xl font-bold text-slate-500">₫</span>
                                         </div>
                                         {Number(formData.amount) > 0 && (
-                                            <p className="mt-2 text-[13px] text-white/85">{readMoney(Number(formData.amount))}</p>
+                                            <p className="mt-2 text-[13px] text-slate-500">{readMoney(Number(formData.amount))}</p>
                                         )}
                                         <div className="mt-3 flex flex-wrap justify-center gap-2">
                                             {[['+1tr', 1_000_000], ['+5tr', 5_000_000], ['+10tr', 10_000_000]].map(([label, step]) => (
                                                 <button
                                                     key={label}
                                                     type="button"
-                                                    className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
+                                                    className="chip hover:border-slate-300"
                                                     onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) + step) }))}
                                                 >
                                                     {label}
@@ -1052,7 +1142,7 @@ export default function Transactions() {
                                             ))}
                                             <button
                                                 type="button"
-                                                className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
+                                                className="chip hover:border-slate-300"
                                                 onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) * 1000) }))}
                                                 aria-label="Nhân 1000"
                                             >
@@ -1061,7 +1151,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-customer" className="text-[13px] text-slate-600">Khách hàng</label>
                                         <div className="relative" ref={comboboxRef}>
                                             <input
@@ -1109,10 +1199,7 @@ export default function Transactions() {
                                                         </div>
                                                     ))}
                                                     {customerSearch &&
-                                                        !customers?.some(
-                                                            (c) =>
-                                                                (c.name ?? '').toLowerCase() === customerSearch.toLowerCase()
-                                                        ) && (
+                                                        !customers?.some((c) => isSameName(c.name, customerSearch)) && (
                                                         <div
                                                             onClick={() => {
                                                                 setNewCustomerName(customerSearch);
@@ -1135,7 +1222,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 lg:border-b-0 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 lg:border-b-0 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-date" className="text-[13px] text-slate-600">Ngày</label>
                                         <div ref={dateInputRef}>
                                             <DateInput
@@ -1163,7 +1250,7 @@ export default function Transactions() {
                                                         onClick={() => setFormData({ ...formData, type: config.code })}
                                                         className={clsx(
                                                             'flex min-h-[var(--tap-min)] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-semibold leading-tight transition-colors lg:min-h-12 lg:text-sm',
-                                                            selected ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                                            selected ? 'border-ink bg-ink text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                                                         )}
                                                     >
                                                         <span className="min-w-0 break-words">{config.name}</span>
@@ -1174,7 +1261,7 @@ export default function Transactions() {
                                         </div>
                                     </div>
 
-                                    <div className="border-b border-slate-100 px-5 pb-2 pt-4 transition-colors lg:flex lg:flex-1 lg:flex-col focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]">
+                                    <div className="border-b border-slate-100 px-5 pb-2 pt-4 transition-colors lg:flex lg:flex-1 lg:flex-col focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
                                         <label htmlFor="tx-content" className="block text-[13px] text-slate-600">Nội dung</label>
                                         <textarea
                                             id="tx-content"
@@ -1288,7 +1375,7 @@ export default function Transactions() {
                                     <label className="flex min-h-[var(--tap-min)] mr-auto cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
                                         <input
                                             type="checkbox"
-                                            className="h-5 w-5 cursor-pointer accent-blue-700"
+                                            className="h-5 w-5 cursor-pointer accent-ink"
                                             checked={createAnother}
                                             onChange={(e) => setCreateAnother(e.target.checked)}
                                         />
@@ -1397,53 +1484,39 @@ export default function Transactions() {
                                 <caption className="sr-only">Danh sách giao dịch</caption>
                                 <thead className="table-head sticky top-0 z-10 shadow-sm">
                                     <tr>
-                                        <th scope="col" className="table-th">Ngày</th>
-                                        <th scope="col" className="table-th">Khách hàng</th>
-                                        <th scope="col" className="table-th">Nội dung</th>
-                                        <th scope="col" className="table-th text-right">Gốc</th>
-                                        <th scope="col" className="table-th text-right">Tiền lãi</th>
-                                        <th scope="col" className="table-th text-right">Tổng cộng</th>
-                                        <th scope="col" className="table-th text-center">Trạng thái</th>
+                                        {visibleColumns.map(({ id, header, align }) => (
+                                            <th key={id} scope="col" className={clsx('table-th', align)}>{header}</th>
+                                        ))}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {paginatedTransactions.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const { principal, interest, total, prepaid } = txBalance(tx);
+                                        const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id) };
                                         const isSelected = selectedTx?._id === tx._id;
+                                        const highlight = highlighted.includes(tx.status) && TX_HIGHLIGHTS.find((h) => h.id === tx.status)?.rowClass;
 
                                         return (
                                             <tr
                                                 key={tx._id}
                                                 className={clsx(
                                                     'table-row cursor-pointer border-l-4 transition-colors',
-                                                    isSelected ? 'border-l-blue-600 !bg-blue-50/70' : 'border-l-transparent hover:bg-slate-50/90'
+                                                    isSelected ? 'border-l-blue-600' : 'border-l-transparent',
+                                                    highlight || (isSelected ? '!bg-blue-50/70' : 'hover:bg-slate-50/90')
                                                 )}
                                                 onClick={() => setSelectedTxId(tx._id)}
                                                 onDoubleClick={() => handleEdit(tx)}
                                                 aria-selected={isSelected}
                                             >
-                                                <td className="table-td font-mono tabular-nums text-slate-600">{formatDate(tx.transaction_date)}</td>
-                                                <td className="table-td max-w-[14rem]">
-                                                    <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800" aria-label={`Xem giao dịch của ${customerName}`} onClick={() => setSelectedTxId(tx._id)}>{customerName}</button>
-                                                </td>
-                                                <td className="table-td w-2/5 min-w-36 whitespace-normal">
-                                                    <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
-                                                    {tx.carried_from && <p className="mt-0.5 text-xs font-medium text-slate-500">Từ năm {tx.carried_from.split('/')[0]}</p>}
-                                                </td>
-                                                <td className="table-td text-right font-mono tabular-nums text-slate-700">{principal.toLocaleString('vi-VN')}</td>
-                                                <td className="table-td text-right font-mono tabular-nums text-amber-800">{interest.toLocaleString('vi-VN')}</td>
-                                                <td className="table-td text-right font-mono font-bold tabular-nums text-blue-700">
-                                                    {total.toLocaleString('vi-VN')}
-                                                    {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
-                                                </td>
-                                                <td className="table-td text-center"><TxStatusBadge paid={tx.status === 'PAID'} /></td>
+                                                {visibleColumns.map(({ id, align, cellClass, cell }) => (
+                                                    <td key={id} className={clsx('table-td', align, cellClass)}>{cell(row)}</td>
+                                                ))}
                                             </tr>
                                         );
                                     })}
                                     {totalFilteredCount === 0 && (
                                         <tr>
-                                            <td colSpan={7} className="table-td py-12 text-center">
+                                            <td colSpan={visibleColumns.length} className="table-td py-12 text-center">
                                                 <div className="flex flex-col items-center justify-center text-slate-400">
                                                     <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 border border-dashed border-slate-200">
                                                         <Search size={22} className="opacity-40" />
@@ -1515,7 +1588,7 @@ export default function Transactions() {
             </div>
             {selectedTx && (() => {
                 const { principal, interest, total, prepaid } = txBalance(selectedTx);
-                const months = Number(selectedTx.balance?.months_since ?? selectedTx.interest_calculation?.months ?? 0).toLocaleString('vi-VN');
+                const months = interestMonths(selectedTx).toLocaleString('vi-VN');
                 const rate = Number(selectedTx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
                 const typeConfig = configs?.find(c => c.code === selectedTx.type);
                 const isPaid = selectedTx.status === 'PAID';
@@ -1535,25 +1608,22 @@ export default function Transactions() {
                         footer={
                             <div className="modal-actions">
                                 <Button action="edit" onClick={() => { closeDetail(); handleEdit(selectedTx); }} />
-                                <Button
-                                    look={isPaid ? 'secondary' : 'primary'}
-                                    icon={isPaid ? Clock : Check}
-                                    onClick={(e) => handleStatusToggle(e, selectedTx)}
-                                    loading={updateMutation.isPending}
-                                >
-                                    {isPaid ? 'Chuyển về chưa trả' : 'Đánh dấu đã trả'}
-                                </Button>
+                                {!isPaid && (
+                                    <Button look="primary" icon={Check} onClick={(e) => handleStatusToggle(e, selectedTx)} loading={updateMutation.isPending}>
+                                        Đánh dấu đã trả
+                                    </Button>
+                                )}
                             </div>
                         }
                     >
-                        <div className={clsx('px-5 py-6 text-center text-white', isPaid ? 'bg-emerald-700' : 'bg-blue-700')}>
-                            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold">
+                        <div className={clsx('px-5 py-6 text-center', isPaid ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-ink')}>
+                            <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[13px] font-semibold">
                                 {isPaid ? <Check size={14} aria-hidden /> : <Clock size={14} aria-hidden />}
                                 {isPaid ? 'Đã trả' : 'Chưa trả'}{isPaid && selectedTx.closed_at && ` ${formatDate(selectedTx.closed_at)}`}
                             </p>
                             <p className="mt-3 whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
-                            <p className="mt-1.5 text-sm text-white/85">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
-                            {selectedTx.carried_from && <p className="mt-1 text-sm text-white/85">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
+                            <p className="mt-1.5 text-sm text-slate-500">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
+                            {selectedTx.carried_from && <p className="mt-1 text-sm text-slate-500">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
                         </div>
 
                         <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">

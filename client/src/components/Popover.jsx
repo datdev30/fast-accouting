@@ -141,7 +141,6 @@ export default function Popover({
             ref={panelRef}
             className={clsx(
                 'fixed z-[70] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl',
-                'animate-in fade-in zoom-in-95 duration-150',
                 className
             )}
             style={{ top: 0, left: 0, minWidth, visibility: 'hidden' }}

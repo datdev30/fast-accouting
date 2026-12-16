@@ -8,7 +8,6 @@ import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import AppModal from '../components/AppModal';
-import { getInterestConfigColorScheme } from '../utils/colorSchemes';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { EmptyStates } from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
@@ -260,26 +259,22 @@ export default function InterestConfigs() {
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4 xl:grid-cols-5">
                 {configs?.map(config => {
-                    const colors = getInterestConfigColorScheme(config.code);
                     const isLiquidation = config.code?.toLowerCase().includes('tl') || config.name?.toLowerCase().includes('thanh lý');
 
                     return (
                         <div
                             key={config._id}
                             onClick={() => handleEdit(config)}
-                            className="group relative bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm hover:shadow-md hover:shadow-blue-500/10 hover:border-blue-200 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col items-center text-center card-hover"
+                            className="group relative bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-lift hover:border-slate-300 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col items-center text-center card-hover"
                         >
-                            {/* Visual Pattern Overlays */}
-                            <div className={`absolute top-0 right-0 w-20 h-20 bg-gradient-to-br ${colors.gradient} opacity-[0.03] group-hover:opacity-[0.08] rounded-full -mr-10 -mt-10 transition-all duration-700 group-hover:scale-150`}></div>
-
                             <div className="relative z-10 flex flex-col items-center w-full">
                                 <div className="flex justify-between items-start gap-2 w-full mb-3">
-                                    <div className={`w-10 h-10 shrink-0 bg-gradient-to-br ${colors.gradient} rounded-lg flex items-center justify-center ${colors.icon} shadow-md shadow-current/10 ring-2 ring-white`}>
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-ink">
                                         <Percent size={20} strokeWidth={2.5} />
                                     </div>
 
                                     <div className="flex min-w-0 flex-col items-end gap-0.5">
-                                        <span className={`px-1.5 py-0.5 rounded text-[13px] font-bold whitespace-nowrap border shadow-sm ${isLiquidation ? 'border-amber-200 bg-amber-50 text-amber-600' : 'border-blue-200 bg-blue-50 text-blue-600'}`}>
+                                        <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${isLiquidation ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700'}`}>
                                             {isLiquidation ? 'Thanh lý' : 'Định kỳ'}
                                         </span>
                                         <span className="max-w-full truncate text-[13px] font-semibold text-slate-400 font-mono">#{config.code}</span>
@@ -287,15 +282,15 @@ export default function InterestConfigs() {
                                 </div>
 
                                 <div className="mb-1 w-full">
-                                    <h3 className="text-base font-bold text-slate-900 leading-tight mb-2 group-hover:text-blue-600 transition-colors line-clamp-2 break-words">
+                                    <h3 className="text-base font-bold text-slate-900 leading-tight mb-2 line-clamp-2 break-words">
                                         {config.name}
                                     </h3>
                                     <div className="flex justify-center">
-                                        <div className={`px-3 py-1.5 rounded-lg ${colors.bgIcon} flex items-center gap-1 shadow-md shadow-current/20`}>
-                                            <span className="text-xl font-bold text-white leading-none">
+                                        <div className="flex items-baseline gap-1 text-ink">
+                                            <span className="text-2xl font-bold leading-none tabular-nums">
                                                 {config.rate_per_month}%
                                             </span>
-                                            <span className="text-[13px] font-bold text-white/90 uppercase">/ Th</span>
+                                            <span className="text-[13px] text-slate-500">/ tháng</span>
                                         </div>
                                     </div>
                                 </div>

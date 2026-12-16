@@ -3,8 +3,24 @@
   html:root {
     --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
     --font-body: var(--font-sans);
-    --color-text: #0f172a;
-    --color-text-muted: #475569;
+    --color-text: #0e1116;
+    --color-text-muted: #5b6472;
+
+    /* Bảng xám và độ bo của bộ Cirrus (uiverse.io, giấy phép MIT). Chỉ dùng trên màn hình để bản in giữ nguyên. */
+    --color-slate-50: #f3f6fa;
+    --color-slate-100: #eef2f6;
+    --color-slate-200: #e3e8ee;
+    --color-slate-300: #cbd3dd;
+    --color-slate-400: #8a93a3;
+    --color-slate-500: #5b6472;
+    --color-slate-600: #454d5a;
+    --color-slate-700: #303742;
+    --color-slate-800: #1c222b;
+    --color-slate-900: #0e1116;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.5rem;
   }
 
   .accounting-app {
@@ -18,7 +34,17 @@
     font-variant-numeric: lining-nums tabular-nums;
   }
   .accounting-app .font-extrabold { font-weight: 700; }
+  html body { background-color: var(--color-canvas); }
   .print-preview-frame { --font-body: 'Open Sans', system-ui, sans-serif; }
+  .print-preview-frame__scale {
+    --color-slate-50: oklch(98.4% 0.003 247.858);
+    --color-slate-100: oklch(96.8% 0.007 247.896);
+    --color-slate-300: oklch(86.9% 0.022 252.894);
+    --color-slate-600: oklch(44.6% 0.043 257.281);
+    --color-slate-700: oklch(37.2% 0.044 257.287);
+    --color-slate-800: oklch(27.9% 0.041 260.031);
+    color: #0f172a;
+  }
 
   .accounting-app .section-kicker,
   .accounting-app .field-label,
@@ -27,34 +53,31 @@
     font-weight: 600;
     letter-spacing: normal;
     text-transform: none;
-    color: #475569;
+    color: #5b6472;
   }
 
   .accounting-app .table-td { padding-block: 0.625rem; }
   .accounting-app .table-th { padding-block: 0.5rem; }
   .accounting-app :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
-  .accounting-app label { font-size: 0.8125rem; letter-spacing: normal; text-transform: none; color: #475569; }
+  .accounting-app label { font-size: 0.8125rem; letter-spacing: normal; text-transform: none; color: #5b6472; }
   .accounting-app .badge-warning { color: #92400e; }
   .accounting-app .badge-success { color: #047857; }
-  .accounting-app .tabbar__item { font-size: 0.75rem; white-space: nowrap; }
-  @media (max-width: 359px) { .accounting-app .tabbar__item { font-size: 0.6875rem; } }
   .accounting-app input.pl-10 { padding-inline-start: 2.75rem; }
   .accounting-app #tx-amount { font-size: clamp(1.25rem, 6vw, 1.875rem); }
 
   .ledger-summary {
-    border: 1px solid #cbd5e1;
-    border-top: 3px solid #2563eb;
-    border-radius: 0.75rem;
+    border: 1px solid var(--color-slate-200);
+    border-radius: var(--radius-2xl);
     background: #fff;
     padding: 1rem;
   }
-  .ledger-caption { color: #475569; font-size: 0.8125rem; font-weight: 500; }
+  .ledger-caption { color: #5b6472; font-size: 0.8125rem; font-weight: 500; }
   .ledger-total {
     font-size: clamp(1.375rem, 2.5vw, 1.75rem);
     font-weight: 700;
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
-    color: #0f172a;
+    color: #0e1116;
     overflow-wrap: anywhere;
   }
   .ledger-breakdown {
@@ -63,11 +86,11 @@
     gap: 0.75rem;
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e3e8ee;
   }
-  .ledger-breakdown dt { font-size: 0.8125rem; color: #475569; }
+  .ledger-breakdown dt { font-size: 0.8125rem; color: #5b6472; }
   .ledger-breakdown dd { margin-top: 0.25rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .ledger-entry { padding: 1rem 0; border-bottom: 1px solid #e2e8f0; }
+  .ledger-entry { padding: 1rem 0; border-bottom: 1px solid #e3e8ee; }
   .ledger-entry:last-child { border-bottom: 0; }
   .ledger-entry-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
   .ledger-entry-title { min-width: 0; overflow-wrap: anywhere; }
@@ -76,7 +99,7 @@
   .accounting-app .transaction-amounts { grid-template-columns: minmax(0, 1fr); }
   .transaction-amounts > div { min-width: 0; display: flex; justify-content: space-between; gap: 0.75rem; }
   .transaction-amounts > div > p:last-child { text-align: right; overflow-wrap: anywhere; }
-  .transaction-amounts > div:last-child { border-top: 1px solid #e2e8f0; padding-top: 0.5rem; }
+  .transaction-amounts > div:last-child { border-top: 1px solid #e3e8ee; padding-top: 0.5rem; }
   @media (pointer: coarse) {
     .accounting-app .table-td { padding-block: 0.75rem; }
     .accounting-app input:not([type='checkbox']):not([type='radio']):not([type='range']),

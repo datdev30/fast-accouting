@@ -61,7 +61,7 @@ export default function PartialPaymentModal({ customerId, payment, onClose }) {
         mutation.mutate({ ...base, ...query, note: note.trim(), pin, token: preview.data.token });
     };
 
-    const row = 'grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-blue-50 focus-within:shadow-[inset_3px_0_0_#1d4ed8]';
+    const row = 'grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]';
     const field = 'h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400';
     const amountText = amount ? Number(amount).toLocaleString('vi-VN') : '';
 
@@ -84,30 +84,30 @@ export default function PartialPaymentModal({ customerId, payment, onClose }) {
         >
             <div className="lg:grid lg:min-h-[min(28rem,calc(90dvh-10rem))] lg:grid-cols-[5fr_6fr]">
                 <form id="partial-payment-form" onSubmit={handleSubmit} className="flex flex-col lg:border-r lg:border-slate-200">
-                    <div className="bg-blue-700 px-5 py-5 text-center text-white lg:flex lg:flex-1 lg:flex-col lg:justify-center">
-                        <label htmlFor="pay-amount" className="block font-semibold !text-white">Số tiền khách trả</label>
-                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-white/30 px-2 focus-within:border-white">
+                    <div className="border-b border-slate-100 bg-slate-50 px-5 py-5 text-center text-ink lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+                        <label htmlFor="pay-amount" className="block font-semibold !text-slate-600">Số tiền khách trả</label>
+                        <div className="mx-auto mt-1 flex w-fit max-w-full items-baseline justify-center border-b-2 border-slate-300 px-2 focus-within:border-ink">
                             <input
                                 id="pay-amount"
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete="off"
                                 required
-                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-white caret-white !outline-none placeholder:text-white/60 lg:text-4xl"
+                                className="min-w-0 max-w-full bg-transparent text-center text-3xl font-bold tabular-nums text-ink !outline-none placeholder:text-slate-400 lg:text-4xl"
                                 style={{ width: `${(amountText.length || 1) + 1}ch` }}
                                 value={amountText}
                                 onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 12))}
                                 placeholder="0"
                             />
-                            <span className="shrink-0 text-2xl font-bold text-white/85">₫</span>
+                            <span className="shrink-0 text-2xl font-bold text-slate-500">₫</span>
                         </div>
-                        {Number(amount) > 0 && <p className="mt-2 text-[13px] text-white/85">{readMoney(Number(amount))}</p>}
+                        {Number(amount) > 0 && <p className="mt-2 text-[13px] text-slate-500">{readMoney(Number(amount))}</p>}
                         <div className="mt-3 flex flex-wrap justify-center gap-2">
                             {[['+1tr', 1_000_000], ['+5tr', 5_000_000], ['+10tr', 10_000_000]].map(([label, step]) => (
                                 <button
                                     key={label}
                                     type="button"
-                                    className="chip border-transparent bg-white/15 text-white hover:border-transparent hover:bg-white/25 focus-visible:outline-white"
+                                    className="chip hover:border-slate-300"
                                     onClick={() => setAmount((prev) => String(Number(prev) + step))}
                                 >
                                     {label}

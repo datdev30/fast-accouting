@@ -28,6 +28,9 @@
   --color-primary: #2563EB;
   --color-primary-hover: #1D4ED8;
   --color-secondary: #3B82F6;
+  --color-ink: #0e1116;
+  --color-canvas: #edf2f7;
+  --shadow-lift: 0 1px 1px rgb(14 17 22 / 0.04), 0 20px 40px -24px rgb(14 17 22 / 0.18);
   --color-cta: #F97316;
   --color-cta-hover: #EA580C;
 
@@ -161,7 +164,7 @@ body,
   overflow: hidden;
   /* Prevent body scroll, delegate to Layout */
   overscroll-behavior: none;
-  background-color: var(--color-background);
+  background-color: var(--color-canvas);
 }
 
 @media print {
@@ -210,15 +213,15 @@ body {
 
   /* Surfaces - Design Spec */
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-slate-200;
+    @apply bg-white rounded-2xl shadow-lift border border-slate-200;
   }
 
   .card-soft {
-    @apply bg-white rounded-xl shadow-sm border border-slate-100;
+    @apply bg-white rounded-2xl shadow-lift border border-slate-200;
   }
 
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-md hover:border-blue-200;
+    @apply transition-all duration-300 hover:shadow-md hover:border-slate-300;
   }
 
   .card-header {
@@ -227,13 +230,13 @@ body {
 
   /* --- Nút của dự án (components/Button.jsx) ------------------
      Mỗi kiểu chỉ khai báo màu; hình dáng nằm chung ở .btn và .btn-icon. */
-  .btn-primary { --btn-bg: #1d4ed8; --btn-hover: #1e40af; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
-  .btn-success { --btn-bg: #047857; --btn-hover: #065f46; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
-  .btn-danger { --btn-bg: #dc2626; --btn-hover: #b91c1c; --btn-fg: #fff; --btn-cell: rgb(0 0 0 / 0.16); }
-  .btn-secondary { --btn-line: #cbd5e1; --btn-cell: #f1f5f9; }
-  .btn-edit { --btn-line: #bfdbfe; --btn-hover: #eff6ff; --btn-fg: #1d4ed8; --btn-cell: #dbeafe; }
+  .btn-primary { --btn-bg: var(--color-ink); --btn-hover: #1a1f28; --btn-fg: #fff; --btn-cell: var(--color-ink); }
+  .btn-success { --btn-bg: #047857; --btn-hover: #065f46; --btn-fg: #fff; --btn-cell: #047857; }
+  .btn-danger { --btn-bg: #dc2626; --btn-hover: #b91c1c; --btn-fg: #fff; --btn-cell: #dc2626; }
+  .btn-secondary { --btn-line: #d5dce4; --btn-cell: #f3f6fa; }
+  .btn-edit { --btn-line: #d5dce4; --btn-fg: var(--color-ink); --btn-cell: #eef2f6; }
   .btn-delete { --btn-line: #fecaca; --btn-hover: #fef2f2; --btn-fg: #b91c1c; --btn-cell: #fee2e2; }
-  .btn-neutral { --btn-fg: #475569; --btn-cell: #f1f5f9; }
+  .btn-neutral { --btn-fg: #454d5a; --btn-cell: #f3f6fa; }
 
   .btn,
   .btn-icon {
@@ -241,16 +244,18 @@ body {
     flex-shrink: 0;
     min-width: var(--tap-min);
     min-height: var(--tap-min);
-    color: var(--btn-fg, #334155);
+    color: var(--btn-fg, var(--color-ink));
     cursor: pointer;
-    transition: background-color 0.15s, color 0.15s, transform 0.1s;
+    transition: background-color 0.22s, color 0.22s, box-shadow 0.22s, transform 0.14s;
   }
 
   .btn {
-    align-items: stretch;
-    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-inline: calc(var(--btn-pad) + 4px);
     border: 1px solid var(--btn-line, transparent);
-    border-radius: 10px;
+    border-radius: 999px;
     background: var(--btn-bg, #fff);
     font-size: var(--btn-fs);
     font-weight: 600;
@@ -267,8 +272,6 @@ body {
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: calc(var(--tap-min) - 2px);
-    background: var(--btn-cell);
     transition: inherit;
   }
 
@@ -280,19 +283,16 @@ body {
   .btn-icon > .btn__icon {
     width: calc(var(--tap-min) - 4px);
     height: calc(var(--tap-min) - 4px);
-    border-radius: 10px;
+    border-radius: 999px;
+    background: var(--btn-cell);
   }
 
-  .btn__label {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    padding-inline: var(--btn-pad);
+  .btn-primary.btn {
+    box-shadow: 0 1px 1px rgb(14 17 22 / 0.06), 0 14px 28px -18px rgb(14 17 22 / 0.4);
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--btn-hover, #f8fafc);
+    background: var(--btn-hover, #f3f6fa);
   }
 
   .btn-icon:hover:not(:disabled) > .btn__icon {
@@ -315,12 +315,12 @@ body {
   }
 
   @media (max-width: 639.98px) {
-    .btn-compact > .btn__label {
-      display: none;
+    .btn-compact {
+      padding: 0;
     }
 
-    .btn-compact > .btn__icon {
-      flex: 1;
+    .btn-compact > .btn__label {
+      display: none;
     }
   }
 
@@ -333,17 +333,14 @@ body {
       z-index: 30;
       width: 56px;
       height: 56px;
-      border-radius: 18px;
-      box-shadow: 0 8px 20px -4px rgb(29 78 216 / 0.5);
-      --btn-cell: transparent;
+      padding: 0;
+      border-radius: 999px;
+      --btn-bg: var(--color-primary);
+      --btn-hover: var(--color-primary-hover);
     }
 
     .btn-fab > .btn__label {
       display: none;
-    }
-
-    .btn-fab > .btn__icon {
-      flex: 1;
     }
 
     .btn-fab > .btn__icon > svg {
@@ -363,7 +360,7 @@ body {
   }
 
   .icon-btn {
-    @apply p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply p-2 text-slate-500 hover:bg-slate-100 rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
   /* Inputs - Desktop */
@@ -385,7 +382,7 @@ body {
 
   /* Ô lọc / tìm kiếm trên toolbar — cùng chiều cao với nút; không @apply input (Tailwind v4) */
   .input-filter {
-    @apply min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400;
+    @apply min-h-10 w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none transition-all placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400;
   }
 
   /* Hàng bộ lọc dưới tiêu đề trang */
@@ -401,7 +398,7 @@ body {
 
   /* Nút xóa nhanh bộ lọc (X) — cùng chiều cao toolbar */
   .filter-clear-btn {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors;
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors;
     @apply hover:bg-red-50 hover:text-red-600;
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1;
   }
@@ -536,7 +533,7 @@ body {
   }
 
   .checkbox:checked {
-    @apply border-blue-600 bg-blue-600;
+    @apply border-ink bg-ink;
   }
 
   .checkbox:checked::before {
@@ -585,7 +582,7 @@ body {
   }
 
   .table-head {
-    @apply bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider;
+    @apply border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider;
   }
 
   .table-th {
@@ -729,7 +726,7 @@ body {
      scroll. Gom về đây để sửa một chỗ là đúng tất cả.
      ========================================================== */
   .modal-overlay {
-    @apply fixed inset-0 flex items-center justify-center bg-slate-900/60 backdrop-blur-md;
+    @apply fixed inset-0 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm;
     z-index: var(--modal-z, 50);
     padding: 1rem;
     padding-top: max(1rem, var(--safe-t));
@@ -752,7 +749,7 @@ body {
 
   /* sticky: nút submit không bị bàn phím ảo đẩy khuất */
   .modal-footer {
-    @apply sticky bottom-0 z-[1] flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-4;
+    @apply sticky bottom-0 z-[1] flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-white px-5 py-4;
   }
 
   /* Dưới 640px: dán đáy màn hình, bo góc trên — dễ với ngón cái hơn */
@@ -793,29 +790,16 @@ body {
   }
 
   .info-page__kicker {
-    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-blue-600/90;
+    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500;
     font-family: var(--font-heading);
   }
 
   .info-page__title-icon {
-    @apply hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/30 sm:flex;
+    @apply hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-white sm:flex;
   }
 
   .info-page__hero {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-md shadow-slate-200/50;
-    background-image: linear-gradient(180deg, rgba(239, 246, 255, 0.65) 0%, #fff 45%);
-  }
-
-  .info-page__hero-accent {
-    @apply absolute inset-x-0 top-0 z-[1] h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500;
-  }
-
-  .info-page__hero-blob {
-    @apply pointer-events-none absolute -right-20 -top-24 z-0 h-56 w-56 rounded-full bg-indigo-400/15 blur-3xl;
-  }
-
-  .info-page__hero-blob-2 {
-    @apply pointer-events-none absolute -bottom-16 -left-12 z-0 h-44 w-44 rounded-full bg-emerald-400/10 blur-3xl;
+    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-lift;
   }
 
   .info-page__hero-inner {
@@ -831,17 +815,11 @@ body {
   }
 
   .info-page__status-pill {
-    @apply inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/90 bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-1 text-[11px] font-semibold text-emerald-900 shadow-sm shadow-emerald-500/5;
+    @apply inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-900 shadow-lift;
   }
 
   .info-page__changelog-card {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-4 py-4 shadow-md shadow-slate-200/40 sm:px-5 sm:py-5;
-    background-image: linear-gradient(145deg, rgba(248, 250, 252, 0.95) 0%, #fff 55%, rgba(239, 246, 255, 0.35) 100%);
-  }
-
-  .info-page__changelog-card::before {
-    content: '';
-    @apply pointer-events-none absolute left-0 top-0 h-full w-1 rounded-l-2xl bg-gradient-to-b from-blue-400/80 via-indigo-400/50 to-emerald-400/60;
+    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-4 py-4 shadow-lift sm:px-5 sm:py-5;
   }
 
   .info-page__changelog-heading {
@@ -863,13 +841,7 @@ body {
   }
 
   .info-page__session {
-    @apply relative overflow-hidden rounded-2xl border border-emerald-200/50 bg-gradient-to-br from-emerald-50/95 via-white to-sky-50/90 px-4 py-4 shadow-md shadow-emerald-500/5 sm:px-5 sm:py-5;
-  }
-
-  .info-page__session::after {
-    content: '';
-    @apply pointer-events-none absolute -bottom-10 -right-10 h-36 w-36 rounded-full;
-    background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 68%);
+    @apply relative overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-lift sm:px-5 sm:py-5;
   }
 
   .info-page__session-heading {
@@ -883,16 +855,7 @@ body {
   }
 
   .guide-page__hero {
-    @apply relative mb-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6 lg:mb-8;
-    background-image: linear-gradient(125deg, #fff 0%, rgba(239, 246, 255, 0.55) 42%, rgba(250, 245, 255, 0.35) 100%);
-  }
-
-  .guide-page__hero-accent {
-    @apply pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-indigo-500 via-blue-500 to-teal-500;
-  }
-
-  .guide-page__hero-blob {
-    @apply pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-blue-400/12 blur-3xl;
+    @apply relative mb-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lift sm:p-6 lg:mb-8;
   }
 
   .guide-page__hero-inner {
@@ -900,11 +863,11 @@ body {
   }
 
   .guide-page__hero-icon {
-    @apply flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-lg shadow-blue-600/25;
+    @apply flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-white;
   }
 
   .guide-page__kicker {
-    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600/90;
+    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500;
     font-family: var(--font-heading);
   }
 
@@ -913,8 +876,7 @@ body {
   }
 
   .guide-page__toc {
-    @apply hidden lg:block sticky top-4 z-[2] rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-md shadow-slate-200/35 backdrop-blur-sm;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.92) 100%);
+    @apply hidden lg:block sticky top-4 z-[2] rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-lift backdrop-blur-sm;
   }
 
   .guide-page__toc-label {
@@ -931,7 +893,7 @@ body {
   }
 
   .guide-page__toc-link--active {
-    @apply border-blue-100 bg-gradient-to-r from-blue-50/95 to-indigo-50/50 text-blue-800 shadow-sm shadow-blue-500/5;
+    @apply bg-ink text-white hover:bg-ink hover:text-white;
   }
 
   .guide-page__toc-foot {
@@ -947,13 +909,7 @@ body {
   }
 
   .guide-page__section-panel {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-200/30 sm:p-6 lg:p-7;
-    background-image: linear-gradient(165deg, #fff 0%, rgba(248, 250, 252, 0.65) 100%);
-  }
-
-  .guide-page__section-panel::before {
-    content: '';
-    @apply pointer-events-none absolute left-0 top-0 h-full w-[3px] rounded-l-2xl bg-gradient-to-b from-blue-500/85 via-indigo-400/70 to-teal-500/65;
+    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lift sm:p-6 lg:p-7;
   }
 
   .guide-page__section-title {
@@ -986,7 +942,7 @@ body {
   }
 
   .guide-page__protip {
-    @apply mt-4 flex gap-3 rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50/95 to-orange-50/50 px-4 py-3.5 text-sm leading-relaxed text-amber-950 shadow-sm shadow-amber-500/5;
+    @apply mt-4 flex gap-3 rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-3.5 text-sm leading-relaxed text-amber-950 shadow-sm shadow-amber-500/5;
   }
 
   .guide-page__role-grid {
@@ -1002,7 +958,7 @@ body {
   }
 
   .guide-page__role-card--admin {
-    @apply border-purple-200/80 bg-gradient-to-br from-purple-50/90 to-indigo-50/50;
+    @apply border-slate-200/90 bg-white;
   }
 
   .guide-page__role-title {
@@ -1028,16 +984,11 @@ body {
   }
 
   .reports-page__masthead {
-    @apply relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5 lg:p-6;
-    background-image: linear-gradient(135deg, #fff 0%, rgba(248, 250, 252, 0.95) 45%, rgba(239, 246, 255, 0.35) 100%);
-  }
-
-  .reports-page__masthead-accent {
-    @apply pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500;
+    @apply relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-lift sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5 lg:p-6;
   }
 
   .reports-page__kicker {
-    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600/90;
+    @apply mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500;
     font-family: var(--font-heading);
   }
 
@@ -1054,37 +1005,12 @@ body {
     @apply col-span-2 md:col-span-1;
   }
 
-  .reports-page__kpi-card--recovery {
-    background-image: linear-gradient(160deg, rgba(236, 253, 245, 0.45) 0%, #fff 55%);
-  }
-
-  .reports-page__kpi-card--recovery::before {
-    @apply bg-gradient-to-b from-emerald-500 to-teal-600;
-  }
-
-  .reports-page__kpi-card--avg-debt {
-    background-image: linear-gradient(160deg, rgba(245, 243, 255, 0.45) 0%, #fff 55%);
-  }
-
-  .reports-page__kpi-card--avg-debt::before {
-    @apply bg-gradient-to-b from-violet-500 to-indigo-600;
-  }
-
   .reports-page__kpi-icon--avg-debt {
-    @apply border-violet-100 bg-violet-50 text-violet-700;
+    @apply border-slate-100 bg-slate-50 text-slate-600;
   }
 
   .reports-page__kpi-card {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white py-3 pl-5 pr-3 shadow-sm transition-all duration-300 hover:border-slate-300/90 hover:shadow-md sm:py-5 sm:pl-6 sm:pr-5;
-  }
-
-  .reports-page__kpi-card::before {
-    content: '';
-    @apply absolute bottom-3 left-2 top-3 w-1 rounded-full sm:bottom-4 sm:left-3 sm:top-4;
-  }
-
-  .reports-page__kpi-card--principal::before {
-    @apply bg-gradient-to-b from-blue-500 to-blue-600;
+    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-lift sm:p-5;
   }
 
   .reports-page__kpi-icon {
@@ -1121,12 +1047,7 @@ body {
   }
 
   .reports-page__charts-panel {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-md shadow-slate-200/30;
-    background-image: linear-gradient(180deg, rgba(248, 250, 252, 0.85) 0%, #fff 18%);
-  }
-
-  .reports-page__charts-panel-accent {
-    @apply pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent;
+    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-lift;
   }
 
   .reports-page__charts-panel-inner {
@@ -1301,7 +1222,7 @@ body {
 
 /* Skip Link for Keyboard Navigation */
 .skip-link {
-  @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:rounded-lg focus:shadow-lg;
+  @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-ink focus:text-white focus:rounded-lg focus:shadow-lg;
 }
 
 /* Live Region for Screen Readers */
@@ -1378,7 +1299,7 @@ body {
 
   .chip[aria-pressed='true'],
   .chip[aria-checked='true'] {
-    @apply border-blue-600 bg-blue-600 text-white;
+    @apply border-ink bg-ink text-white;
   }
 
   /* --- Hàng nút cuối hộp thoại: Xóa, Hủy, nút chính; bề rộng bằng nhau --- */
@@ -1446,18 +1367,18 @@ body {
   /* --- Bottom tab bar cho mobile (F14) --------------------- */
   /* desk:hidden — tablet (kể cả ≥1024) dùng chung điều hướng với điện thoại */
   .tabbar {
-    @apply fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 backdrop-blur-md desk:hidden;
-    padding-bottom: var(--safe-b);
-    box-shadow: 0 -4px 16px -8px rgb(15 23 42 / 0.18);
+    @apply fixed inset-x-3 z-40 mx-auto flex max-w-md rounded-full border border-slate-200 bg-white p-1 desk:hidden;
+    bottom: calc(0.5rem + var(--safe-b));
+    box-shadow: 0 1px 1px rgb(14 17 22 / 0.04), 0 16px 32px -12px rgb(14 17 22 / 0.28);
   }
 
   .tabbar__item {
-    @apply flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold text-slate-500 transition-colors;
+    @apply relative flex flex-1 items-center justify-center rounded-full text-slate-500 transition-colors;
     min-height: var(--tap-min);
   }
 
   .tabbar__item[aria-current="page"] {
-    @apply text-blue-600;
+    @apply bg-ink text-white;
   }
 
   /* --- Khung xem trước bản in (F15) ------------------------
@@ -1603,7 +1524,7 @@ body {
 
 @media not all and (min-width: 64rem) and (hover: hover) and (pointer: fine) {
   :root {
-    --tabbar-h: calc(3.5rem + var(--safe-b));
+    --tabbar-h: calc(var(--tap-min) + 1.375rem + var(--safe-b));
   }
 }
 

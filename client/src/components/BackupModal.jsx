@@ -22,10 +22,10 @@ const BackupModal = () => {
                     <div className="absolute inset-0 bg-blue-500/10 rounded-full animate-pulse blur-xl"></div>
 
                     {/* Main Icon Circle */}
-                    <div className="relative w-24 h-24 bg-gradient-to-br from-blue-50 to-white rounded-full shadow-inner border border-white/60 flex items-center justify-center">
+                    <div className="relative w-24 h-24 bg-slate-50 rounded-full shadow-inner border border-white/60 flex items-center justify-center">
                         {/* Spinning border ring */}
                         <div className="absolute inset-0 border-4 border-blue-100 rounded-full"></div>
-                        <div className="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div>
+                        <div className="absolute inset-0 border-4 border-ink rounded-full border-t-transparent animate-spin"></div>
 
                         {/* Center Icon */}
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-blue-600 drop-shadow-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -35,7 +35,7 @@ const BackupModal = () => {
                 </div>
 
                 {/* Text Content */}
-                <h3 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 mb-3 text-center tracking-tight">
+                <h3 className="text-2xl font-extrabold text-ink mb-3 text-center tracking-tight">
                     Đang Sao Lưu Dữ Liệu
                 </h3>
 
@@ -46,9 +46,9 @@ const BackupModal = () => {
 
                 {/* Progress Indicator */}
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden relative">
-                    <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-500 to-indigo-600 w-1/2 rounded-full animate-[shimmer_1.5s_infinite] translate-x-[-100%]"></div>
+                    <div className="absolute inset-y-0 left-0 bg-ink w-1/2 rounded-full animate-[shimmer_1.5s_infinite] translate-x-[-100%]"></div>
                     {/* Simulating indeterminate loading with a moving bar */}
-                    <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full w-full origin-left animate-progress"></div>
+                    <div className="h-full bg-ink rounded-full w-full origin-left animate-progress"></div>
                 </div>
                 <div className="mt-2 flex justify-between w-full text-xs text-slate-400 font-medium px-1">
                     <span>Exporting...</span>

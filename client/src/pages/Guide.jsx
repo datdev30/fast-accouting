@@ -107,8 +107,6 @@ export default function Guide() {
     return (
         <div className="guide-page animate-in fade-in duration-300">
             <header className="guide-page__hero">
-                <div className="guide-page__hero-accent" aria-hidden />
-                <div className="guide-page__hero-blob" aria-hidden />
                 <div className="guide-page__hero-inner">
                     <div className="guide-page__hero-icon" aria-hidden>
                         <BookOpen size={28} strokeWidth={1.75} />
@@ -176,7 +174,7 @@ export default function Guide() {
                         </ul>
                     </Section>
 
-                    <Section id="dieu-huong" title={<><MousePointerClick size={20} className="text-indigo-600" aria-hidden /> Thanh bên & điều hướng</>}>
+                    <Section id="dieu-huong" title={<><MousePointerClick size={20} className="text-slate-600" aria-hidden /> Thanh bên & điều hướng</>}>
                         <p>
                             Menu trái dẫn tới từng module. Trên desktop bạn có thể <strong>thu gọn sidebar</strong> (nút mũi
                             tên) để tăng diện tích bảng — nhãn menu chuyển sang chế độ icon khi thu gọn.
@@ -193,7 +191,7 @@ export default function Guide() {
                         </ul>
                     </Section>
 
-                    <Section id="lai-suat" title={<><Settings size={20} className="text-purple-600" aria-hidden /> Cấu hình lãi suất</>}>
+                    <Section id="lai-suat" title={<><Settings size={20} className="text-slate-600" aria-hidden /> Cấu hình lãi suất</>}>
                         <p>
                             Đây là bước nền: mỗi gói lãi có <strong>mã (code)</strong> dùng nội bộ và <strong>tên hiển thị</strong>{' '}
                             cho người nhập liệu.
@@ -245,7 +243,7 @@ export default function Guide() {
                         </div>
                     </Section>
 
-                    <Section id="chung-tu" title={<><ImageIcon size={20} className="text-sky-600" aria-hidden /> Ảnh chứng từ</>}>
+                    <Section id="chung-tu" title={<><ImageIcon size={20} className="text-slate-600" aria-hidden /> Ảnh chứng từ</>}>
                         <p>
                             Ở chế độ sửa giao dịch, bạn có thể đính kèm <strong>một ảnh chứng từ</strong> (hóa đơn, biên
                             lai…). Trên desktop, vùng xem ảnh thường hỗ trợ phóng to, thu nhỏ và xoay để đọc rõ chi tiết.
@@ -301,8 +299,8 @@ export default function Guide() {
                                 </ul>
                             </div>
                             <div className="guide-page__role-card guide-page__role-card--admin">
-                                <p className="guide-page__role-title text-purple-950">Quản trị (ADMIN)</p>
-                                <ul className="guide-page__role-list text-purple-950/90">
+                                <p className="guide-page__role-title text-ink">Quản trị (ADMIN)</p>
+                                <ul className="guide-page__role-list text-ink">
                                     <li>• Toàn quyền thao tác</li>
                                     <li>• Quản lý tài khoản, sao lưu / phục hồi</li>
                                     <li>• Xóa giao dịch, khách — kèm PIN khi có yêu cầu</li>

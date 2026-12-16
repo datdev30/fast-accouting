@@ -129,9 +129,6 @@ export default function Info() {
 
             {/* Khối chính: app + meta */}
             <div className="info-page__hero">
-                <div className="info-page__hero-accent" aria-hidden />
-                <div className="info-page__hero-blob" aria-hidden />
-                <div className="info-page__hero-blob-2" aria-hidden />
                 <div className="info-page__hero-inner px-4 py-5 sm:px-6 sm:py-6">
                     {isEditing ? (
                         <div className="space-y-3">

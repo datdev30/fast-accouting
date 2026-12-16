@@ -39,8 +39,8 @@ const TabBar = () => {
                         className="tabbar__item"
                         aria-current={isActive ? 'page' : undefined}
                     >
-                        <Icon size={20} strokeWidth={isActive ? 2.4 : 2} className="shrink-0" />
-                        <span className="leading-none">{label}</span>
+                        <Icon size={22} strokeWidth={isActive ? 2.4 : 2} className="shrink-0" />
+                        <span className="sr-only">{label}</span>
                     </Link>
                 );
             })}
@@ -67,11 +67,11 @@ const NavItem = ({ to, icon: Icon, label, collapsed, onClick, end }) => {
             to={to}
             onClick={onClick}
             className={clsx(
-                "group flex items-center gap-2 rounded-lg transition-all duration-200 mx-1.5 min-h-[var(--tap-min)] lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2",
+                "group flex items-center gap-2 rounded-full transition-colors duration-200 mx-1 min-h-[var(--tap-min)] lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2",
                 isActive
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-200/80"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-blue-600",
-                collapsed ? "justify-center px-2" : "px-3 py-2"
+                    ? "bg-ink text-white"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-ink",
+                collapsed ? "justify-center px-2" : "px-4 py-2"
             )}
             title={collapsed ? label : undefined}
             aria-current={isActive ? "page" : undefined}
@@ -118,7 +118,7 @@ export default function Layout() {
     const isExpanded = isSidebarOpen;
 
     return (
-        <div className="accounting-app flex h-dvh bg-slate-50 font-sans overflow-x-hidden max-w-full"
+        <div className="accounting-app flex h-dvh bg-canvas font-sans overflow-x-hidden max-w-full"
             // Keep every route and its scroll surface below the Android system bar.
             style={{ paddingTop: 'var(--safe-t)' }}>
             <a href="#main-content" className="skip-link">
@@ -129,7 +129,7 @@ export default function Layout() {
             <aside
                 id="app-sidebar"
                 className={clsx(
-                    'relative hidden desk:flex flex-col bg-white border-r border-slate-200 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.1)] transition-all duration-300 ease-in-out',
+                    'relative m-4 mr-0 hidden desk:flex flex-col rounded-[2rem] bg-white border border-slate-200 shadow-lift transition-all duration-300 ease-in-out',
                     isSidebarOpen ? 'lg:w-56 xl:w-60' : 'lg:w-[4.5rem]'
                 )}
                 aria-label="Điều hướng chính"
@@ -138,7 +138,7 @@ export default function Layout() {
                 <button
                     type="button"
                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                    className="hidden lg:flex absolute -right-2 top-7 bg-white border border-slate-200 p-1 rounded-full text-slate-400 hover:text-blue-600 hover:border-blue-200 shadow-sm z-20 transition-colors w-7 h-7 items-center justify-center"
+                    className="hidden lg:flex absolute -right-2 top-7 bg-white border border-slate-200 p-1 rounded-full text-slate-400 hover:text-ink hover:border-slate-300 shadow-sm z-20 transition-colors w-7 h-7 items-center justify-center"
                     aria-expanded={isSidebarOpen}
                     aria-controls="app-sidebar"
                     aria-label={isSidebarOpen ? 'Thu gọn menu' : 'Mở rộng menu'}
@@ -168,7 +168,7 @@ export default function Layout() {
                 </div>
 
                 <div className="px-3 lg:px-4 xl:px-5 mb-3">
-                    <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent"></div>
+                    <div className="h-px bg-slate-100"></div>
                 </div>
 
                 {/* Một ô chọn, không phải hộp lồng hộp: trước đây nhãn và select
@@ -217,7 +217,7 @@ export default function Layout() {
                         title={`Năm làm việc ${workingYear}`}
                     >
                         {/* Rail hẹp: hiện đủ bốn chữ số, '25' dễ đọc nhầm thành thứ khác */}
-                        <span className="rounded-md bg-blue-50 px-1.5 py-1 font-mono text-[11px] font-bold leading-none tracking-tight text-blue-700">
+                        <span className="rounded-md bg-slate-100 px-1.5 py-1 font-mono text-[11px] font-bold leading-none tracking-tight text-ink">
                             {workingYear}
                         </span>
                     </div>
@@ -241,9 +241,9 @@ export default function Layout() {
                 </nav>
 
                 <div className="p-3 lg:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <div className={clsx("bg-slate-50 rounded-xl border border-slate-100 transition-all duration-300", isExpanded ? "p-3" : "p-2 flex justify-center")}>
+                    <div className={clsx("bg-slate-50 rounded-2xl border border-slate-100 transition-all duration-300", isExpanded ? "p-3" : "p-2 flex justify-center")}>
                         <div className={clsx("flex items-center gap-2", isExpanded ? "" : "justify-center flex-col")}>
-                            <div className="w-7 h-7 min-w-7 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-[10px] uppercase">
+                            <div className="w-7 h-7 min-w-7 rounded-full bg-ink text-white flex items-center justify-center font-bold text-[10px] uppercase">
                                 {userInitials}
                             </div>
 
@@ -255,7 +255,7 @@ export default function Layout() {
                                             <span className={clsx(
                                                 "inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border",
                                                 user?.role === 'ADMIN'
-                                                    ? "bg-purple-50 text-purple-700 border-purple-100"
+                                                    ? "bg-white text-slate-700 border-slate-200"
                                                     : "bg-slate-100 text-slate-600 border-slate-200"
                                             )}>
                                                 {user?.role || 'USER'}
@@ -294,9 +294,9 @@ export default function Layout() {
             {/* Main column */}
             <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
                 {location.pathname === '/overview' && <header
-                    className="desk:hidden shrink-0 flex items-center gap-3 px-4 py-2.5 border-b border-slate-200 bg-white z-30"
+                    className="desk:hidden shrink-0 flex items-center gap-3 px-4 pt-3 pb-1 z-30"
                 >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
                         {userInitials}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -305,7 +305,7 @@ export default function Layout() {
                     </div>
                     <Link
                         to="/settings"
-                        className="chip border-blue-100 bg-blue-50 tabular-nums text-blue-700"
+                        className="chip tabular-nums text-ink"
                         aria-label={`Năm làm việc ${workingYear} — đổi trong Cài đặt`}
                     >
                         <CalendarRange size={14} />
@@ -316,7 +316,7 @@ export default function Layout() {
                 <main id="main-content" className="flex-1 flex flex-col overflow-hidden relative min-h-0" tabIndex={-1}>
                     <div
                         id="app-scroll"
-                        className="flex-1 overflow-y-auto overflow-x-clip bg-slate-50 scroll-smooth overscroll-y-contain"
+                        className="flex-1 overflow-y-auto overflow-x-clip scroll-smooth overscroll-y-contain"
                     >
                         <div
                             className="w-full p-3 sm:p-4 lg:p-6 xl:p-8 min-h-full max-w-[1400px] mx-auto"
