@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3 } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter } from 'lucide-react';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -59,6 +59,8 @@ function readStoredTxPageSize() {
 
 const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns';
 
+const TX_HIGHLIGHT_STORAGE_KEY = 'fa-transactions-highlight';
+
 /** Đọc danh sách id đã lưu trên trình duyệt, chưa có thì dùng mặc định. */
 function readStoredIds(key, fallback) {
     try {
@@ -76,6 +78,12 @@ function storeIds(key, ids) {
         /* ignore */
     }
 }
+
+/** Màu tô dòng theo trạng thái giao dịch. */
+const TX_HIGHLIGHTS = [
+    { id: 'PAID', label: 'Đã trả', swatch: 'bg-green-200', rowClass: 'bg-green-100 hover:bg-green-200/70' },
+    { id: 'OPEN', label: 'Chưa trả', swatch: 'bg-yellow-200', rowClass: 'bg-yellow-100 hover:bg-yellow-200/70' },
+];
 
 /** Số tháng dùng để tính tiền lãi đang hiện; khoản đã trả trước thì tính từ lần trả gần nhất. */
 const interestMonths = (tx) => Number(tx.balance?.months_since ?? tx.balance?.months ?? tx.interest_calculation?.months ?? 0);
@@ -121,6 +129,11 @@ export default function Transactions() {
         const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
         setHiddenColumns(ids);
         storeIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ids);
+    };
+    const [highlighted, setHighlighted] = useState(() => readStoredIds(TX_HIGHLIGHT_STORAGE_KEY, []));
+    const changeHighlighted = (ids) => {
+        setHighlighted(ids);
+        storeIds(TX_HIGHLIGHT_STORAGE_KEY, ids);
     };
     const queryClient = useQueryClient();
     const { showToast } = useToast();
@@ -1015,6 +1028,15 @@ export default function Transactions() {
                             </button>
                         ))}
                         <ChecklistMenu
+                            icon={Highlighter}
+                            label="Tô màu"
+                            title="Tô màu dòng"
+                            items={TX_HIGHLIGHTS}
+                            checked={highlighted}
+                            onChange={changeHighlighted}
+                            className="ml-auto hidden xl:block"
+                        />
+                        <ChecklistMenu
                             icon={Columns3}
                             label="Cột"
                             title="Ẩn hiện cột"
@@ -1022,7 +1044,7 @@ export default function Transactions() {
                             checked={visibleColumns.map((col) => col.id)}
                             onChange={changeVisibleColumns}
                             minChecked={1}
-                            className="ml-auto hidden xl:block"
+                            className="hidden xl:block"
                         />
                     </div>
                 </div>
@@ -1482,13 +1504,15 @@ export default function Transactions() {
                                         const customerName = resolveCustomerName(customers, tx);
                                         const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id) };
                                         const isSelected = selectedTx?._id === tx._id;
+                                        const highlight = highlighted.includes(tx.status) && TX_HIGHLIGHTS.find((h) => h.id === tx.status)?.rowClass;
 
                                         return (
                                             <tr
                                                 key={tx._id}
                                                 className={clsx(
                                                     'table-row cursor-pointer border-l-4 transition-colors',
-                                                    isSelected ? 'border-l-blue-600 !bg-blue-50/70' : 'border-l-transparent hover:bg-slate-50/90'
+                                                    isSelected ? 'border-l-blue-600' : 'border-l-transparent',
+                                                    highlight || (isSelected ? '!bg-blue-50/70' : 'hover:bg-slate-50/90')
                                                 )}
                                                 onClick={() => setSelectedTxId(tx._id)}
                                                 onDoubleClick={() => handleEdit(tx)}

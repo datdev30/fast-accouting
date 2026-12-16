@@ -6,7 +6,7 @@ import Popover from './Popover';
 /**
  * Nút mở danh sách ô tick.
  *
- * - items: [{ id, label }].
+ * - items: [{ id, label, swatch }], swatch là lớp màu nền của ô mẫu (tùy chọn).
  * - checked: các id đang chọn. minChecked: số mục ít nhất phải giữ lại.
  */
 export default function ChecklistMenu({ icon, label, title, items, checked, onChange, minChecked = 0, className }) {
@@ -41,6 +41,7 @@ export default function ChecklistMenu({ icon, label, title, items, checked, onCh
                                     onChange={() => onChange(isChecked ? checked.filter((id) => id !== item.id) : [...checked, item.id])}
                                 />
                                 {item.label}
+                                {item.swatch && <span className={clsx('ml-auto h-4 w-8 rounded', item.swatch)} aria-hidden />}
                             </label>
                         );
                     })}
