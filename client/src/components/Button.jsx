@@ -32,8 +32,8 @@ const DeleteIcon = () => (
 
 const SaveIcon = () => (
     <Glyph>
-        <rect x="2.5" y="2.5" width="15" height="15" rx="4.5" fill="currentColor" fillOpacity=".25" stroke="none" />
-        <path d="M6 10.4l2.7 2.7L14 7.4" strokeWidth="2.2" />
+        <path d="M5.2 3h7.5c.5 0 1 .2 1.4.6l2.3 2.3c.4.4.6.9.6 1.4v7.5c0 1.2-1 2.2-2.2 2.2H5.2C4 17 3 16 3 14.8V5.2C3 4 4 3 5.2 3z" fill="currentColor" fillOpacity=".25" />
+        <path d="M7 3v3.6h5V3M6.4 17v-5.2h7.2V17" />
     </Glyph>
 );
 
