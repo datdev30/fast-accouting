@@ -3,10 +3,11 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3 } from 'lucide-react';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
+import ChecklistMenu from '../components/ChecklistMenu';
 import { formatDate, todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
@@ -56,7 +57,71 @@ function readStoredTxPageSize() {
     }
 }
 
+const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns';
+
+/** Đọc danh sách id đã lưu trên trình duyệt, chưa có thì dùng mặc định. */
+function readStoredIds(key, fallback) {
+    try {
+        const ids = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(ids) ? ids : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function storeIds(key, ids) {
+    try {
+        localStorage.setItem(key, JSON.stringify(ids));
+    } catch {
+        /* ignore */
+    }
+}
+
+/** Số tháng dùng để tính tiền lãi đang hiện; khoản đã trả trước thì tính từ lần trả gần nhất. */
+const interestMonths = (tx) => Number(tx.balance?.months_since ?? tx.balance?.months ?? tx.interest_calculation?.months ?? 0);
+
+/** Các cột của bảng giao dịch, theo thứ tự hiển thị. */
+const TX_COLUMNS = [
+    { id: 'date', header: 'Ngày', cellClass: 'font-mono tabular-nums text-slate-600', cell: ({ tx }) => formatDate(tx.transaction_date) },
+    {
+        id: 'customer', header: 'Khách hàng', cellClass: 'max-w-[14rem]',
+        cell: ({ customerName, open }) => (
+            <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800" aria-label={`Xem giao dịch của ${customerName}`} onClick={open}>{customerName}</button>
+        ),
+    },
+    {
+        id: 'content', header: 'Nội dung', cellClass: 'w-2/5 min-w-28 whitespace-normal',
+        cell: ({ tx }) => (
+            <>
+                <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
+                {tx.carried_from && <p className="mt-0.5 text-xs font-medium text-slate-500">Từ năm {tx.carried_from.split('/')[0]}</p>}
+            </>
+        ),
+    },
+    { id: 'principal', header: 'Gốc', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ balance }) => balance.principal.toLocaleString('vi-VN') },
+    { id: 'rate', header: 'Lãi suất', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
+    { id: 'months', header: 'Số tháng', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
+    { id: 'interest', header: 'Tiền lãi', align: 'text-right', cellClass: 'font-mono tabular-nums text-amber-800', cell: ({ balance }) => balance.interest.toLocaleString('vi-VN') },
+    {
+        id: 'total', header: 'Tổng cộng', align: 'text-right', cellClass: 'font-mono font-bold tabular-nums text-blue-700',
+        cell: ({ tx, balance: { total, prepaid } }) => (
+            <>
+                {total.toLocaleString('vi-VN')}
+                {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
+            </>
+        ),
+    },
+    { id: 'status', header: 'Trạng thái', align: 'text-center', cell: ({ tx }) => <TxStatusBadge paid={tx.status === 'PAID'} /> },
+];
+
 export default function Transactions() {
+    const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ['rate', 'months']));
+    const visibleColumns = TX_COLUMNS.filter((col) => !hiddenColumns.includes(col.id));
+    const changeVisibleColumns = (visibleIds) => {
+        const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
+        setHiddenColumns(ids);
+        storeIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ids);
+    };
     const queryClient = useQueryClient();
     const { showToast } = useToast();
     const { user, triggerBatchExport, isBackingUp } = useAuth();
@@ -949,6 +1014,16 @@ export default function Transactions() {
                                 {label} · {statusCounts[key]}
                             </button>
                         ))}
+                        <ChecklistMenu
+                            icon={Columns3}
+                            label="Cột"
+                            title="Ẩn hiện cột"
+                            items={TX_COLUMNS.map(({ id, header }) => ({ id, label: header }))}
+                            checked={visibleColumns.map((col) => col.id)}
+                            onChange={changeVisibleColumns}
+                            minChecked={1}
+                            className="ml-auto hidden xl:block"
+                        />
                     </div>
                 </div>
             </div>
@@ -1397,19 +1472,15 @@ export default function Transactions() {
                                 <caption className="sr-only">Danh sách giao dịch</caption>
                                 <thead className="table-head sticky top-0 z-10 shadow-sm">
                                     <tr>
-                                        <th scope="col" className="table-th">Ngày</th>
-                                        <th scope="col" className="table-th">Khách hàng</th>
-                                        <th scope="col" className="table-th">Nội dung</th>
-                                        <th scope="col" className="table-th text-right">Gốc</th>
-                                        <th scope="col" className="table-th text-right">Tiền lãi</th>
-                                        <th scope="col" className="table-th text-right">Tổng cộng</th>
-                                        <th scope="col" className="table-th text-center">Trạng thái</th>
+                                        {visibleColumns.map(({ id, header, align }) => (
+                                            <th key={id} scope="col" className={clsx('table-th', align)}>{header}</th>
+                                        ))}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {paginatedTransactions.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const { principal, interest, total, prepaid } = txBalance(tx);
+                                        const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id) };
                                         const isSelected = selectedTx?._id === tx._id;
 
                                         return (
@@ -1423,27 +1494,15 @@ export default function Transactions() {
                                                 onDoubleClick={() => handleEdit(tx)}
                                                 aria-selected={isSelected}
                                             >
-                                                <td className="table-td font-mono tabular-nums text-slate-600">{formatDate(tx.transaction_date)}</td>
-                                                <td className="table-td max-w-[14rem]">
-                                                    <button type="button" className="max-w-full truncate text-left font-semibold text-slate-800" aria-label={`Xem giao dịch của ${customerName}`} onClick={() => setSelectedTxId(tx._id)}>{customerName}</button>
-                                                </td>
-                                                <td className="table-td w-2/5 min-w-36 whitespace-normal">
-                                                    <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
-                                                    {tx.carried_from && <p className="mt-0.5 text-xs font-medium text-slate-500">Từ năm {tx.carried_from.split('/')[0]}</p>}
-                                                </td>
-                                                <td className="table-td text-right font-mono tabular-nums text-slate-700">{principal.toLocaleString('vi-VN')}</td>
-                                                <td className="table-td text-right font-mono tabular-nums text-amber-800">{interest.toLocaleString('vi-VN')}</td>
-                                                <td className="table-td text-right font-mono font-bold tabular-nums text-blue-700">
-                                                    {total.toLocaleString('vi-VN')}
-                                                    {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
-                                                </td>
-                                                <td className="table-td text-center"><TxStatusBadge paid={tx.status === 'PAID'} /></td>
+                                                {visibleColumns.map(({ id, align, cellClass, cell }) => (
+                                                    <td key={id} className={clsx('table-td', align, cellClass)}>{cell(row)}</td>
+                                                ))}
                                             </tr>
                                         );
                                     })}
                                     {totalFilteredCount === 0 && (
                                         <tr>
-                                            <td colSpan={7} className="table-td py-12 text-center">
+                                            <td colSpan={visibleColumns.length} className="table-td py-12 text-center">
                                                 <div className="flex flex-col items-center justify-center text-slate-400">
                                                     <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 border border-dashed border-slate-200">
                                                         <Search size={22} className="opacity-40" />
@@ -1515,7 +1574,7 @@ export default function Transactions() {
             </div>
             {selectedTx && (() => {
                 const { principal, interest, total, prepaid } = txBalance(selectedTx);
-                const months = Number(selectedTx.balance?.months_since ?? selectedTx.interest_calculation?.months ?? 0).toLocaleString('vi-VN');
+                const months = interestMonths(selectedTx).toLocaleString('vi-VN');
                 const rate = Number(selectedTx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
                 const typeConfig = configs?.find(c => c.code === selectedTx.type);
                 const isPaid = selectedTx.status === 'PAID';
