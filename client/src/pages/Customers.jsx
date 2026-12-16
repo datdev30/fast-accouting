@@ -3,14 +3,14 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getCustomers, createCustomer, updateCustomer, deleteCustomerSecure, getTransactions, getInterestConfigs, updateTransaction, deleteTransactionSecure, fetchTransactionImageBlob } from '../services/api';
-import { Plus, Search, Edit2, User, MapPin, ChevronRight, Check, History, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { Plus, Search, Edit2, User, MapPin, Check, History, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import { clsx } from 'clsx';
 import Avatar from '../components/Avatar';
-import DebtHistoryEntry from '../components/DebtHistoryEntry';
+import DebtHistoryList from '../components/DebtHistoryList';
 import DateInput from '../components/DateInput';
 import StatusDropdown from '../components/StatusDropdown';
 import SelectMenu from '../components/SelectMenu';
@@ -21,7 +21,7 @@ import Button from '../components/Button';
 import { todayYmd } from '../utils/dateUtils';
 import { smartSearch } from '../utils/smartSearch';
 
-const debtOf = (c) => Number(c.total_debt) || 0;
+const debtOf = (c) => Number(c?.total_debt) || 0;
 
 /** Thẻ một khách: bấm vào thì mở trang công nợ. Trên điện thoại thu gọn thành một dòng. */
 function CustomerCard({ customer, onHistory, onEdit }) {
@@ -384,6 +384,7 @@ export default function Customers() {
         }
     };
 
+    const historyCustomer = customers?.find((c) => (c.id || c._id) === currentId);
     const searching = searchTerm.trim() !== '';
     const filteredCustomers = smartSearch(customers, searchTerm, (c) => [c.name, c.contact_info]);
     // Đang tìm thì giữ thứ tự khớp nhất, không thì xếp theo số nợ
@@ -447,18 +448,26 @@ export default function Customers() {
             <AppModal
                 isOpen={isOpen}
                 onClose={handleClose}
-                size={isHistoryView ? 'full' : 'lg'}
-                title={isHistoryView ? 'Lịch sử giao dịch' : isEdit ? 'Cập Nhật Thông Tin' : 'Thêm Khách Hàng Mới'}
-                icon={(
+                size={isHistoryView ? '5xl' : 'lg'}
+                title={isHistoryView ? historyCustomer?.name ?? 'Lịch sử giao dịch' : isEdit ? 'Cập Nhật Thông Tin' : 'Thêm Khách Hàng Mới'}
+                icon={isHistoryView ? <Avatar name={historyCustomer?.name ?? ''} /> : (
                     <div className={clsx(
                         'flex shrink-0 items-center justify-center rounded-xl p-2.5',
-                        isHistoryView || isEdit ? 'bg-blue-50 text-blue-600' : 'bg-emerald-50 text-emerald-700'
+                        isEdit ? 'bg-blue-50 text-blue-600' : 'bg-emerald-50 text-emerald-700'
                     )}>
-                        {isHistoryView ? <History size={22} /> : isEdit ? <Edit2 size={22} /> : <Plus size={22} />}
+                        {isEdit ? <Edit2 size={22} /> : <Plus size={22} />}
                     </div>
                 )}
-                bodyClassName={isHistoryView ? 'bg-slate-50/30 p-0' : undefined}
-                footer={!isHistoryView && (
+                bodyClassName={isHistoryView ? '!bg-slate-100 !p-0' : undefined}
+                footer={isHistoryView ? (
+                    <div className="flex w-full items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <p className="text-[13px] text-slate-500">Còn phải thu</p>
+                            <p className="whitespace-nowrap text-lg font-bold leading-tight tabular-nums text-blue-700">{debtOf(historyCustomer).toLocaleString('vi-VN')} ₫</p>
+                        </div>
+                        <Button look="neutral" to={`/customers/${currentId}/debt`}>Xem bảng nợ</Button>
+                    </div>
+                ) : (
                     <div className="modal-actions">
                         {isEdit && isAdmin && (
                             <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
@@ -543,58 +552,13 @@ export default function Customers() {
                     </>
                 )}
 
-                {isHistoryView && (
-                    <div className="flex flex-col w-full bg-slate-50/30 overflow-hidden border-slate-100">
-                        <div className="px-5 py-3 border-b border-slate-100 bg-white/50 flex items-center justify-between">
-                            <div className="flex min-w-0 items-center gap-3 text-slate-800">
-                                <Avatar name={customers?.find(x => (x.id || x._id) === currentId)?.name || ''} />
-                                <span className="truncate font-bold text-base text-slate-900">
-                                    {customers?.find(x => (x.id || x._id) === currentId)?.name || '—'}
-                                </span>
-                            </div>
-                            <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                                {customerTransactions?.length || 0} GD
-                            </span>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto p-5 space-y-3 max-h-[min(700px,70vh)]">
-                            {isLoadingTransactions ? (
-                                <div className="h-48 flex items-center justify-center">
-                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                                </div>
-                            ) : customerTransactions?.length > 0 ? (
-                                <ol className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                                    {[...customerTransactions]
-                                        .sort((a, b) => new Date(b.transaction_date) - new Date(a.transaction_date))
-                                        .map(tx => (
-                                            <DebtHistoryEntry
-                                                key={tx._id}
-                                                transaction={tx}
-                                                typeName={configs?.find(c => c.code === tx.type)?.name || tx.type}
-                                                onClick={() => handleTxEdit(tx)}
-                                            />
-                                        ))}
-                                </ol>
-                            ) : (
-                                <div className="h-48 flex flex-col items-center justify-center text-slate-400 opacity-60">
-                                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-3">
-                                        <History size={32} />
-                                    </div>
-                                    <p className="text-sm font-medium italic">Chưa có lịch sử giao dịch</p>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="p-4 border-t border-slate-100 bg-white/50 text-center">
-                            <Link
-                                to={`/customers/${currentId}/debt`}
-                                className="text-[13px] font-bold text-blue-500  hover:text-blue-700 transition-colors flex items-center justify-center gap-2 group"
-                            >
-                                Xem chi tiết bảng nợ <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                            </Link>
-                        </div>
-                    </div>
-                )}
+                {isHistoryView && (isLoadingTransactions ? (
+                    <p role="status" className="px-5 py-16 text-center text-sm text-slate-500">Đang tải giao dịch…</p>
+                ) : customerTransactions?.length > 0 ? (
+                    <DebtHistoryList transactions={customerTransactions} configs={configs} onSelect={handleTxEdit} />
+                ) : (
+                    <p className="px-5 py-16 text-center text-sm text-slate-500">Chưa có giao dịch trong năm này.</p>
+                ))}
             </AppModal>
 
             {/* Transaction Edit Modal */}

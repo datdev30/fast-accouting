@@ -26,7 +26,7 @@ import TxStatusBadge from '../components/TxStatusBadge';
 import AppModal from '../components/AppModal';
 import Button from '../components/Button';
 import CarryOverModal from '../components/CarryOverModal';
-import { interestPeriod, txBalance } from '../utils/txBalance';
+import { interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
 import { isSameName, smartSearch } from '../utils/smartSearch';
 
 /** id khi API trả `id` hoặc `_id` */
@@ -95,8 +95,6 @@ const TX_HIGHLIGHTS = [
     { id: 'OPEN', label: 'Chưa trả', swatch: 'bg-yellow-200', rowClass: 'bg-yellow-100 hover:bg-yellow-200/70' },
 ];
 
-/** Số tháng dùng để tính tiền lãi đang hiện; khoản đã trả trước thì tính từ lần trả gần nhất. */
-const interestMonths = (tx) => Number(tx.balance?.months_since ?? tx.balance?.months ?? tx.interest_calculation?.months ?? 0);
 
 /** Các cột của bảng giao dịch, theo thứ tự hiển thị. */
 const TX_COLUMNS = [

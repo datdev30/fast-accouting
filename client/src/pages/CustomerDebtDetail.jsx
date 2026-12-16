@@ -10,7 +10,7 @@ import PrintableAllTransactions from '../components/PrintableAllTransactions';
 import PrintPreviewFrame from '../components/PrintPreviewFrame';
 import { ArrowLeft, Printer, X, FileText, Download, Loader2, QrCode, Phone, MessageCircle, CheckCheck, HandCoins } from 'lucide-react';
 import Avatar from '../components/Avatar';
-import DebtHistoryEntry from '../components/DebtHistoryEntry';
+import DebtHistoryList from '../components/DebtHistoryList';
 import { todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
@@ -289,17 +289,7 @@ const CustomerDebtDetail = () => {
         OPEN: txList.filter((t) => t.status !== 'PAID').length,
         PAID: txList.filter((t) => t.status === 'PAID').length,
     };
-    const historyGroups = [];
-    for (const tx of [...txList].sort((a, b) => new Date(b.transaction_date) - new Date(a.transaction_date))) {
-        if (historyStatus === 'OPEN' && tx.status === 'PAID') continue;
-        if (historyStatus === 'PAID' && tx.status !== 'PAID') continue;
-        const d = new Date(tx.transaction_date);
-        const key = isNaN(d) ? 'khác' : `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-        let g = historyGroups.at(-1);
-        if (g?.key !== key) historyGroups.push((g = { key, items: [], total: 0 }));
-        g.items.push(tx);
-        g.total += txBalance(tx).total;
-    }
+    const shownHistory = txList.filter((t) => historyStatus === 'ALL' || (t.status === 'PAID') === (historyStatus === 'PAID'));
 
     if (!customer) return <div className="p-4 text-center text-sm text-slate-500">Đang tải dữ liệu khách hàng...</div>;
 
@@ -580,27 +570,10 @@ const CustomerDebtDetail = () => {
                     ) : (
                         <EmptyStates.NoTransactions />
                     )
-                ) : historyGroups.length === 0 ? (
+                ) : shownHistory.length === 0 ? (
                     <p className="p-8 text-center text-sm text-slate-500">Không có giao dịch {historyStatus === 'PAID' ? 'đã trả' : 'chưa trả'}.</p>
                 ) : (
-                    <div className="space-y-4 rounded-b-2xl bg-slate-100 py-4 sm:px-4">
-                        {historyGroups.map((g) => (
-                            <div key={g.key} className="border-y border-slate-200 bg-white sm:overflow-clip sm:rounded-xl sm:border">
-                                <p className="sticky top-0 z-[1] border-b border-slate-100 bg-white px-4 py-2 text-sm font-bold text-slate-900 lg:px-5">
-                                    Tháng {g.key}
-                                </p>
-                                <ol className="divide-y divide-slate-100">
-                                    {g.items.map((tx) => (
-                                        <DebtHistoryEntry key={tx._id} transaction={tx} typeName={configs?.find((c) => c.code === tx.type)?.name || tx.type} />
-                                    ))}
-                                </ol>
-                                <p className="flex items-baseline justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-600 lg:px-5">
-                                    <span>Tổng tháng {g.key} · {g.items.length} khoản</span>
-                                    <span className="text-sm font-bold tabular-nums text-slate-900">{g.total.toLocaleString('vi-VN')} ₫</span>
-                                </p>
-                            </div>
-                        ))}
-                    </div>
+                    <div className="rounded-b-2xl bg-slate-100"><DebtHistoryList transactions={shownHistory} configs={configs} /></div>
                 )}
             </section>
 
