@@ -29,7 +29,7 @@ export default function Analytics() {
     if (isLoading) return (
         <div className="reports-page space-y-6 pb-8">
             <div className="h-32 animate-pulse rounded-2xl bg-slate-100/90" />
-            <LoadingSkeleton.Stats count={3} />
+            <LoadingSkeleton.Stats count={2} />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <LoadingSkeleton.Card count={2} />
             </div>
@@ -43,7 +43,7 @@ export default function Analytics() {
                     <p className="reports-page__kicker">Menu Báo cáo<ReportFreshness query={query} /></p>
                     <h1 className="section-title">Phân tích &amp; báo cáo</h1>
                     <p className="section-subtitle mt-1 line-clamp-1 max-w-2xl sm:line-clamp-none">
-                        Biểu đồ phân bổ nợ, top công nợ và mức độ hoạt động giao dịch — cùng nguồn dữ liệu với Tổng quan.
+                        Ai nợ nhiều nhất, gốc và lãi bao nhiêu.
                     </p>
                 </div>
             </header>

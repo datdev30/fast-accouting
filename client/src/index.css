@@ -992,23 +992,6 @@ body {
     font-family: var(--font-heading);
   }
 
-  .reports-page__kpi-grid {
-    @apply grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4;
-  }
-
-  /* Hàng 3 KPI trên trang Phân tích (/reports) */
-  .reports-page__kpi-grid--3 {
-    @apply grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3;
-  }
-
-  .reports-page__kpi-grid--3 > :last-child {
-    @apply col-span-2 md:col-span-1;
-  }
-
-  .reports-page__kpi-icon--avg-debt {
-    @apply border-slate-100 bg-slate-50 text-slate-600;
-  }
-
   .reports-page__kpi-card {
     @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-lift sm:p-5;
   }
@@ -1037,21 +1020,9 @@ body {
     @apply font-mono text-base font-bold tabular-nums tracking-tight text-slate-900 sm:text-xl lg:text-2xl;
   }
 
-  .reports-page__kpi-suffix {
-    @apply text-sm font-medium text-slate-400;
-  }
-
   .reports-page__kpi-foot {
     @apply hidden sm:block;
     @apply mt-3 text-[11px] leading-snug text-slate-500;
-  }
-
-  .reports-page__charts-panel {
-    @apply relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-lift;
-  }
-
-  .reports-page__charts-panel-inner {
-    @apply p-4 lg:p-6;
   }
 
   .reports-chart-card {
@@ -1069,10 +1040,6 @@ body {
 
   .reports-chart-empty {
     @apply flex items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/60 text-sm text-slate-500;
-  }
-
-  .reports-charts-root .section-kicker {
-    @apply text-slate-800;
   }
 
 }

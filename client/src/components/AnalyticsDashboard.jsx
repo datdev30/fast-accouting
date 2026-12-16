@@ -1,47 +1,48 @@
-import React, { useMemo } from 'react';
-import {
-    BarChart,
-    Bar,
-    PieChart as RechartsPieChart,
-    Pie,
-    Cell,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Legend,
-    ResponsiveContainer,
-} from 'recharts';
-import { TrendingUp, DollarSign, Users, Activity, PieChart, BarChart3 } from 'lucide-react';
-import ReportsAdminCharts from './ReportsAdminCharts';
+import React from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { Activity, BarChart3, Coins, DollarSign, Users } from 'lucide-react';
+
+const TOP = 10;
+const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] || 0), 0);
+const percent = (part, total) => (total > 0 ? (part / total) * 100 : 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+const fmtMoney = (v) => `${Number(v).toLocaleString('vi-VN')} đ`;
+const fmtAxis = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}tr` : v.toLocaleString('vi-VN'));
+const shortName = (name = '') => (name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name);
+
+/** Tên khách trên trục dọc, luôn một dòng. */
+function NameTick({ x, y, payload, rows }) {
+    return (
+        <text x={x} y={y} dy="0.35em" textAnchor="end" fontSize={12} fill="#475569">
+            {shortName(rows.find((r) => r.customer_id === payload.value)?.customer_name)}
+        </text>
+    );
+}
+
+/** Cột ngang chồng theo khách; mỗi phần tử của bars là một đoạn màu. */
+function CustomerBars({ rows, bars }) {
+    return (
+        <ResponsiveContainer width="100%" height={rows.length * 34 + 80}>
+            <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 16 }} barSize={18}>
+                <CartesianGrid stroke="#e8edf3" horizontal={false} />
+                <XAxis type="number" tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="customer_id" width={134} interval={0} tick={<NameTick rows={rows} />} axisLine={false} tickLine={false} />
+                <Tooltip
+                    cursor={{ fill: '#f1f5f9' }}
+                    formatter={(value, name) => [fmtMoney(value), name]}
+                    labelFormatter={(_, p) => p?.[0]?.payload?.customer_name ?? ''}
+                    contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 12 }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={10} formatter={(name) => <span className="text-slate-600">{name}</span>} />
+                {bars.map(({ key, name, color }) => (
+                    <Bar key={key} isAnimationActive={false} dataKey={key} name={name} fill={color} stackId="s" stroke="#fff" strokeWidth={2} radius={5} />
+                ))}
+            </BarChart>
+        </ResponsiveContainer>
+    );
+}
 
 export default function AnalyticsDashboard({ report }) {
-    const chartData = useMemo(() => {
-        if (!report || report.length === 0) return null;
-
-        const totalDebt = report.reduce((sum, item) => sum + item.total_debt, 0);
-        const totalPaid = report.reduce((sum, item) => sum + (item.total_collected || 0), 0);
-
-        const pieData = [
-            { name: 'Đã thu', value: totalPaid, color: '#0f9f6e' },
-            { name: 'Còn nợ', value: totalDebt, color: '#ff7a3d' },
-        ];
-
-        const txVolumeData = [...report]
-            .sort((a, b) => b.transaction_count - a.transaction_count)
-            .slice(0, 6)
-            .map((item) => ({
-                name:
-                    item.customer_name.length > 12
-                        ? `${item.customer_name.substring(0, 12)}…`
-                        : item.customer_name,
-                count: item.transaction_count,
-            }));
-
-        return { pieData, txVolumeData, totalDebt, totalPaid };
-    }, [report]);
-
-    if (!chartData) {
+    if (!report?.length) {
         return (
             <div className="reports-chart-empty min-h-[200px] flex-col gap-3 px-4 py-14 text-center">
                 <Activity size={40} className="text-slate-300" aria-hidden />
@@ -51,159 +52,48 @@ export default function AnalyticsDashboard({ report }) {
         );
     }
 
-    const { pieData, txVolumeData } = chartData;
-    const denom = chartData.totalPaid + chartData.totalDebt;
-    const recoveryPct = denom > 0 ? ((chartData.totalPaid / denom) * 100).toFixed(1) : '0.0';
-    const avgDebtPerCustomer =
-        report.length > 0 ? chartData.totalDebt / report.length : 0;
+    const totalDebt = sum(report, 'total_debt');
+    const totalPaid = sum(report, 'total_collected');
+    const debtors = report.filter((r) => r.total_debt > 0).sort((a, b) => b.total_debt - a.total_debt);
+    const borrowers = report.filter((r) => r.total_principal > 0).sort((a, b) => b.total_principal - a.total_principal);
 
     return (
-        <div className="reports-charts-root space-y-6 lg:space-y-8">
-            <section className="reports-page__kpi-grid reports-page__kpi-grid--3" aria-label="Chỉ số phân tích">
+        <div className="space-y-4 lg:space-y-6">
+            <section className="grid grid-cols-2 gap-2.5 sm:gap-4" aria-label="Chỉ số phân tích">
                 <div className="reports-page__kpi-card">
-                    <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-                        <div
-                            className="reports-page__kpi-icon reports-page__kpi-icon--collected"
-                            aria-hidden
-                        >
-                            <DollarSign size={20} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="reports-page__kpi-label">Tỷ lệ thu hồi</p>
-                            <div className="mt-2 flex items-baseline gap-1.5">
-                                <span className="reports-page__kpi-value text-emerald-950">
-                                    {recoveryPct}
-                                </span>
-                                <span className="reports-page__kpi-suffix">%</span>
-                            </div>
-                            <p className="reports-page__kpi-foot">
-                                Đã thu so với tổng (đã thu + còn nợ) trên toàn danh sách.
-                            </p>
-                        </div>
-                    </div>
+                    <div className="reports-page__kpi-icon reports-page__kpi-icon--collected" aria-hidden><DollarSign size={20} /></div>
+                    <p className="reports-page__kpi-label mt-2">Tỷ lệ thu hồi</p>
+                    <p className="reports-page__kpi-value mt-1 text-emerald-950">{percent(totalPaid, totalPaid + totalDebt)}%</p>
+                    <p className="reports-page__kpi-foot">Đã thu trên tổng đã thu và còn nợ.</p>
                 </div>
-
                 <div className="reports-page__kpi-card">
-                    <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-                        <div
-                            className="reports-page__kpi-icon reports-page__kpi-icon--principal"
-                            aria-hidden
-                        >
-                            <Users size={20} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="reports-page__kpi-label">Tổng khách hàng</p>
-                            <div className="mt-2 flex items-baseline gap-1.5">
-                                <span className="reports-page__kpi-value">{report.length}</span>
-                                <span className="reports-page__kpi-suffix">KH</span>
-                            </div>
-                            <p className="reports-page__kpi-foot">Số khách có trong báo cáo công nợ.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="reports-page__kpi-card">
-                    <div className="relative z-[1] flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-                        <div
-                            className="reports-page__kpi-icon reports-page__kpi-icon--avg-debt"
-                            aria-hidden
-                        >
-                            <TrendingUp size={20} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="reports-page__kpi-label">Trung bình nợ / KH</p>
-                            <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
-                                <span className="reports-page__kpi-value text-ink">
-                                    {avgDebtPerCustomer.toLocaleString('vi-VN', {
-                                        maximumFractionDigits: 0,
-                                    })}
-                                </span>
-                                <span className="reports-page__kpi-suffix">đ</span>
-                            </div>
-                            <p className="reports-page__kpi-foot">Còn nợ tổng chia cho số khách hàng.</p>
-                        </div>
-                    </div>
+                    <div className="reports-page__kpi-icon reports-page__kpi-icon--principal" aria-hidden><Users size={20} /></div>
+                    <p className="reports-page__kpi-label mt-2">Nợ của top 3 khách</p>
+                    <p className="reports-page__kpi-value mt-1">{percent(sum(debtors.slice(0, 3), 'total_debt'), totalDebt)}%</p>
+                    <p className="reports-page__kpi-foot">Phần của 3 khách nợ nhiều nhất trong tổng còn nợ.</p>
                 </div>
             </section>
 
-            <section className="reports-page__charts-panel" aria-label="Biểu đồ phân tích">
-                <div className="reports-page__charts-panel-inner space-y-5">
-                    <div className="border-b border-slate-100 pb-4">
-                        <h2 className="section-kicker text-slate-800">
-                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 shadow-sm">
-                                <BarChart3 size={17} />
-                            </span>
-                            Biểu đồ
-                        </h2>
-                        <p className="section-subtitle mt-1.5 max-w-3xl">
-                            Tình hình thu hồi, mức độ tập trung nợ và giao dịch theo khách.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <div className="reports-chart-card">
-                            <h3 className="reports-chart-card__title">
-                                <PieChart size={16} className="text-blue-600" />
-                                Phân bổ công nợ
-                            </h3>
-                            <p className="reports-chart-card__desc">
-                                Tỷ trọng đã thu và còn nợ trên tổng số liệu tổng hợp.
-                            </p>
-                            <ResponsiveContainer width="100%" height={280} minHeight={220}>
-                                <RechartsPieChart>
-                                    <Pie
-                                        data={pieData}
-                                        cx="50%"
-                                        cy="50%"
-                                        labelLine={false}
-                                        label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
-                                        outerRadius={80}
-                                        fill="#8884d8"
-                                        dataKey="value"
-                                    >
-                                        {pieData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.color} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip formatter={(value) => `${Number(value).toLocaleString('vi-VN')} đ`} />
-                                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                                </RechartsPieChart>
-                            </ResponsiveContainer>
-                        </div>
-
-                        <div className="reports-chart-card">
-                            <h3 className="reports-chart-card__title">
-                                <Activity size={16} className="text-slate-600" />
-                                Hoạt động giao dịch (top khách)
-                            </h3>
-                            <p className="reports-chart-card__desc">
-                                Số lượng giao dịch theo khách — ưu tiên khách có nhiều GD nhất.
-                            </p>
-                            <ResponsiveContainer width="100%" height={280} minHeight={220}>
-                                <BarChart data={txVolumeData}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                    <XAxis dataKey="name" style={{ fontSize: '11px' }} />
-                                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                                    <Tooltip
-                                        formatter={(value) => [value, 'Số lượng GD']}
-                                        contentStyle={{
-                                            borderRadius: 10,
-                                            border: 'none',
-                                            fontSize: 12,
-                                        }}
-                                    />
-                                    <Bar
-                                        dataKey="count"
-                                        name="Số lượng GD"
-                                        fill="#2e7def"
-                                        radius={[6, 6, 0, 0]}
-                                    />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-
-                    <ReportsAdminCharts report={report} />
+            <section className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" aria-label="Biểu đồ phân tích">
+                <div className="reports-chart-card">
+                    <h2 className="reports-chart-card__title"><BarChart3 size={16} className="text-blue-600" /> Khách còn nợ nhiều nhất</h2>
+                    <p className="reports-chart-card__desc">{`Tối đa ${TOP} khách, kèm số đã thu của từng người.`}</p>
+                    {debtors.length > 0 ? (
+                        <CustomerBars
+                            rows={debtors.slice(0, TOP)}
+                            bars={[{ key: 'total_debt', name: 'Còn nợ', color: '#2e7def' }, { key: 'total_collected', name: 'Đã thu', color: '#12a67c' }]}
+                        />
+                    ) : <div className="reports-chart-empty h-[200px]">Không còn khách nào đang nợ.</div>}
+                </div>
+                <div className="reports-chart-card">
+                    <h2 className="reports-chart-card__title"><Coins size={16} className="text-amber-600" /> Gốc và lãi theo khách</h2>
+                    <p className="reports-chart-card__desc">{`Tối đa ${TOP} khách vay gốc nhiều nhất trong năm, gồm cả khoản đã trả.`}</p>
+                    {borrowers.length > 0 ? (
+                        <CustomerBars
+                            rows={borrowers.slice(0, TOP)}
+                            bars={[{ key: 'total_principal', name: 'Gốc', color: '#4f6bed' }, { key: 'total_interest', name: 'Lãi', color: '#eda100' }]}
+                        />
+                    ) : <div className="reports-chart-empty h-[200px]">Chưa có giao dịch trong năm.</div>}
                 </div>
             </section>
         </div>
