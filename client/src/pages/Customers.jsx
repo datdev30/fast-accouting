@@ -11,8 +11,7 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import { clsx } from 'clsx';
 import Avatar from '../components/Avatar';
 import DebtHistoryList from '../components/DebtHistoryList';
-import DateInput from '../components/DateInput';
-import StatusDropdown from '../components/StatusDropdown';
+import TransactionFields from '../components/TransactionFields';
 import SelectMenu from '../components/SelectMenu';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyStates } from '../components/EmptyState';
@@ -67,11 +66,6 @@ export default function Customers() {
     const { user } = useAuth();
     const isAdmin = user?.role === 'ADMIN';
 
-    const formatMoneyComma = (value) => {
-        const n = typeof value === 'string' ? Number(value.replace(/,/g, '')) : Number(value);
-        if (!Number.isFinite(n)) return '';
-        return n.toLocaleString('en-US');
-    };
     const location = useLocation();
     const navigate = useNavigate();
     // Tổng quan mở thẳng form tạo mới (create); trang công nợ mở thẳng form sửa (edit)
@@ -93,7 +87,6 @@ export default function Customers() {
 
     // Modal refs for focus trap
     const nameInputRef = useRef(null);
-    const txContentRef = useRef(null);
 
     // Transaction Edit State
     const [isTxModalOpen, setIsTxModalOpen] = useState(false);
@@ -565,115 +558,45 @@ export default function Customers() {
             <AppModal
                 isOpen={isTxModalOpen}
                 onClose={handleTxClose}
-                size="2xl"
+                size="4xl"
+                className="max-lg:!max-w-md"
                 z={60}
-                title="Chỉnh sửa giao dịch"
-                icon={<div className="shrink-0 rounded-xl bg-blue-50 p-2.5 text-blue-600"><Edit2 size={22} /></div>}
-                headerExtra={(
-                    <button
-                        type="button"
-                        onClick={handleOpenTxImage}
-                        title="Xem ảnh giao dịch"
-                        aria-label="Xem ảnh giao dịch"
-                        className={clsx('icon-btn', txHasImage && 'bg-blue-50 text-blue-600 hover:bg-blue-100')}
-                        disabled={txImageLoading}
-                    >
-                        <ImageIcon size={22} />
-                    </button>
-                )}
+                title="Sửa giao dịch"
+                bodyClassName="!p-0"
                 footer={(
                     <div className="modal-actions">
                         {isAdmin && (
                             <Button action="delete" onClick={() => setIsTxDeleteModalOpen(true)} />
                         )}
-                        <Button action="cancel" onClick={handleTxClose} />
                         <Button type="submit" form="customer-tx-form" action="save" loading={updateTxMutation.isPending}>
-                            {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu thay đổi'}
+                            {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu giao dịch'}
                         </Button>
                     </div>
                 )}
             >
-                <p className="mb-3 text-sm font-medium  text-slate-400">Cập nhật thông tin chi tiết</p>
-                <form id="customer-tx-form" onSubmit={handleTxSubmit} className="space-y-4">
-                    {/* Type config selector */}
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-600  mb-2 ml-1">Loại giao dịch</label>
-                        <div className="flex flex-wrap gap-2">
-                            {configs?.map((config) => {
-                                const isSelected = txFormData.type === config.code;
-                                return (
-                                    <button
-                                        key={config.code}
-                                        type="button"
-                                        onClick={() => setTxFormData({ ...txFormData, type: config.code })}
-                                        aria-pressed={isSelected}
-                                        className="chip"
-                                    >
-                                        {config.name}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-slate-600  mb-2 ml-1">Nội dung</label>
-                        <textarea
-                            ref={txContentRef}
-                            required
-                            className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 placeholder:text-slate-300 shadow-inner min-h-[88px] resize-none underline-none sm:min-h-[120px]"
-                            value={txFormData.content}
-                            onChange={e => setTxFormData({ ...txFormData, content: e.target.value })}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Số tiền gốc</label>
-                            <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-bold text-sm">đ</div>
-                                <input
-                                    required
-                                    className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-9 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-semibold text-slate-800 shadow-inner"
-                                    value={formatMoneyComma(txFormData.amount)}
-                                    onChange={e => {
-                                        const val = e.target.value.replace(/,/g, '');
-                                        if (/^\d*$/.test(val)) setTxFormData({ ...txFormData, amount: val });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày giao dịch</label>
-                            <DateInput
-                                required
-                                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
-                                value={txFormData.transaction_date}
-                                onChange={e => setTxFormData({ ...txFormData, transaction_date: e.target.value })}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Trạng thái</label>
-                            <StatusDropdown
-                                value={txFormData.status}
-                                onChange={(next) => setTxFormData({ ...txFormData, status: next })}
-                            />
-                        </div>
-                        {txFormData.status === 'PAID' && (
-                            <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
-                                <label className="block text-xs font-semibold text-slate-600  ml-1">Ngày thanh toán</label>
-                                <DateInput
-                                    required
-                                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner"
-                                    value={txFormData.closed_at}
-                                    onChange={e => setTxFormData({ ...txFormData, closed_at: e.target.value })}
-                                />
+                <form id="customer-tx-form" onSubmit={handleTxSubmit}>
+                    <TransactionFields
+                        formData={txFormData}
+                        setFormData={setTxFormData}
+                        configs={configs}
+                        showStatus
+                        customerField={(
+                            <div className="grid min-h-14 grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5">
+                                <p className="text-[13px] text-slate-600">Khách hàng</p>
+                                <p className="break-words text-right text-[15px] font-semibold text-slate-900">{historyCustomer?.name ?? '—'}</p>
                             </div>
                         )}
-                    </div>
+                        receiptField={(
+                            <div className="flex min-h-14 items-center justify-between gap-2 px-5 py-2">
+                                <p className="text-[13px] text-slate-600">Chứng từ</p>
+                                {txHasImage ? (
+                                    <button type="button" onClick={handleOpenTxImage} disabled={txImageLoading} className="chip border-blue-200 bg-blue-50 text-blue-700">
+                                        <ImageIcon size={16} /> Xem ảnh
+                                    </button>
+                                ) : <p className="text-[15px] text-slate-500">Chưa có ảnh</p>}
+                            </div>
+                        )}
+                    />
                 </form>
             </AppModal>
 
