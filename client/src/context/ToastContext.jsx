@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import Toast from '../components/Toast';
+import { describeInvalidFields, fieldLabel } from '../utils/formErrors';
 
 const ToastContext = createContext(null);
 
@@ -39,6 +40,26 @@ export const ToastProvider = ({ children }) => {
             timerIdRef.current = null;
         }, duration);
     }, []);
+
+    // Thay bong bóng báo lỗi của trình duyệt bằng toast cho mọi form
+    useEffect(() => {
+        let invalid = [];
+        const onInvalid = (event) => {
+            event.preventDefault();
+            invalid.push(event.target);
+            if (invalid.length > 1) return;
+            // Trình duyệt báo từng ô một, đợi đủ rồi mới hiện
+            setTimeout(() => {
+                const fields = invalid.map((el) => ({ label: fieldLabel(el), validity: el.validity, validationMessage: el.validationMessage, min: el.min, max: el.max }));
+                const { title, message } = describeInvalidFields(fields);
+                invalid[0].focus();
+                invalid = [];
+                showToast(title, message, 'error', 5000);
+            });
+        };
+        document.addEventListener('invalid', onInvalid, true);
+        return () => document.removeEventListener('invalid', onInvalid, true);
+    }, [showToast]);
 
     const hideToast = useCallback(() => {
         if (timerIdRef.current) {

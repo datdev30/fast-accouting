@@ -101,7 +101,7 @@ export const transactionSchemas = {
                 }),
             type: Joi.string().trim().required()
                 .messages({
-                    'string.empty': 'Vui lòng chọn loại giao dịch',
+                    'string.empty': 'Vui lòng chọn loại giao dịch và lãi suất',
                     'any.required': 'Loại giao dịch là bắt buộc'
                 }),
             amount: Joi.number().positive().required()
@@ -110,10 +110,9 @@ export const transactionSchemas = {
                     'number.positive': 'Số tiền phải lớn hơn 0',
                     'any.required': 'Số tiền là bắt buộc'
                 }),
-            content: Joi.string().trim().min(3).required()
+            content: Joi.string().trim().required()
                 .messages({
                     'string.empty': 'Nội dung giao dịch không được để trống',
-                    'string.min': 'Nội dung phải có ít nhất 3 ký tự',
                     'any.required': 'Nội dung giao dịch là bắt buộc'
                 }),
             transaction_date: Joi.date().iso().optional()
@@ -132,9 +131,9 @@ export const transactionSchemas = {
                     'number.base': 'Số tiền phải là số',
                     'number.positive': 'Số tiền phải lớn hơn 0'
                 }),
-            content: Joi.string().trim().min(3)
+            content: Joi.string().trim()
                 .messages({
-                    'string.min': 'Nội dung phải có ít nhất 3 ký tự'
+                    'string.empty': 'Nội dung giao dịch không được để trống'
                 }),
             transaction_date: Joi.date().iso(),
             status: Joi.string().valid('OPEN', 'PAID'),

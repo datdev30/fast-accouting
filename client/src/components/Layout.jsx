@@ -25,13 +25,19 @@ const TAB_ITEMS = [
 
 const TabBar = () => {
     const location = useLocation();
+    const activeIndex = TAB_ITEMS.findIndex(({ to, end, also = [] }) => (end
+        ? location.pathname === to
+        : [to, ...also].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))));
 
     return (
-        <nav className="tabbar" aria-label="Điều hướng nhanh">
-            {TAB_ITEMS.map(({ to, icon: Icon, label, end, also = [] }) => {
-                const isActive = end
-                    ? location.pathname === to
-                    : [to, ...also].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
+        <nav
+            className="tabbar"
+            aria-label="Điều hướng nhanh"
+            data-active={activeIndex >= 0}
+            style={{ '--tab-count': TAB_ITEMS.length, '--tab-index': Math.max(activeIndex, 0) }}
+        >
+            {TAB_ITEMS.map(({ to, icon: Icon, label }, index) => {
+                const isActive = index === activeIndex;
                 return (
                     <Link
                         key={to}

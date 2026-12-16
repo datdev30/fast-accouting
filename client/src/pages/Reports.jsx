@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getDebtReport, getOverviewSummary, getInterestConfigs } from '../services/api';
 import { ArrowUpRight, ArrowDownRight, Search, Plus, UserPlus, QrCode, FileDown } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import ReportFreshness from '../components/ReportFreshness';
 import { useAuth } from '../context/AuthContext';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { EmptyStates } from '../components/EmptyState';
@@ -57,7 +58,8 @@ export default function Reports() {
         queryFn: getDebtReport,
         retry: 1
     });
-    const { data: summary, isPending: summaryLoading, isError: summaryError, refetch: retrySummary } = useQuery({ queryKey: ['overview-summary'], queryFn: getOverviewSummary });
+    const summaryQuery = useQuery({ queryKey: ['overview-summary'], queryFn: getOverviewSummary });
+    const { data: summary, isPending: summaryLoading, isError: summaryError, refetch: retrySummary } = summaryQuery;
     const { data: configs } = useQuery({ queryKey: ['interest-configs'], queryFn: getInterestConfigs });
 
     const processedData = useMemo(() => {
@@ -87,7 +89,7 @@ export default function Reports() {
         setSortConfig({ key, direction });
     };
 
-    if (reportError) return (
+    if (reportError && !report) return (
         <div className="px-1 pb-8 sm:px-0">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <ErrorStates.Network
@@ -142,9 +144,9 @@ export default function Reports() {
 
             <section className="grid gap-3 lg:grid-cols-3 lg:gap-4" aria-label="Tổng hợp">
                 <div className="ledger-summary lg:col-span-2">
-                    <p className="ledger-caption">Tổng nợ phải thu</p>
+                    <p className="ledger-caption">Tổng nợ phải thu<ReportFreshness query={summaryQuery} /></p>
                     {summaryLoading && <p role="status" className="mt-2 text-sm text-slate-600">Đang tải số liệu…</p>}
-                    {summaryError && <p role="alert" className="mt-2 text-sm text-red-700">Không tải được số liệu tổng hợp. <button type="button" className="underline min-h-[var(--tap-min)]" onClick={() => retrySummary()}>Thử lại</button></p>}
+                    {summaryError && !summary && <p role="alert" className="mt-2 text-sm text-red-700">Không tải được số liệu tổng hợp. <button type="button" className="underline min-h-[var(--tap-min)]" onClick={() => retrySummary()}>Thử lại</button></p>}
                     <p className="ledger-total mt-1">
                         {money(summary?.total_debt)} <span className="text-base font-normal text-slate-600">₫</span>
                     </p>

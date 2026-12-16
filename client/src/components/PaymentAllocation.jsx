@@ -29,9 +29,9 @@ export default function PaymentAllocation({ payment, className }) {
                 {payment.lines.map((line) => (
                     <li key={line.transaction_id} className="py-3 text-[13px] leading-relaxed">
                         <p className="flex items-baseline justify-between gap-3">
-                            <span className="line-clamp-2 min-w-0 break-words text-sm font-semibold text-slate-900">{line.content || line.transaction_id}</span>
+                            <span className="min-w-0 whitespace-pre-line break-words text-sm font-semibold text-slate-900">{line.content?.trim() || line.transaction_id}</span>
                             {line.closed ? (
-                                <span className="shrink-0 font-semibold text-emerald-700">Hết nợ</span>
+                                <span className="shrink-0 font-semibold text-emerald-700">Đã tất toán</span>
                             ) : (
                                 <span className="shrink-0 font-semibold text-slate-900">Còn {money(line.principal_after + line.interest_after)}</span>
                             )}
