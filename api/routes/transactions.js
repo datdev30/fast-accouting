@@ -917,8 +917,11 @@ router.get('/reports/summary', async (req, res, next) => {
  */
 router.get('/reports/debt', async (req, res, next) => {
     try {
-        const customers = await getCustomerModel().find({}).lean();
-        const transactions = await getTransactionModel().find({ working_year: req.workingYear }).lean();
+        const [customers, transactions, lineMap] = await Promise.all([
+            getCustomerModel().find({}).lean(),
+            getTransactionModel().find({ working_year: req.workingYear }).lean(),
+            loadPaymentLines({ working_year: req.workingYear }),
+        ]);
 
         const txByCustomerId = {};
         for (const tx of transactions) {
@@ -929,7 +932,6 @@ router.get('/reports/debt', async (req, res, next) => {
         }
 
         const now = vnDay();
-        const lineMap = await loadPaymentLines({ working_year: req.workingYear });
         const reports = customers.map(customer => {
             const customId = (customer?.id ?? '').toString().trim();
             const mongoId = (customer?._id ?? '').toString().trim();

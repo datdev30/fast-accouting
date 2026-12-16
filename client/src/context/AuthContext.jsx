@@ -3,6 +3,14 @@ import api from '../services/api';
 import { useToast } from './ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { saveFile } from '../utils/saveFile';
+import { clearReports } from '../utils/reportCache';
+import { queryClient } from '../queryClient';
+
+/** Xóa dữ liệu đã tải để người đăng nhập sau không thấy. */
+const clearLoadedData = () => {
+    clearReports();
+    queryClient.clear();
+};
 
 const AuthContext = createContext();
 
@@ -28,6 +36,7 @@ export const AuthProvider = ({ children }) => {
                 } catch (error) {
                     console.error("Auth check failed", error);
                     localStorage.removeItem('token');
+                    clearLoadedData();
                     delete api.defaults.headers.common['Authorization'];
                 }
             }
@@ -93,6 +102,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('token');
         delete api.defaults.headers.common['Authorization'];
         setUser(null);
+        clearLoadedData();
     };
 
 
