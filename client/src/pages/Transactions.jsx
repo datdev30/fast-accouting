@@ -1161,6 +1161,7 @@ export default function Transactions() {
                                         <div className="relative" ref={comboboxRef}>
                                             <input
                                                 id="tx-customer"
+                                                required
                                                 type="text"
                                                 autoComplete="off"
                                                 className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400"

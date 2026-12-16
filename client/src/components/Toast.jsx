@@ -39,10 +39,9 @@ export default function Toast({ toast, onClose }) {
 
     return (
         <div
-            className={clsx(
-                "toast-viewport fixed top-4 z-[100] transition-all duration-500 ease-out",
-                isVisible ? "translate-y-0 opacity-100" : "-translate-y-12 opacity-0"
-            )}
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            data-visible={isVisible}
+            className="toast-viewport"
         >
             <div className={clsx(
                 "toast-panel flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border-2",
