@@ -102,9 +102,8 @@ function pickMessageFromBody(payload) {
             .map((d) => {
                 if (typeof d === 'string') return d;
                 if (d && typeof d === 'object') {
-                    const loc = Array.isArray(d.loc) ? d.loc.join('.') : '';
                     const m = d.msg || d.message;
-                    if (m) return loc ? `${loc}: ${m}` : String(m);
+                    if (m) return String(m);
                 }
                 return null;
             })
@@ -120,9 +119,7 @@ function pickMessageFromBody(payload) {
             const extra = details
                 .map((d) => {
                     if (d && typeof d === 'object' && (d.field != null || d.path != null)) {
-                        const field = d.field || d.path;
-                        const m = d.message || d.msg;
-                        return m ? `${field}: ${m}` : String(field);
+                        return String(d.message || d.msg || d.field || d.path);
                     }
                     if (typeof d === 'string') return d;
                     return null;

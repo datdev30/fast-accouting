@@ -1245,6 +1245,16 @@ export default function Transactions() {
                                 <div className="flex flex-col">
                                     <div className="border-b border-slate-100 px-5 py-4" role="group" aria-labelledby="tx-type-label">
                                         <p id="tx-type-label" className="text-[13px] text-slate-600">Loại giao dịch và lãi mỗi tháng</p>
+                                        {/* Ô ẩn để form báo thiếu khi chưa chọn loại */}
+                                        <input
+                                            required
+                                            className="sr-only"
+                                            tabIndex={-1}
+                                            aria-label="Loại giao dịch và lãi suất"
+                                            value={formData.type}
+                                            onChange={() => {}}
+                                            onFocus={(e) => e.target.parentElement.querySelector('button')?.focus()}
+                                        />
                                         <div className="mt-2 grid grid-cols-2 gap-2 lg:gap-3">
                                             {configs?.map((config) => {
                                                 const selected = formData.type === config.code;

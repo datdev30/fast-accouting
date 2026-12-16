@@ -22,7 +22,7 @@ export default function Login() {
 
     useEffect(() => {
         if (error) {
-            if (error.toLowerCase().includes('username') || error.toLowerCase().includes('tài khoản')) {
+            if (error.toLowerCase().includes('tên đăng nhập') || error.toLowerCase().includes('tài khoản')) {
                 usernameRef.current?.focus();
             } else if (error.toLowerCase().includes('password') || error.toLowerCase().includes('mật khẩu')) {
                 passwordRef.current?.focus();
