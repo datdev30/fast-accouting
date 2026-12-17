@@ -21,8 +21,6 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
     let totalInterest = 0;
     let totalPaidPrincipal = 0;
     let totalPaidInterest = 0;
-    let totalUnpaidPrincipal = 0;
-    let totalUnpaidInterest = 0;
 
     if (transactions) {
         transactions.forEach(tx => {
@@ -41,9 +39,6 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
             if (tx.status === 'PAID') {
                 totalPaidPrincipal += principal;
                 totalPaidInterest += interest;
-            } else {
-                totalUnpaidPrincipal += principal;
-                totalUnpaidInterest += interest;
             }
         });
     }
@@ -92,24 +87,14 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
                             // Include ALL transactions (both paid and unpaid)
                             if (sortedTxs.length === 0) return null;
 
-                            // Calculate month subtotals for all transactions
-                            let monthPrincipal = 0;
-                            let monthInterest = 0;
-                            let monthPaidPrincipal = 0;
-                            let monthPaidInterest = 0;
+                            // Calculate month subtotals for unpaid transactions
                             let monthUnpaidPrincipal = 0;
                             let monthUnpaidInterest = 0;
 
                             sortedTxs.forEach(tx => {
                                 const { principal, interest } = txBalance(tx);
 
-                                monthPrincipal += principal;
-                                monthInterest += interest;
-
-                                if (tx.status === 'PAID') {
-                                    monthPaidPrincipal += principal;
-                                    monthPaidInterest += interest;
-                                } else {
+                                if (tx.status !== 'PAID') {
                                     monthUnpaidPrincipal += principal;
                                     monthUnpaidInterest += interest;
                                 }

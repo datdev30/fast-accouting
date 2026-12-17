@@ -146,7 +146,7 @@ export const downloadAllTransactionsPdf = async (customerId, startDate, endDate)
                 throw new Error(
                     errorJson.error || errorJson.detail || errorJson.message || `HTTP ${res.status}: tải PDF thất bại`
                 );
-            } catch (parseError) {
+            } catch {
                 throw new Error(`HTTP ${res.status}: tải PDF thất bại (không parse được JSON lỗi)`);
             }
         }
@@ -358,7 +358,7 @@ export const downloadDebtReportPdf = async (customerId, startDate, endDate) => {
                 throw new Error(
                     errorJson.error || errorJson.detail || errorJson.message || `HTTP ${res.status}: tải PDF thất bại`
                 );
-            } catch (parseError) {
+            } catch {
                 throw new Error(`HTTP ${res.status}: tải PDF thất bại (không parse được JSON lỗi)`);
             }
         }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Info as InfoIcon, Calendar, User, ShieldCheck, Tag } from 'lucide-react';
@@ -30,17 +30,19 @@ export default function Info() {
         queryFn: getAppInfo,
     });
 
-    useEffect(() => {
-        if (info) {
-            setFormData({
-                name: info.name || '',
-                description: info.description || '',
-                version: info.version || '',
-                author: info.author || '',
-                summary: Array.isArray(info.summary) ? info.summary.join('\n') : info.summary || '',
-            });
-        }
-    }, [info]);
+    const toFormValues = (src) => ({
+        name: src?.name || '',
+        description: src?.description || '',
+        version: src?.version || '',
+        author: src?.author || '',
+        summary: Array.isArray(src?.summary) ? src.summary.join('\n') : src?.summary || '',
+    });
+
+    const [syncedInfo, setSyncedInfo] = useState(null);
+    if (info && info !== syncedInfo) {
+        setSyncedInfo(info);
+        setFormData(toFormValues(info));
+    }
 
     const updateMutation = useMutation({
         mutationFn: updateAppInfo,
@@ -117,7 +119,14 @@ export default function Info() {
                     <div className="flex shrink-0 gap-2">
                         {isEditing ? (
                             <>
-                                <Button action="cancel" onClick={() => setIsEditing(false)} disabled={updateMutation.isPending} />
+                                <Button
+                                    action="cancel"
+                                    onClick={() => {
+                                        setFormData(toFormValues(info));
+                                        setIsEditing(false);
+                                    }}
+                                    disabled={updateMutation.isPending}
+                                />
                                 <Button action="save" onClick={handleSave} loading={updateMutation.isPending}>{updateMutation.isPending ? 'Đang lưu…' : 'Lưu'}</Button>
                             </>
                         ) : (
@@ -133,20 +142,22 @@ export default function Info() {
                     {isEditing ? (
                         <div className="space-y-3">
                             <div>
-                                <label className="field-label text-[11px] uppercase tracking-wide text-slate-500">
+                                <label htmlFor="info-app-name" className="field-label text-[11px] uppercase tracking-wide text-slate-500">
                                     Tên ứng dụng
                                 </label>
                                 <input
+                                    id="info-app-name"
                                     className="input mt-1"
                                     value={formData.name}
                                     onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="field-label text-[11px] uppercase tracking-wide text-slate-500">
+                                <label htmlFor="info-app-desc" className="field-label text-[11px] uppercase tracking-wide text-slate-500">
                                     Mô tả ngắn
                                 </label>
                                 <textarea
+                                    id="info-app-desc"
                                     className="textarea mt-1 min-h-[4rem]"
                                     rows={2}
                                     value={formData.description}
@@ -207,6 +218,7 @@ export default function Info() {
                 <h3 className="info-page__changelog-heading">Nhật ký phiên bản</h3>
                 {isEditing ? (
                     <textarea
+                        aria-label="Nhật ký phiên bản"
                         className="textarea mt-3 min-h-[200px] font-mono text-xs leading-relaxed"
                         value={formData.summary}
                         onChange={(e) => setFormData((p) => ({ ...p, summary: e.target.value }))}
@@ -246,7 +258,8 @@ export default function Info() {
     );
 }
 
-function MetaRow({ icon: Icon, label, value, isEditing, onChange, readOnly = false, mono, className }) {
+function MetaRow({ icon, label, value, isEditing, onChange, readOnly = false, mono, className }) {
+    const Icon = icon;
     const edit = isEditing && !readOnly;
     return (
         <div className={clsx('px-4 py-3.5 sm:px-5', className)}>
@@ -259,6 +272,7 @@ function MetaRow({ icon: Icon, label, value, isEditing, onChange, readOnly = fal
             <div className="mt-1.5">
                 {edit ? (
                     <input
+                        aria-label={label}
                         className="input py-2 text-sm"
                         value={value ?? ''}
                         onChange={(e) => onChange?.(e.target.value)}

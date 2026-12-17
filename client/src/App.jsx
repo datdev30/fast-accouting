@@ -16,9 +16,10 @@ import BackupData from './pages/BackupData';
 import Settings from './pages/Settings';
 import BankAccountConfig from './pages/BankAccountConfig';
 import SystemNotificationConfig from './pages/SystemNotificationConfig';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { WorkingYearProvider } from './context/WorkingYearContext';
-import { ToastProvider } from './context/ToastContext';
+import { useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthProvider';
+import { WorkingYearProvider } from './context/WorkingYearProvider';
+import { ToastProvider } from './context/ToastProvider';
 import BackupModal from './components/BackupModal';
 import SystemNotificationBanner from './components/SystemNotificationBanner';
 

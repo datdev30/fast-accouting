@@ -338,7 +338,8 @@ export default function SystemNotificationConfig() {
                 <p className="mb-3 text-xs text-slate-400">Hiện trên đầu trang website</p>
                 <form id="system-notification-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-3 gap-2">
-                        {LEVELS.map(({ id, label, icon: Icon, tone }) => {
+                        {LEVELS.map(({ id, label, icon, tone }) => {
+                            const Icon = icon;
                             const selected = formData.level === id;
                             return (
                                 <button
@@ -356,10 +357,11 @@ export default function SystemNotificationConfig() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        <label htmlFor="sys-notice-title" className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                             Tiêu đề
                         </label>
                         <input
+                            id="sys-notice-title"
                             type="text"
                             maxLength={120}
                             required
@@ -371,10 +373,11 @@ export default function SystemNotificationConfig() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        <label htmlFor="sys-notice-message" className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                             Nội dung
                         </label>
                         <textarea
+                            id="sys-notice-message"
                             rows={4}
                             maxLength={2000}
                             required
@@ -388,20 +391,22 @@ export default function SystemNotificationConfig() {
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                            <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <label htmlFor="sys-notice-starts" className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                                 Bắt đầu
                             </label>
                             <DateInput
+                                id="sys-notice-starts"
                                 value={formData.starts_at}
                                 onChange={(e) => setFormData({ ...formData, starts_at: e.target.value })}
                                 placeholder="Không giới hạn"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <label htmlFor="sys-notice-ends" className="ml-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
                                 Kết thúc
                             </label>
                             <DateInput
+                                id="sys-notice-ends"
                                 value={formData.ends_at}
                                 onChange={(e) => setFormData({ ...formData, ends_at: e.target.value })}
                                 placeholder="Không giới hạn"

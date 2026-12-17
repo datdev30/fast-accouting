@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange } from 'lucide-react';
@@ -8,24 +8,26 @@ import SelectMenu from '../components/SelectMenu';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { getDriveOAuthRefreshToken, updateDriveOAuthRefreshToken, getDriveOAuthGenerateUrl, handleDriveOAuthCallback } from '../services/api';
-import { clsx } from 'clsx';
 import Button from '../components/Button';
 
-const SettingLink = ({ to, icon: Icon, label, desc }) => (
-    <Link
-        to={to}
-        className="flex items-center gap-3 p-3 rounded-lg bg-white border border-slate-200 hover:border-blue-300 hover:bg-slate-50/50 transition-all group cursor-pointer"
-    >
-        <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors shrink-0">
-            <Icon size={20} />
-        </div>
-        <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-slate-800">{label}</p>
-            {desc && <p className="text-xs text-slate-500 mt-0.5">{desc}</p>}
-        </div>
-        <ChevronRight size={18} className="text-slate-300 group-hover:text-blue-600 shrink-0" />
-    </Link>
-);
+const SettingLink = ({ to, icon, label, desc }) => {
+    const Icon = icon;
+    return (
+        <Link
+            to={to}
+            className="flex items-center gap-3 p-3 rounded-lg bg-white border border-slate-200 hover:border-blue-300 hover:bg-slate-50/50 transition-all group cursor-pointer"
+        >
+            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors shrink-0">
+                <Icon size={20} />
+            </div>
+            <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-slate-800">{label}</p>
+                {desc && <p className="text-xs text-slate-500 mt-0.5">{desc}</p>}
+            </div>
+            <ChevronRight size={18} className="text-slate-300 group-hover:text-blue-600 shrink-0" />
+        </Link>
+    );
+};
 
 export default function Settings() {
     const { user, logout } = useAuth();
@@ -37,7 +39,6 @@ export default function Settings() {
 
     const [showToken, setShowToken] = useState(false);
     const [manualToken, setManualToken] = useState('');
-    const [isGenerating, setIsGenerating] = useState(false);
     const [oauthUrl, setOAuthUrl] = useState(null);
     const [oauthCode, setOAuthCode] = useState('');
 
@@ -51,7 +52,7 @@ export default function Settings() {
     const updateMutation = useMutation({
         mutationFn: updateDriveOAuthRefreshToken,
         onSuccess: () => {
-            queryClient.invalidateQueries(['drive-oauth-refresh-token']);
+            queryClient.invalidateQueries({ queryKey: ['drive-oauth-refresh-token'] });
             setManualToken('');
             showToast('Thành công', 'Đã lưu refresh token thành công', 'success');
         },
@@ -73,8 +74,8 @@ export default function Settings() {
 
     const callbackMutation = useMutation({
         mutationFn: handleDriveOAuthCallback,
-        onSuccess: (data) => {
-            queryClient.invalidateQueries(['drive-oauth-refresh-token']);
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['drive-oauth-refresh-token'] });
             setOAuthCode('');
             setOAuthUrl(null);
             showToast('Thành công', 'Đã tạo và lưu refresh token thành công', 'success');
@@ -98,7 +99,6 @@ export default function Settings() {
     };
 
     const handleGenerateToken = () => {
-        setIsGenerating(true);
         generateUrlMutation.mutate();
     };
 
@@ -199,10 +199,11 @@ export default function Settings() {
                     ) : tokenData?.has_token ? (
                         <div className="space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
                             <div className="flex items-center justify-between">
-                                <label className="text-xs font-bold text-slate-600 ">
+                                <label htmlFor="settings-current-token" className="text-xs font-bold text-slate-600">
                                     Refresh Token hiện tại
                                 </label>
                                 <button
+                                    type="button"
                                     onClick={() => setShowToken(!showToken)}
                                     aria-label={showToken ? 'Ẩn token' : 'Hiện token'}
                                     className="icon-btn"
@@ -212,6 +213,7 @@ export default function Settings() {
                             </div>
                             <div className="flex items-center gap-2">
                                 <input
+                                    id="settings-current-token"
                                     type="text"
                                     readOnly
                                     value={showToken ? tokenData.refresh_token_masked : '••••••••••••'}
@@ -250,11 +252,12 @@ export default function Settings() {
 
                     {/* Manual Token Input */}
                     <div className="space-y-3">
-                        <label className="block text-xs font-bold text-slate-600 ">
+                        <label htmlFor="settings-manual-token" className="block text-xs font-bold text-slate-600">
                             Nhập refresh token thủ công
                         </label>
                         <div className="flex gap-2">
                             <input
+                                id="settings-manual-token"
                                 type="text"
                                 value={manualToken}
                                 onChange={(e) => setManualToken(e.target.value)}
@@ -291,11 +294,12 @@ export default function Settings() {
                                 </div>
                                 
                                 <div className="space-y-2">
-                                    <label className="block text-xs font-semibold text-slate-600">
+                                    <label htmlFor="settings-oauth-code" className="block text-xs font-semibold text-slate-600">
                                         Bước 2: Copy authorization code từ URL redirect và dán vào đây
                                     </label>
                                     <div className="flex gap-2">
                                         <input
+                                            id="settings-oauth-code"
                                             type="text"
                                             value={oauthCode}
                                             onChange={(e) => setOAuthCode(e.target.value)}

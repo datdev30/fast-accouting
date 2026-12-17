@@ -58,17 +58,19 @@ export function handleComboboxKeyboard(event, options) {
     const { items, selectedIndex, onSelect, onClose, onNavigate } = options;
 
     switch (event.key) {
-        case 'ArrowDown':
+        case 'ArrowDown': {
             event.preventDefault();
             const nextIndex = handleArrowNavigation(items, selectedIndex, 'down');
             if (onNavigate) onNavigate(nextIndex);
             return true;
+        }
 
-        case 'ArrowUp':
+        case 'ArrowUp': {
             event.preventDefault();
             const prevIndex = handleArrowNavigation(items, selectedIndex, 'up');
             if (onNavigate) onNavigate(prevIndex);
             return true;
+        }
 
         case 'Enter':
             event.preventDefault();

@@ -51,9 +51,11 @@ export default function SystemNotificationBanner() {
 
     const canDismiss = !current || current.dismissible !== false;
 
-    useEffect(() => {
+    const [prevCount, setPrevCount] = useState(activeItems.length);
+    if (activeItems.length !== prevCount) {
+        setPrevCount(activeItems.length);
         setIndex(0);
-    }, [activeItems.length]);
+    }
 
     useEffect(() => {
         if (!visible || activeItems.length < 2) return undefined;

@@ -77,7 +77,7 @@ const ErrorState = ({
 };
 
 // Common error icons
-export const ErrorIcons = {
+const ErrorIcons = {
     Network: () => (
         <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414" />
@@ -101,64 +101,70 @@ export const ErrorIcons = {
 };
 
 // Preset error states for common scenarios
-export const ErrorStates = {
-    Network: ({ error, description, ...rest }) => (
-        <ErrorState
-            icon={ErrorIcons.Network}
-            title="Lỗi kết nối"
-            description={
-                description ||
-                (error
-                    ? getApiErrorMessage(error, 'Kết nối tới máy chủ')
-                    : 'Không thể kết nối đến máy chủ. Kiểm tra mạng, địa chỉ API (VITE_API_URL) và xem máy chủ có đang chạy.')
-            }
-            error={error}
-            {...rest}
-        />
-    ),
-    Server: ({ error, description, ...rest }) => (
-        <ErrorState
-            icon={ErrorIcons.Server}
-            title="Lỗi máy chủ"
-            description={
-                description ||
-                (error
-                    ? getApiErrorMessage(error, 'Máy chủ xử lý yêu cầu')
-                    : 'Máy chủ trả lỗi (thường HTTP 5xx). Thử lại sau; nếu vẫn lỗi, gửi quản trị kèm thời điểm và thao tác.')
-            }
-            error={error}
-            {...rest}
-        />
-    ),
-    NotFound: (props) => (
-        <ErrorState
-            icon={ErrorIcons.NotFound}
-            title="Không tìm thấy"
-            description="Dữ liệu bạn đang tìm kiếm không tồn tại hoặc đã bị xóa."
-            {...props}
-        />
-    ),
-    Permission: (props) => (
-        <ErrorState
-            icon={ErrorIcons.Permission}
-            title="Không có quyền truy cập"
-            description="Bạn không có quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên."
-            {...props}
-        />
-    ),
-    Generic: ({ error, description, ...rest }) => (
-        <ErrorState
-            title="Đã xảy ra lỗi"
-            description={
-                description ||
-                (error
-                    ? getApiErrorMessage(error, 'Tải hoặc xử lý dữ liệu')
-                    : 'Có lỗi không xác định. Thử lại; nếu lặp lại, mở “Xem chi tiết lỗi” (nếu có) hoặc báo quản trị.')
-            }
-            error={error}
-            {...rest}
-        />
-    ),
-};
+export function ErrorStates(props) {
+    return <ErrorState {...props} />;
+}
+
+ErrorStates.Network = ({ error, description, ...rest }) => (
+    <ErrorState
+        icon={ErrorIcons.Network}
+        title="Lỗi kết nối"
+        description={
+            description ||
+            (error
+                ? getApiErrorMessage(error, 'Kết nối tới máy chủ')
+                : 'Không thể kết nối đến máy chủ. Kiểm tra mạng, địa chỉ API (VITE_API_URL) và xem máy chủ có đang chạy.')
+        }
+        error={error}
+        {...rest}
+    />
+);
+
+ErrorStates.Server = ({ error, description, ...rest }) => (
+    <ErrorState
+        icon={ErrorIcons.Server}
+        title="Lỗi máy chủ"
+        description={
+            description ||
+            (error
+                ? getApiErrorMessage(error, 'Máy chủ xử lý yêu cầu')
+                : 'Máy chủ trả lỗi (thường HTTP 5xx). Thử lại sau; nếu vẫn lỗi, gửi quản trị kèm thời điểm và thao tác.')
+        }
+        error={error}
+        {...rest}
+    />
+);
+
+ErrorStates.NotFound = (props) => (
+    <ErrorState
+        icon={ErrorIcons.NotFound}
+        title="Không tìm thấy"
+        description="Dữ liệu bạn đang tìm kiếm không tồn tại hoặc đã bị xóa."
+        {...props}
+    />
+);
+
+ErrorStates.Permission = (props) => (
+    <ErrorState
+        icon={ErrorIcons.Permission}
+        title="Không có quyền truy cập"
+        description="Bạn không có quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên."
+        {...props}
+    />
+);
+
+ErrorStates.Generic = ({ error, description, ...rest }) => (
+    <ErrorState
+        title="Đã xảy ra lỗi"
+        description={
+            description ||
+            (error
+                ? getApiErrorMessage(error, 'Tải hoặc xử lý dữ liệu')
+                : 'Có lỗi không xác định. Thử lại; nếu lặp lại, mở “Xem chi tiết lỗi” (nếu có) hoặc báo quản trị.')
+        }
+        error={error}
+        {...rest}
+    />
+);
 
 export default ErrorState;

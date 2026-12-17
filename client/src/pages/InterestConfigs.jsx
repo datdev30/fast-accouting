@@ -43,7 +43,7 @@ export default function InterestConfigs() {
     const createMutation = useMutation({
         mutationFn: createInterestConfig,
         onSuccess: () => {
-            queryClient.invalidateQueries(['interest-configs']);
+            queryClient.invalidateQueries({ queryKey: ['interest-configs'] });
             handleClose();
             showToast('Thành công', 'Đã thêm cấu hình lãi suất mới', 'success');
         },
@@ -55,7 +55,7 @@ export default function InterestConfigs() {
     const updateMutation = useMutation({
         mutationFn: ({ code, data }) => updateInterestConfig(code, data),
         onSuccess: () => {
-            queryClient.invalidateQueries(['interest-configs']);
+            queryClient.invalidateQueries({ queryKey: ['interest-configs'] });
             handleClose();
             showToast('Thành công', 'Đã cập nhật cấu hình', 'success');
         },
@@ -67,7 +67,7 @@ export default function InterestConfigs() {
     const deleteMutation = useMutation({
         mutationFn: ({ code, pin }) => deleteInterestConfigSecure(code, pin),
         onSuccess: () => {
-            queryClient.invalidateQueries(['interest-configs']);
+            queryClient.invalidateQueries({ queryKey: ['interest-configs'] });
             setIsDeleteModalOpen(false);
             handleClose();
             showToast('Thành công', 'Đã xóa cấu hình', 'success');
@@ -172,12 +172,13 @@ export default function InterestConfigs() {
                 <form id="interest-config-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                         <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Mã (Duy nhất)</label>
+                            <label htmlFor="ic-code" className="ml-1 block text-xs font-semibold text-slate-600">Mã (Duy nhất)</label>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                     <Tag size={18} />
                                 </div>
                                 <input
+                                    id="ic-code"
                                     type="text"
                                     required
                                     disabled={isEditing}
@@ -192,12 +193,13 @@ export default function InterestConfigs() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Lãi tháng (%)</label>
+                            <label htmlFor="ic-rate" className="ml-1 block text-xs font-semibold text-slate-600">Lãi tháng (%)</label>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                     <Percent size={18} />
                                 </div>
                                 <input
+                                    id="ic-rate"
                                     type="number"
                                     required
                                     step="0.1"
@@ -221,12 +223,13 @@ export default function InterestConfigs() {
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-slate-600  ml-1">Tên hiển thị</label>
+                        <label htmlFor="ic-name" className="ml-1 block text-xs font-semibold text-slate-600">Tên hiển thị</label>
                         <div className="relative group">
                             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                 <Pencil size={18} />
                             </div>
                             <input
+                                id="ic-name"
                                 type="text"
                                 required
                                 placeholder="Tiền Mặt, Thanh Lý..."
@@ -237,8 +240,9 @@ export default function InterestConfigs() {
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-slate-600  ml-1">Mô tả quy tắc</label>
+                        <label htmlFor="ic-description" className="ml-1 block text-xs font-semibold text-slate-600">Mô tả quy tắc</label>
                         <textarea
+                            id="ic-description"
                             className="textarea min-h-[100px]"
                             placeholder="Ghi chú về mức lãi này..."
                             value={formData.description}
@@ -263,8 +267,16 @@ export default function InterestConfigs() {
 
                     return (
                         <div
-                            key={config._id}
+                            key={config._id || config.code}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => handleEdit(config)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleEdit(config);
+                                }
+                            }}
                             className="group relative bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-lift hover:border-slate-300 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col items-center text-center card-hover"
                         >
                             <div className="relative z-10 flex flex-col items-center w-full">

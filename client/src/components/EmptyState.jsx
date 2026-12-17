@@ -46,7 +46,7 @@ const EmptyState = ({
 };
 
 // Common empty state icons
-export const EmptyIcons = {
+const EmptyIcons = {
     NoData: () => (
         <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
@@ -75,50 +75,56 @@ export const EmptyIcons = {
 };
 
 // Preset empty states for common scenarios
-export const EmptyStates = {
-    NoCustomers: (props) => (
-        <EmptyState
-            icon={EmptyIcons.NoCustomers}
-            title="Chưa có khách hàng"
-            description="Bắt đầu bằng cách thêm khách hàng đầu tiên của bạn. Bạn có thể quản lý thông tin và theo dõi công nợ của họ."
-            actionLabel="Thêm khách hàng"
-            {...props}
-        />
-    ),
-    NoTransactions: (props) => (
-        <EmptyState
-            icon={EmptyIcons.NoTransactions}
-            title="Chưa có giao dịch"
-            description="Tạo giao dịch đầu tiên để bắt đầu theo dõi công nợ và quản lý tài chính."
-            actionLabel="Tạo giao dịch"
-            {...props}
-        />
-    ),
-    NoResults: (props) => (
-        <EmptyState
-            icon={EmptyIcons.NoResults}
-            title="Không tìm thấy kết quả"
-            description="Thử điều chỉnh bộ lọc hoặc tìm kiếm với từ khóa khác."
-            actionLabel="Xóa bộ lọc"
-            {...props}
-        />
-    ),
-    NoReports: (props) => (
-        <EmptyState
-            icon={EmptyIcons.NoReports}
-            title="Chưa có báo cáo"
-            description="Báo cáo sẽ được tạo tự động khi bạn có giao dịch và khách hàng."
-            {...props}
-        />
-    ),
-    NoData: (props) => (
-        <EmptyState
-            icon={EmptyIcons.NoData}
-            title="Không có dữ liệu"
-            description="Chưa có dữ liệu để hiển thị."
-            {...props}
-        />
-    ),
-};
+export function EmptyStates(props) {
+    return <EmptyState {...props} />;
+}
+
+EmptyStates.NoCustomers = (props) => (
+    <EmptyState
+        icon={EmptyIcons.NoCustomers}
+        title="Chưa có khách hàng"
+        description="Bắt đầu bằng cách thêm khách hàng đầu tiên của bạn. Bạn có thể quản lý thông tin và theo dõi công nợ của họ."
+        actionLabel="Thêm khách hàng"
+        {...props}
+    />
+);
+
+EmptyStates.NoTransactions = (props) => (
+    <EmptyState
+        icon={EmptyIcons.NoTransactions}
+        title="Chưa có giao dịch"
+        description="Tạo giao dịch đầu tiên để bắt đầu theo dõi công nợ và quản lý tài chính."
+        actionLabel="Tạo giao dịch"
+        {...props}
+    />
+);
+
+EmptyStates.NoResults = (props) => (
+    <EmptyState
+        icon={EmptyIcons.NoResults}
+        title="Không tìm thấy kết quả"
+        description="Thử điều chỉnh bộ lọc hoặc tìm kiếm với từ khóa khác."
+        actionLabel="Xóa bộ lọc"
+        {...props}
+    />
+);
+
+EmptyStates.NoReports = (props) => (
+    <EmptyState
+        icon={EmptyIcons.NoReports}
+        title="Chưa có báo cáo"
+        description="Báo cáo sẽ được tạo tự động khi bạn có giao dịch và khách hàng."
+        {...props}
+    />
+);
+
+EmptyStates.NoData = (props) => (
+    <EmptyState
+        icon={EmptyIcons.NoData}
+        title="Không có dữ liệu"
+        description="Chưa có dữ liệu để hiển thị."
+        {...props}
+    />
+);
 
 export default EmptyState;

@@ -46,7 +46,7 @@ export default function BankAccountConfig() {
     });
 
     // Load cấu hình ngân hàng toàn hệ thống (tất cả user đều thấy)
-    const { data: bankConfig, isLoading: isLoadingConfig, refetch: refetchConfig } = useQuery({
+    const { data: bankConfig, isLoading: isLoadingConfig } = useQuery({
         queryKey: ['bank-account-config'],
         queryFn: getBankAccountConfig,
         staleTime: 1000 * 60 * 5, // Cache 5 phút
@@ -174,16 +174,28 @@ export default function BankAccountConfig() {
             }
         };
 
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setIsDropdownOpen(false);
+                setSearchQuery('');
+            }
+        };
+
         if (isDropdownOpen) {
             document.addEventListener('mousedown', handleClickOutside);
-            setTimeout(() => {
+            document.addEventListener('keydown', handleKeyDown);
+            const id = setTimeout(() => {
                 searchInputRef.current?.focus();
             }, 100);
+            return () => {
+                clearTimeout(id);
+                document.removeEventListener('mousedown', handleClickOutside);
+                document.removeEventListener('keydown', handleKeyDown);
+            };
         }
 
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
+        return undefined;
     }, [isDropdownOpen]);
 
     const saveMutation = useMutation({
@@ -197,8 +209,8 @@ export default function BankAccountConfig() {
                 qr_code_url: qrCodeUrl
             });
         },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries(['bank-account-config']);
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['bank-account-config'] });
             showToast('Thành công', 'Đã lưu cấu hình tài khoản ngân hàng', 'success');
         },
         onError: (err) => {
@@ -232,7 +244,7 @@ export default function BankAccountConfig() {
             
             try {
                 await updateBankAccountConfig({ qr_code_url: qrUrl });
-                queryClient.invalidateQueries(['bank-account-config']);
+                queryClient.invalidateQueries({ queryKey: ['bank-account-config'] });
                 showToast('Thành công', 'Đã tạo và lưu mã QR thành công', 'success');
             } catch (saveError) {
                 console.error('Lỗi khi lưu QR code:', saveError);
@@ -303,7 +315,7 @@ export default function BankAccountConfig() {
 
                         <form onSubmit={handleSubmit} className="space-y-5">
                             <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-600  ml-1">
+                                <label htmlFor="bank-select-btn" className="ml-1 block text-xs font-bold text-slate-600">
                                     Ngân hàng
                                 </label>
                                 {isLoadingBanks ? (
@@ -314,8 +326,11 @@ export default function BankAccountConfig() {
                                 ) : (
                                     <div className="relative" ref={dropdownRef}>
                                         <button
+                                            id="bank-select-btn"
                                             type="button"
                                             disabled={!isAdmin}
+                                            aria-haspopup="listbox"
+                                            aria-expanded={isDropdownOpen}
                                             onClick={() => isAdmin && setIsDropdownOpen(!isDropdownOpen)}
                                             className={clsx(
                                                 "min-h-[var(--field-h)] w-full bg-slate-50 border rounded-xl px-3 outline-none focus:ring-2 focus:bg-white transition-all text-[length:var(--field-fs)] font-medium text-left shadow-inner flex items-center justify-between cursor-pointer",
@@ -409,7 +424,7 @@ export default function BankAccountConfig() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-600  ml-1">
+                                <label htmlFor="bank-account-number" className="ml-1 block text-xs font-bold text-slate-600">
                                     Số tài khoản
                                 </label>
                                 <div className="relative group">
@@ -417,12 +432,13 @@ export default function BankAccountConfig() {
                                         <CreditCard size={16} />
                                     </div>
                                     <input
+                                        id="bank-account-number"
                                         type="text"
                                         inputMode="numeric"
                                         disabled={!isAdmin}
                                         readOnly={!isAdmin}
                                         className={clsx(
-                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-300 font-mono",
+                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-400 font-mono",
                                             !isAdmin && "cursor-not-allowed opacity-75 bg-slate-100",
                                             validationErrors.account_number
                                                 ? "border-red-300 focus:ring-red-500/20 focus:border-red-500"
@@ -447,7 +463,7 @@ export default function BankAccountConfig() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-600  ml-1">
+                                <label htmlFor="bank-account-holder" className="ml-1 block text-xs font-bold text-slate-600">
                                     Chủ tài khoản
                                 </label>
                                 <div className="relative group">
@@ -455,11 +471,12 @@ export default function BankAccountConfig() {
                                         <User size={16} />
                                     </div>
                                     <input
+                                        id="bank-account-holder"
                                         type="text"
                                         disabled={!isAdmin}
                                         readOnly={!isAdmin}
                                         className={clsx(
-                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-300",
+                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-400",
                                             !isAdmin && "cursor-not-allowed opacity-75 bg-slate-100",
                                             validationErrors.account_holder
                                                 ? "border-red-300 focus:ring-red-500/20 focus:border-red-500"
@@ -479,7 +496,7 @@ export default function BankAccountConfig() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-600  ml-1">
+                                <label htmlFor="bank-default-info" className="ml-1 block text-xs font-bold text-slate-600">
                                     Nội dung chuyển khoản mặc định
                                     <span className="text-slate-400 font-normal normal-case ml-1">(Tùy chọn)</span>
                                 </label>
@@ -488,11 +505,12 @@ export default function BankAccountConfig() {
                                         <FileText size={16} />
                                     </div>
                                     <input
+                                        id="bank-default-info"
                                         type="text"
                                         disabled={!isAdmin}
                                         readOnly={!isAdmin}
                                         className={clsx(
-                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-300",
+                                            "w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-3 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 shadow-inner placeholder:text-slate-400",
                                             !isAdmin && "cursor-not-allowed opacity-75 bg-slate-100",
                                             validationErrors.default_add_info
                                                 ? "border-red-300 focus:ring-red-500/20 focus:border-red-500"
@@ -577,7 +595,7 @@ export default function BankAccountConfig() {
                                         try {
                                             await updateBankAccountConfig({ qr_code_url: null });
                                             setQrCodeUrl(null);
-                                            queryClient.invalidateQueries(['bank-account-config']);
+                                            queryClient.invalidateQueries({ queryKey: ['bank-account-config'] });
                                             showToast('Thành công', 'Đã xóa mã QR', 'success');
                                         } catch (error) {
                                             console.error('Lỗi khi xóa QR code:', error);
