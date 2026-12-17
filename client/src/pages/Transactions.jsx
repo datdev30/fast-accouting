@@ -68,12 +68,13 @@ function resolveCustomerName(customers, tx) {
 
 const TX_PAGE_SIZE_STORAGE_KEY = 'fa-transactions-page-size';
 const TX_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+const TX_PAGE_SIZE_MAX = 500;
 
 function readStoredTxPageSize() {
     try {
         const raw = localStorage.getItem(TX_PAGE_SIZE_STORAGE_KEY);
         const n = parseInt(raw, 10);
-        return TX_PAGE_SIZE_OPTIONS.includes(n) ? n : 25;
+        return n >= 1 && n <= TX_PAGE_SIZE_MAX ? n : 25;
     } catch {
         return 25;
     }
@@ -351,6 +352,15 @@ export default function Transactions() {
 
     const txRangeFrom = totalFilteredCount === 0 ? 0 : (txPage - 1) * txPageSize + 1;
     const txRangeTo = Math.min(txPage * txPageSize, totalFilteredCount);
+
+    const [customPageSize, setCustomPageSize] = useState(false);
+
+    /** Áp dụng số dòng/trang người dùng tự nhập (1 tới TX_PAGE_SIZE_MAX), rồi trở lại ô chọn. */
+    const commitCustomPageSize = (raw) => {
+        const n = parseInt(raw, 10);
+        if (n >= 1 && n !== txPageSize) setTxPageSizeAndPersist(Math.min(n, TX_PAGE_SIZE_MAX));
+        setCustomPageSize(false);
+    };
 
     const setTxPageSizeAndPersist = (size) => {
         setTxPageSize(size);
@@ -849,8 +859,8 @@ export default function Transactions() {
                     {/* Row 1: Title & Subtitle & Create Button */}
                     <div className="flex items-center gap-3">
                         <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Giao dịch</h1>
-                        <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden">Xuất PDF</Button>
-                        {isAdmin && <Button icon={RefreshCw} onClick={() => setIsCarryOverOpen(true)} title="Kéo khoản chưa trả của năm trước sang năm này">Đồng bộ</Button>}
+                        <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden" data-tour="tx-export">Xuất PDF</Button>
+                        {isAdmin && <Button icon={RefreshCw} data-tour="tx-carry-over" onClick={() => setIsCarryOverOpen(true)} title="Kéo khoản chưa trả của năm trước sang năm này">Đồng bộ</Button>}
                         <Button action="add" onClick={openCreate} aria-label="Thêm giao dịch" className="btn-fab" />
                     </div>
 
@@ -1241,6 +1251,7 @@ export default function Transactions() {
                                         return (
                                             <div
                                                 key={tx._id}
+                                                data-tour="tx-row"
                                                 role="button"
                                                 tabIndex={0}
                                                 onClick={() => setSelectedTxId(tx._id)}
@@ -1341,9 +1352,10 @@ export default function Transactions() {
                                                 onClick={() => setSelectedTxId(tx._id)}
                                                 onDoubleClick={() => handleEdit(tx)}
                                                 aria-selected={isSelected}
+                                                data-tour="tx-row"
                                             >
                                                 {isAdmin && (
-                                                    <td className="table-td !p-0" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                                                    <td className="table-td !p-0" data-tour="tx-select" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                                                         <label className="flex min-h-11 cursor-pointer items-center pl-4">
                                                             <input
                                                                 type="checkbox"
@@ -1391,18 +1403,39 @@ export default function Transactions() {
                                     <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
                                         <span className="hidden whitespace-nowrap sm:inline">Số dòng/trang</span>
                                         <span className="whitespace-nowrap sm:hidden">Dòng</span>
-                                        <select
-                                            className="select max-w-[6.5rem] py-1 text-xs sm:text-sm"
-                                            value={txPageSize}
-                                            onChange={(e) => setTxPageSizeAndPersist(Number(e.target.value))}
-                                            aria-label="Số giao dịch mỗi trang"
-                                        >
-                                            {TX_PAGE_SIZE_OPTIONS.map((n) => (
-                                                <option key={n} value={n}>
-                                                    {n}
-                                                </option>
-                                            ))}
-                                        </select>
+                                        {customPageSize ? (
+                                            <input
+                                                type="number"
+                                                inputMode="numeric"
+                                                min={1}
+                                                max={TX_PAGE_SIZE_MAX}
+                                                autoFocus
+                                                defaultValue={txPageSize}
+                                                className="input w-[6.5rem] py-1 text-xs sm:text-sm"
+                                                aria-label={`Nhập số giao dịch mỗi trang, tối đa ${TX_PAGE_SIZE_MAX}`}
+                                                onBlur={(e) => commitCustomPageSize(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Escape') e.currentTarget.value = txPageSize;
+                                                    if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+                                                }}
+                                            />
+                                        ) : (
+                                            <select
+                                                className="select max-w-[6.5rem] py-1 text-xs sm:text-sm"
+                                                value={txPageSize}
+                                                onChange={(e) => (e.target.value === 'custom'
+                                                    ? setCustomPageSize(true)
+                                                    : setTxPageSizeAndPersist(Number(e.target.value)))}
+                                                aria-label="Số giao dịch mỗi trang"
+                                            >
+                                                {[...new Set([...TX_PAGE_SIZE_OPTIONS, txPageSize])].sort((a, b) => a - b).map((n) => (
+                                                    <option key={n} value={n}>
+                                                        {n}
+                                                    </option>
+                                                ))}
+                                                <option value="custom">Nhập số…</option>
+                                            </select>
+                                        )}
                                     </label>
                                     <div className="flex items-center gap-1">
                                         <button

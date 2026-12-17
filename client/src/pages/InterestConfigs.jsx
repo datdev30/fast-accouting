@@ -131,7 +131,6 @@ export default function InterestConfigs() {
                     {/* Left: Title & Subtitle */}
                     <div>
                         <h2 className="section-title">Cấu hình lãi suất</h2>
-                        <p className="section-subtitle mt-1">Tùy chỉnh các mức lãi suất mặc định cho giao dịch</p>
                     </div>
 
                     {/* Right: Create Button */}

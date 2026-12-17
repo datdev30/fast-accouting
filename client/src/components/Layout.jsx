@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Users, Calculator, FileText, ChevronLeft, ChevronRight, LogOut, BarChart3, Info, BookOpen, DatabaseBackup, Settings as SettingsIcon, CalendarRange, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -9,6 +9,7 @@ import { getAppInfo } from '../services/api';
 import AppBrandLogo from './AppBrandLogo';
 import { initialsOf } from '../utils/initials';
 import SelectMenu from './SelectMenu';
+import { runPendingTour } from '../utils/tours';
 
 /* Bottom tab bar — mọi thiết bị cảm ứng (điện thoại + tablet mọi cỡ) và màn < lg.
    Tab Cài đặt gom mọi trang còn lại (danh sách nằm trong trang /settings). */
@@ -102,6 +103,10 @@ export default function Layout() {
     const { user, logout } = useAuth();
     const { year: workingYear, availableYears, isAdmin: yearAdmin, setYear, isChanging } = useWorkingYear();
     const location = useLocation();
+
+    useEffect(() => {
+        runPendingTour(location.pathname);
+    }, [location.pathname]);
 
     const { data: appInfo } = useQuery({
         queryKey: ['app-info'],

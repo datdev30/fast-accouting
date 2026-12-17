@@ -27,8 +27,8 @@ export default function Analytics() {
     );
 
     if (isLoading) return (
-        <div className="reports-page space-y-6 pb-8">
-            <div className="h-32 animate-pulse rounded-2xl bg-slate-100/90" />
+        <div className="reports-page space-y-4 pb-8">
+            <div className="h-8 w-40 animate-pulse rounded-lg bg-slate-100/90" />
             <LoadingSkeleton.Stats count={2} />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <LoadingSkeleton.Card count={2} />
@@ -37,17 +37,8 @@ export default function Analytics() {
     );
 
     return (
-        <div className="reports-page space-y-6 pb-10 animate-in fade-in duration-300 lg:space-y-8">
-            <header className="reports-page__masthead">
-                <div className="relative z-[1] min-w-0 flex-1">
-                    <p className="reports-page__kicker">Menu Báo cáo<ReportFreshness query={query} /></p>
-                    <h1 className="section-title">Phân tích &amp; báo cáo</h1>
-                    <p className="section-subtitle mt-1 line-clamp-1 max-w-2xl sm:line-clamp-none">
-                        Ai nợ nhiều nhất, gốc và lãi bao nhiêu.
-                    </p>
-                </div>
-            </header>
-
+        <div className="reports-page space-y-4 pb-10 animate-in fade-in duration-300">
+            <h2 className="section-title">Báo cáo<ReportFreshness query={query} /></h2>
             <AnalyticsDashboard report={report} />
         </div>
     );

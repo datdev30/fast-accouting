@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange } from 'lucide-react';
+import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, ChevronDown, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkingYear } from '../context/WorkingYearContext';
 import SelectMenu from '../components/SelectMenu';
@@ -10,24 +10,43 @@ import { getApiErrorMessage } from '../utils/errorMessage';
 import { getDriveOAuthRefreshToken, updateDriveOAuthRefreshToken, getDriveOAuthGenerateUrl, handleDriveOAuthCallback } from '../services/api';
 import Button from '../components/Button';
 
-const SettingLink = ({ to, icon, label, desc }) => {
+const TONES = {
+    slate: 'bg-slate-100 text-slate-600',
+    blue: 'bg-blue-50 text-blue-600',
+    emerald: 'bg-emerald-50 text-emerald-600',
+    amber: 'bg-amber-50 text-amber-600',
+    violet: 'bg-violet-50 text-violet-600',
+    red: 'bg-red-50 text-red-500',
+};
+
+/** Phần chữ của một hàng cài đặt: ô icon, tên và mô tả ngắn. */
+const RowBody = ({ icon, tone = 'slate', label, desc, descClassName = 'text-slate-500' }) => {
     const Icon = icon;
     return (
-        <Link
-            to={to}
-            className="flex items-center gap-3 p-3 rounded-lg bg-white border border-slate-200 hover:border-blue-300 hover:bg-slate-50/50 transition-all group cursor-pointer"
-        >
-            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors shrink-0">
-                <Icon size={20} />
-            </div>
-            <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm text-slate-800">{label}</p>
-                {desc && <p className="text-xs text-slate-500 mt-0.5">{desc}</p>}
-            </div>
-            <ChevronRight size={18} className="text-slate-300 group-hover:text-blue-600 shrink-0" />
-        </Link>
+    <>
+        <span className={`settings-row__icon ${TONES[tone]}`}><Icon size={18} /></span>
+        <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-slate-800">{label}</span>
+            {desc && <span className={`block truncate text-xs ${descClassName}`}>{desc}</span>}
+        </span>
+    </>
     );
 };
+
+/** mobileOnly: mục đã có ở thanh bên desktop, chỉ hiện ở màn hẹp (thanh tab dưới). */
+const SettingLink = ({ to, mobileOnly, ...row }) => (
+    <Link to={to} className={`settings-row group ${mobileOnly ? 'lg:hidden' : ''}`}>
+        <RowBody {...row} />
+        <ChevronRight size={18} className="shrink-0 text-slate-300 group-hover:text-blue-600" />
+    </Link>
+);
+
+const Group = ({ title, children, className = '' }) => (
+    <section className={className}>
+        <h3 className="settings-group__title">{title}</h3>
+        <div className="settings-group">{children}</div>
+    </section>
+);
 
 export default function Settings() {
     const { user, logout } = useAuth();
@@ -115,29 +134,22 @@ export default function Settings() {
         navigate('/login');
     };
 
-    return (
-        <div className="max-w-3xl mx-auto space-y-5 animate-fade-in">
-            <div>
-                <h2 className="section-title">Cài đặt</h2>
-                <p className="section-subtitle mt-1">Thông tin, hướng dẫn và tùy chọn hệ thống</p>
-            </div>
+    const driveStatus = isLoadingToken
+        ? { desc: 'Đang kiểm tra…' }
+        : tokenData?.has_token
+            ? { desc: 'Đã có refresh token', descClassName: 'text-emerald-600' }
+            : { desc: 'Chưa có refresh token', descClassName: 'text-amber-600' };
 
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                        <div className="rounded-lg bg-slate-100 p-2 text-slate-600">
-                            <CalendarRange size={20} />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900">Năm làm việc</h3>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                                Chỉ lọc giao dịch theo năm. Khách hàng và mọi cấu hình (lãi suất, STK, thông báo, user…) dùng chung mọi năm.
-                            </p>
-                        </div>
-                    </div>
+    return (
+        <div className="mx-auto max-w-2xl space-y-5 animate-fade-in">
+            <h2 className="section-title">Cài đặt</h2>
+
+            <Group title="Chung" className="lg:hidden">
+                <div className="settings-row">
+                    <RowBody icon={CalendarRange} tone="blue" label="Năm làm việc" desc="Chỉ lọc giao dịch theo năm" />
                     {yearAdmin ? (
                         <SelectMenu
-                            className="w-full sm:w-48"
+                            className="w-28 shrink-0 sm:w-36"
                             id="settings-working-year"
                             value={workingYear}
                             onChange={(y) => setYear(Number(y))}
@@ -154,50 +166,36 @@ export default function Settings() {
                             ]}
                         />
                     ) : (
-                        <span
-                            className="flex items-center rounded-lg border border-slate-200 bg-slate-100 px-3 font-mono text-base font-bold tracking-wide text-slate-700"
-                            style={{ minHeight: 'var(--field-h)' }}
-                        >
-                            {workingYear}
-                        </span>
+                        <span className="shrink-0 font-mono text-base font-bold tracking-wide text-slate-700">{workingYear}</span>
                     )}
                 </div>
-            </div>
+                <SettingLink mobileOnly to="/info" icon={Info} label="Thông tin" desc="Phiên bản, cập nhật hệ thống" />
+                <SettingLink mobileOnly to="/guide" icon={BookOpen} tone="violet" label="Hướng dẫn" desc="Cách dùng từng màn hình" />
+            </Group>
 
-            <div className="space-y-2">
-                <SettingLink to="/info" icon={Info} label="Thông tin" desc="Phiên bản, cập nhật hệ thống" />
-                <SettingLink to="/guide" icon={BookOpen} label="Hướng dẫn" desc="Hướng dẫn sử dụng" />
-                <SettingLink to="/interest-configs" icon={Calculator} label="Cấu hình lãi suất" desc="Thiết lập lãi vay" />
-                <SettingLink to="/bank-account-config" icon={CreditCard} label="Cấu hình STK" desc="Thiết lập tài khoản ngân hàng" />
-                <SettingLink to="/system-notification-config" icon={Bell} label="Cấu hình thông báo hệ thống" desc="Bảng tin nội bộ và cảnh báo nghiệp vụ" />
-                {isAdmin && (
-                    <>
-                        <SettingLink to="/users" icon={Users} label="Người dùng" desc="Quản lý tài khoản" />
-                        <SettingLink to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" desc="Tải về máy và khôi phục" />
-                    </>
-                )}
-            </div>
+            <Group title="Cấu hình">
+                <SettingLink mobileOnly to="/interest-configs" icon={Calculator} tone="emerald" label="Lãi suất" desc="Các gói lãi vay" />
+                <SettingLink to="/bank-account-config" icon={CreditCard} tone="blue" label="Tài khoản ngân hàng" desc="STK in trên phiếu" />
+                <SettingLink to="/system-notification-config" icon={Bell} tone="amber" label="Thông báo hệ thống" desc="Bảng tin nội bộ và cảnh báo" />
+            </Group>
 
-            {/* Drive OAuth Refresh Token Configuration - Admin Only */}
             {isAdmin && (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
-                    <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
-                            <Cloud size={20} />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900">Google Drive OAuth</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">Quản lý refresh token cho Google Drive</p>
-                        </div>
-                    </div>
-
+                <Group title="Quản trị">
+                    <SettingLink mobileOnly to="/users" icon={Users} label="Người dùng" desc="Tài khoản và vai trò" />
+                    <SettingLink mobileOnly to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" desc="Tải về máy và khôi phục" />
+                    <details className="group/drive">
+                        <summary className="settings-row cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <RowBody icon={Cloud} tone="blue" label="Google Drive" {...driveStatus} />
+                            <ChevronDown size={18} className="shrink-0 text-slate-300 transition-transform group-open/drive:rotate-180" />
+                        </summary>
+                        <div className="space-y-4 border-t border-slate-100 bg-slate-50/50 p-4">
                     {/* Current Token Display */}
                     {isLoadingToken ? (
                         <div className="flex items-center justify-center py-8">
                             <Loader2 size={24} className="animate-spin text-slate-400" />
                         </div>
                     ) : tokenData?.has_token ? (
-                        <div className="space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="space-y-3 p-4 bg-white rounded-xl border border-slate-200">
                             <div className="flex items-center justify-between">
                                 <label htmlFor="settings-current-token" className="text-xs font-bold text-slate-600">
                                     Refresh Token hiện tại
@@ -321,19 +319,14 @@ export default function Settings() {
                             </div>
                         )}
                     </div>
-                </div>
+                        </div>
+                    </details>
+                </Group>
             )}
 
-
-            <div className="pt-4">
-                <button
-                    onClick={handleLogout}
-                    className="flex items-center gap-3 w-full p-3 rounded-lg bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 transition-all group cursor-pointer"
-                >
-                    <div className="w-10 h-10 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
-                        <LogOut size={20} />
-                    </div>
-                    <span className="text-sm font-semibold text-red-600">Đăng xuất</span>
+            <div className="settings-group lg:hidden">
+                <button type="button" onClick={handleLogout} className="settings-row">
+                    <RowBody icon={LogOut} tone="red" label={<span className="text-red-600">Đăng xuất</span>} desc={user?.displayName || user?.username} />
                 </button>
             </div>
         </div>

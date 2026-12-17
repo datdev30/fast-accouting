@@ -273,7 +273,6 @@ export default function UserManagement() {
             <div className="flex items-center justify-between gap-3">
                 <div>
                     <h2 className="section-title">Người dùng</h2>
-                    <p className="section-subtitle mt-1">Bấm vào một người để sửa thông tin, đổi vai trò hoặc đặt lại mật khẩu</p>
                 </div>
                 <Button action="add" onClick={openCreate} aria-label="Thêm người dùng" className="btn-fab" />
             </div>
