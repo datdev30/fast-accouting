@@ -1420,8 +1420,9 @@ body {
 
      __sizer nhận đúng kích thước sau khi scale, để wrapper cuộn chuẩn —
      transform không làm thay đổi luồng bố cục. */
+  /* Luôn chừa chỗ thanh cuộn dọc để tỉ lệ vừa khung không nhảy qua lại khi thanh cuộn ẩn hiện. */
   .print-preview-frame {
-    @apply flex-1 overflow-auto bg-slate-200/50;
+    @apply flex-1 overflow-x-auto overflow-y-scroll bg-slate-200/50;
   }
 
   .print-preview-frame__pad {
