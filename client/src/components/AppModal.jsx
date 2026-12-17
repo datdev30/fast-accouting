@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { trapFocus } from '../utils/focusTrap';
+import { registerOverlay } from '../utils/a11y';
 import useScrollLock from '../hooks/useScrollLock';
 
 /**
@@ -47,16 +48,6 @@ const SIZES = {
     full: 'max-w-[min(90rem,100%)]',
 };
 
-/**
- * Ngăn xếp các modal đang mở.
- *
- * Mỗi instance đăng ký một listener `keydown` trên `document`. Nếu không có
- * ngăn xếp này, nhấn Escape khi có modal chồng modal sẽ đóng CẢ HAI —
- * `stopPropagation()` không chặn được listener khác gắn trên cùng một node.
- * Chỉ phần tử cuối ngăn xếp (modal trên cùng) mới xử lý Escape và bẫy Tab.
- */
-const modalStack = [];
-
 export default function AppModal({
     isOpen,
     onClose,
@@ -95,12 +86,11 @@ export default function AppModal({
     useEffect(() => {
         if (!isOpen) return undefined;
 
-        const token = {};
-        modalStack.push(token);
+        const overlay = registerOverlay();
 
         const onKey = (event) => {
-            // Bỏ qua nếu đang có modal khác nằm trên
-            if (modalStack[modalStack.length - 1] !== token) return;
+            // Bỏ qua nếu đang có modal hoặc popover khác nằm trên
+            if (!overlay.isTop()) return;
 
             if (event.key === 'Escape' && closeOnEscape) {
                 event.preventDefault();
@@ -113,8 +103,7 @@ export default function AppModal({
         document.addEventListener('keydown', onKey);
         return () => {
             document.removeEventListener('keydown', onKey);
-            const i = modalStack.indexOf(token);
-            if (i !== -1) modalStack.splice(i, 1);
+            overlay.release();
         };
     }, [isOpen, closeOnEscape, onClose]);
 
@@ -131,7 +120,7 @@ export default function AppModal({
 
     return createPortal(
         <div
-            className={clsx('modal-overlay', sheetOnMobile && 'modal-overlay--sheet', 'animate-in fade-in duration-200')}
+            className={clsx('accounting-app modal-overlay', sheetOnMobile && 'modal-overlay--sheet', 'animate-in fade-in duration-200')}
             style={{ '--modal-z': z }}
             role="presentation"
             onMouseDown={(e) => {

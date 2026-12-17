@@ -148,6 +148,24 @@ export const preventBodyScroll = () => {
     };
 };
 
+const overlayStack = [];
+
+/**
+ * Ghi nhận một lớp phủ đang mở (AppModal, Popover, trình xem ảnh).
+ * Chỉ lớp trên cùng mới xử lý phím Escape và bẫy Tab để không đóng nhầm lớp bên dưới.
+ */
+export const registerOverlay = () => {
+    const token = {};
+    overlayStack.push(token);
+    return {
+        isTop: () => overlayStack[overlayStack.length - 1] === token,
+        release: () => {
+            const index = overlayStack.indexOf(token);
+            if (index !== -1) overlayStack.splice(index, 1);
+        },
+    };
+};
+
 /**
  * Check if user prefers reduced motion
  * @returns {boolean} True if user prefers reduced motion
