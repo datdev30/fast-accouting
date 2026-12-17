@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
@@ -83,6 +83,9 @@ export default function AppModal({
         };
     }, [isOpen]);
 
+    // Không để onClose đổi làm đăng ký lại, vì sẽ đẩy modal lên trên popover đang mở
+    const requestClose = useEffectEvent(() => onClose?.());
+
     useEffect(() => {
         if (!isOpen) return undefined;
 
@@ -93,8 +96,10 @@ export default function AppModal({
             if (!overlay.isTop()) return;
 
             if (event.key === 'Escape' && closeOnEscape) {
+                // Ô nhập bên trong đã dùng Escape để đóng danh sách gợi ý của nó
+                if (event.defaultPrevented) return;
                 event.preventDefault();
-                onClose?.();
+                requestClose();
                 return;
             }
             if (event.key === 'Tab' && panelRef.current) trapFocus(panelRef.current, event);
@@ -105,12 +110,12 @@ export default function AppModal({
             document.removeEventListener('keydown', onKey);
             overlay.release();
         };
-    }, [isOpen, closeOnEscape, onClose]);
+    }, [isOpen, closeOnEscape]);
 
-    // Đưa focus vào trong modal khi mở
+    // Đưa focus vào trong modal khi mở, ưu tiên phần tử có data-autofocus
     useEffect(() => {
         if (!isOpen || !panelRef.current) return;
-        const first = panelRef.current.querySelector(
+        const first = panelRef.current.querySelector('[data-autofocus]') || panelRef.current.querySelector(
             'input:not([type="hidden"]), textarea, select, button, [href], [tabindex]:not([tabindex="-1"])'
         );
         (first || panelRef.current).focus?.();

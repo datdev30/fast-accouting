@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -84,6 +84,8 @@ export default function Popover({
         };
     }, [open, isSheet, place]);
 
+    const requestClose = useEffectEvent(() => onClose?.());
+
     useEffect(() => {
         if (!open) return undefined;
 
@@ -95,13 +97,13 @@ export default function Popover({
             const anchor = anchorRef?.current;
             if (panel && panel.contains(event.target)) return;
             if (anchor && anchor.contains(event.target)) return;
-            onClose?.();
+            requestClose();
         };
         const onKey = (event) => {
             if (!overlay.isTop()) return;
             if (event.key === 'Escape') {
                 event.preventDefault();
-                onClose?.();
+                requestClose();
                 return;
             }
             if (isSheet && event.key === 'Tab' && panelRef.current) {
@@ -118,7 +120,7 @@ export default function Popover({
             document.removeEventListener('keydown', onKey);
             overlay.release();
         };
-    }, [open, isSheet, onClose, anchorRef]);
+    }, [open, isSheet, anchorRef]);
 
     if (!open) return null;
 
