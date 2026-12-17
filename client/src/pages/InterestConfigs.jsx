@@ -252,8 +252,8 @@ export default function InterestConfigs() {
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
                 onConfirm={handleDeleteConfirm}
-                title="Xóa Cấu Hình Lãi Suất"
-                warningMessage="CẢNH BÁO: Xóa cấu hình này có thể gây lỗi hiển thị cho các giao dịch lịch sử đang sử dụng nó. Bạn có chắc chắn muốn tiếp tục?"
+                title="Xóa cấu hình lãi suất"
+                warningMessage="Các giao dịch cũ đang dùng cấu hình này có thể hiển thị sai. Không thể khôi phục sau khi xóa."
                 isDeleting={deleteMutation.isPending}
             />
 

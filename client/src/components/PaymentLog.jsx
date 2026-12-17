@@ -109,6 +109,7 @@ export default function PaymentLog({ customerId }) {
                 onClose={() => setVoiding(null)}
                 onConfirm={(pin) => voidMutation.mutate(pin)}
                 title="Hủy lần trả"
+                verb="hủy lần trả"
                 warningMessage={voiding && `Hủy khoản trả ${money(voiding.amount)} ₫ ngày ${payDay(voiding)}? Nhật ký vẫn giữ dòng đã hủy.`}
                 isDeleting={voidMutation.isPending}
                 disabled={!voidPreview.isSuccess || voidPreview.isFetching}

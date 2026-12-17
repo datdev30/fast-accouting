@@ -1,119 +1,133 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, ShieldAlert } from 'lucide-react';
-import { useToast } from '../context/ToastContext';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { clsx } from 'clsx';
 import AppModal from './AppModal';
 import Button from './Button';
 
-/**
- * Xác nhận xoá hai bước: cảnh báo → nhập PIN quản trị.
- *
- * Tách hai bước là có chủ ý — xoá khách hàng kéo theo toàn bộ giao dịch,
- * nên một cú chạm nhầm không được phép đủ để xoá.
- */
-/**
- * Phần thân chỉ được mount khi modal mở — nhờ vậy pin và phase tự trở về
- * mặc định mỗi lần mở, không cần effect reset (và không để lại mã PIN đã gõ
- * trong bộ nhớ sau khi đóng).
- */
-const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting, disabled, verb, children }) => {
+const PIN_LENGTH = 4;
+
+/** Ô nhập mã PIN: một input thật phủ lên các ô vẽ, nên dán, xóa và bàn phím số vẫn hoạt động bình thường. */
+const PinInput = ({ inputRef, value, onChange }) => (
+    <div className="group relative mx-auto w-fit">
+        <div className="flex gap-3" aria-hidden>
+            {Array.from({ length: PIN_LENGTH }, (_, i) => (
+                <span
+                    key={i}
+                    className={clsx(
+                        'flex h-14 w-13 items-center justify-center rounded-[0.75rem] border-[1.5px] transition-colors',
+                        i < value.length ? 'border-ink bg-white' : 'border-slate-200 bg-slate-50',
+                        i === Math.min(value.length, PIN_LENGTH - 1) && 'group-focus-within:border-blue-600 group-focus-within:bg-white group-focus-within:ring-4 group-focus-within:ring-blue-500/15'
+                    )}
+                >
+                    {i < value.length && <span className="h-3 w-3 rounded-full bg-ink" />}
+                </span>
+            ))}
+        </div>
+        <input
+            ref={inputRef}
+            id="confirm-pin"
+            type="password"
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={PIN_LENGTH}
+            className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+            value={value}
+            onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+        />
+    </div>
+);
+
+/** Phần thân chỉ được mount khi hộp mở, nên mã PIN đã gõ tự mất khi đóng. */
+const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting = false, disabled, verb, items, children }) => {
     const [pin, setPin] = useState('');
-    const [phase, setPhase] = useState('WARNING'); // WARNING -> PIN
-    const { showToast } = useToast();
+    const [wasDeleting, setWasDeleting] = useState(isDeleting);
     const pinInputRef = useRef(null);
 
-    // Đưa con trỏ vào ô PIN khi sang bước 2. Chờ một nhịp để modal vẽ xong,
-    // nếu không focus sẽ bị AppModal ghi đè lúc mở.
+    // Hộp còn mở sau khi gửi nghĩa là chưa xóa được, thường do sai PIN: xóa trắng để nhập lại
+    if (isDeleting !== wasDeleting) {
+        setWasDeleting(isDeleting);
+        if (!isDeleting) setPin('');
+    }
+
+    // Chờ AppModal đặt focus xong. Có bảng cần đọc trước thì không bật bàn phím che mất
+    const hasPreview = Boolean(children);
     useEffect(() => {
-        if (phase !== 'PIN') return undefined;
+        if (hasPreview || isDeleting) return undefined;
         const id = setTimeout(() => pinInputRef.current?.focus(), 120);
         return () => clearTimeout(id);
-    }, [phase]);
+    }, [hasPreview, isDeleting]);
 
-    const handlePinSubmit = (e) => {
+    const isReady = pin.length === PIN_LENGTH && !disabled && !isDeleting;
+    const handleSubmit = (e) => {
         e.preventDefault();
-        if (pin.length < 4) {
-            showToast('Lỗi', 'Vui lòng nhập mã PIN hợp lệ', 'warning');
-            return;
-        }
-        onConfirm(pin);
+        if (isReady) onConfirm(pin);
     };
 
     return (
-        <>
-            {phase === 'WARNING' ? (
-                <div className="space-y-6 py-2">
-                    <div className="flex flex-col items-center space-y-4 text-center">
-                        <div className="rounded-full bg-red-100 p-4 text-red-600">
-                            <AlertTriangle size={36} />
-                        </div>
-                        <p id="delete-modal-description" className="text-base font-medium leading-relaxed text-slate-600">
-                            {warningMessage || 'Hành động này không thể hoàn tác. Bạn có chắc chắn muốn tiếp tục?'}
-                        </p>
-                    </div>
-                    {children}
+        <form onSubmit={handleSubmit} className="space-y-5">
+            <p id="delete-modal-description" className="text-[15px] leading-relaxed text-slate-600">
+                {warningMessage || 'Không thể khôi phục sau khi xóa.'}
+            </p>
 
-                    <div className="modal-actions pt-2">
-                        <Button action="cancel" onClick={onClose} />
-                        <Button look="danger" disabled={disabled} onClick={() => setPhase('PIN')}>Tiếp tục</Button>
-                    </div>
-                </div>
-            ) : (
-                <form onSubmit={handlePinSubmit} className="animate-in slide-in-from-right space-y-6 py-2 duration-200">
-                    <div className="space-y-2 text-center">
-                        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Nhập mã PIN Admin</p>
-                        <p className="text-xs text-slate-400">Xác thực quyền quản trị để {verb} dữ liệu này</p>
-                    </div>
-
-                    <div className="flex justify-center">
-                        <input
-                            ref={pinInputRef}
-                            type="password"
-                            required
-                            inputMode="numeric"
-                            maxLength={4}
-                            placeholder="••••"
-                            aria-label="Mã PIN quản trị"
-                            className="w-full max-w-[320px] border-b-2 border-slate-200 bg-transparent py-3 text-center text-4xl font-bold tracking-[0.5em] text-slate-800 outline-none transition-colors placeholder:text-3xl placeholder:tracking-normal placeholder:text-slate-300 focus:border-red-500"
-                            value={pin}
-                            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                        />
-                    </div>
-
-                    <div className="modal-actions pt-2">
-                        <Button onClick={() => setPhase('WARNING')}>Quay lại</Button>
-                        <Button type="submit" action={verb === 'xóa' ? 'delete' : undefined} look="danger" loading={isDeleting} disabled={pin.length < 4}>
-                            {isDeleting ? `Đang ${verb}…` : `Xác nhận ${verb}`}
-                        </Button>
-                    </div>
-                </form>
+            {items?.length > 0 && (
+                <ul className="max-h-44 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-2xl bg-slate-50 px-4 text-sm" tabIndex={0} aria-label="Danh sách sẽ xóa">
+                    {items.map(({ id, title, note, value }) => (
+                        <li key={id} className="flex items-center justify-between gap-3 py-2.5">
+                            <span className="min-w-0">
+                                <span className="block truncate font-semibold text-slate-900">{title}</span>
+                                <span className="block text-xs text-slate-500">{note}</span>
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-slate-800">{value}</span>
+                        </li>
+                    ))}
+                </ul>
             )}
-        </>
+            {children}
+
+            <div className="space-y-3 text-center">
+                <label htmlFor="confirm-pin" className="block text-sm font-semibold text-slate-800">Nhập mã PIN để xác nhận</label>
+                <PinInput inputRef={pinInputRef} value={pin} onChange={setPin} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+                <Button onClick={onClose}>Đóng</Button>
+                <Button type="submit" action={verb === 'xóa' ? 'delete' : undefined} look="danger" loading={isDeleting} disabled={!isReady}>
+                    {isDeleting ? 'Đang xử lý…' : verb[0].toUpperCase() + verb.slice(1)}
+                </Button>
+            </div>
+        </form>
     );
 };
 
-const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, warningMessage, isDeleting, disabled, verb = 'xóa', children }) => (
-    <AppModal
-        isOpen={isOpen}
-        onClose={onClose}
-        size="xl"
-        /* Bật lên trên modal sửa/chi tiết đang mở */
-        z={60}
-        title={title || 'Xác nhận xóa'}
-        icon={<ShieldAlert size={24} className="shrink-0 text-red-600" />}
-        className="[&_.modal-header]:border-red-100 [&_.modal-header]:bg-red-50"
-        describedById="delete-modal-description"
-    >
-        <DeleteBody
+/**
+ * Hộp xác nhận bằng mã PIN, dùng cho mọi thao tác xóa và khôi phục.
+ *
+ * - verb: chữ trên nút xác nhận.
+ * - items: [{ id, title, note, value }], các mục sẽ bị xóa.
+ * - children: nội dung cần đọc trước khi nhập PIN, hộp sẽ rộng hơn.
+ */
+const DeleteConfirmationModal = ({ isOpen, onClose, title, verb = 'xóa', children, ...body }) => {
+    const Icon = verb === 'xóa' ? Trash2 : AlertTriangle;
+    return (
+        <AppModal
+            isOpen={isOpen}
             onClose={onClose}
-            onConfirm={onConfirm}
-            warningMessage={warningMessage}
-            isDeleting={isDeleting}
-            disabled={disabled}
-            verb={verb}
+            size={children ? 'xl' : 'md'}
+            /* Bật lên trên modal sửa/chi tiết đang mở */
+            z={60}
+            title={title || 'Xác nhận xóa'}
+            icon={(
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                    <Icon size={20} aria-hidden />
+                </span>
+            )}
+            className="[&_.modal-header]:border-0 [&_.modal-header]:pb-0"
+            describedById="delete-modal-description"
         >
-            {children}
-        </DeleteBody>
-    </AppModal>
-);
+            <DeleteBody onClose={onClose} verb={verb} {...body}>{children}</DeleteBody>
+        </AppModal>
+    );
+};
 
 export default DeleteConfirmationModal;

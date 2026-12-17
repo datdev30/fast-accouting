@@ -220,11 +220,12 @@ export default function Guide() {
                         </p>
                         <ul className="guide-page__list">
                             <Bullet variant="check">
-                                <strong>Nhấp một lần</strong> vào dòng để mở form sửa giao dịch.
+                                <strong>Nhấp một lần</strong> vào giao dịch để xem chi tiết, <strong>nhấp đúp</strong> vào dòng trên
+                                bảng desktop để mở form sửa.
                             </Bullet>
                             <Bullet variant="check">
-                                <strong>Nhấp đúp (double-click)</strong> vào dòng trên bảng desktop để đổi nhanh trạng thái đã
-                                thu / chưa thu.
+                                Đổi trạng thái bằng nút gạt <strong>Chưa trả / Đã trả</strong> trong form sửa, rồi bấm{' '}
+                                <strong>Lưu giao dịch</strong>.
                             </Bullet>
                             <Bullet variant="tip">
                                 Nội dung có nhiều dấu <code className="guide-page__code">-</code> có thể được hiển thị tách

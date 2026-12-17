@@ -167,6 +167,11 @@ body,
   background-color: var(--color-canvas);
 }
 
+/* Nền đứng yên khi có modal, xem preventBodyScroll */
+.scroll-locked #app-scroll {
+  overflow: hidden;
+}
+
 @media print {
 
   html,
@@ -532,15 +537,19 @@ body {
     clip-path: polygon(14% 45%, 0 60%, 39% 100%, 100% 22%, 84% 8%, 39% 70%);
   }
 
-  .checkbox:checked {
+  .checkbox:is(:checked, :indeterminate) {
     @apply border-ink bg-ink;
   }
 
-  .checkbox:checked::before {
+  .checkbox:is(:checked, :indeterminate)::before {
     transform: scale(1);
   }
 
-  .checkbox:hover:not(:disabled):not(:checked) {
+  .checkbox:indeterminate::before {
+    clip-path: inset(40% 8%);
+  }
+
+  .checkbox:hover:not(:disabled, :checked, :indeterminate) {
     @apply border-slate-400;
   }
 
