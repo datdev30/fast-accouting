@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 /**
  * FormField Component
@@ -15,7 +15,8 @@ const FormField = ({
     children,
     className = '',
 }) => {
-    const fieldId = name || `field-${Math.random().toString(36).substr(2, 9)}`;
+    const generatedId = useId();
+    const fieldId = name || `field-${generatedId}`;
 
     return (
         <div className={`space-y-1.5 ${className}`}>

@@ -3,6 +3,8 @@ import DateInput from './DateInput';
 import { todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 
+const MAX_TX_AMOUNT = 999_999_999_999;
+
 /**
  * Các ô nhập của một giao dịch, dùng chung cho form tạo và form sửa.
  * customerField, receiptField là hàng Khách hàng và Chứng từ do trang gọi cung cấp.
@@ -23,7 +25,7 @@ export default function TransactionFields({ formData, setFormData, configs, show
                             style={{ width: `${(formData.amount ? Number(formData.amount).toLocaleString('vi-VN').length : 1) + 1}ch` }}
                             value={formData.amount ? Number(formData.amount).toLocaleString('vi-VN') : ''}
                             onChange={e => {
-                                const rawValue = e.target.value.replace(/\D/g, '');
+                                const rawValue = e.target.value.replace(/\D/g, '').slice(0, 12);
                                 setFormData({ ...formData, amount: rawValue });
                             }}
                             placeholder="0"
@@ -39,7 +41,10 @@ export default function TransactionFields({ formData, setFormData, configs, show
                                 key={label}
                                 type="button"
                                 className="chip hover:border-slate-300"
-                                onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) + step) }))}
+                                onClick={() => setFormData((prev) => ({
+                                    ...prev,
+                                    amount: String(Math.min(MAX_TX_AMOUNT, (Number(prev.amount) || 0) + step)),
+                                }))}
                             >
                                 {label}
                             </button>
@@ -47,7 +52,10 @@ export default function TransactionFields({ formData, setFormData, configs, show
                         <button
                             type="button"
                             className="chip hover:border-slate-300"
-                            onClick={() => setFormData((prev) => ({ ...prev, amount: String((Number(prev.amount) || 0) * 1000) }))}
+                            onClick={() => setFormData((prev) => {
+                                const next = (Number(prev.amount) || 0) * 1000;
+                                return next <= MAX_TX_AMOUNT ? { ...prev, amount: String(next) } : prev;
+                            })}
                             aria-label="Nhân 1000"
                         >
                             000
@@ -97,7 +105,9 @@ export default function TransactionFields({ formData, setFormData, configs, show
                                     )}
                                 >
                                     <span className="min-w-0 break-words">{config.name}</span>
-                                    <span className={clsx('shrink-0 tabular-nums', selected ? 'text-white/85' : 'text-slate-500')}>{Number(config.rate_per_month).toLocaleString('vi-VN')}%</span>
+                                    <span className={clsx('shrink-0 tabular-nums', selected ? 'text-white/85' : 'text-slate-500')}>
+                                        {Number(config.rate_per_month ?? config.interest_rate ?? config.rate ?? 0).toLocaleString('vi-VN')}%
+                                    </span>
                                 </button>
                             );
                         })}
@@ -150,7 +160,7 @@ export default function TransactionFields({ formData, setFormData, configs, show
                                         }));
                                     }}
                                     className={clsx(
-                                        'flex min-h-[36px] items-center justify-center rounded-lg transition-colors',
+                                        'flex min-h-[var(--tap-min)] items-center justify-center rounded-lg transition-colors',
                                         formData.status === nextStatus ? `bg-white shadow ${tone}` : 'text-slate-500'
                                     )}
                                 >

@@ -112,7 +112,9 @@ export default function SelectMenu({
                 {chip ? (
                     <>
                         <ListFilter size={14} className="hidden shrink-0 sm:block" aria-hidden />
-                        {filtering ? `${selected.label} · ${selected.hint}` : chip}
+                        {filtering
+                            ? (selected.hint != null && selected.hint !== '' ? `${selected.label} · ${selected.hint}` : selected.label)
+                            : chip}
                     </>
                 ) : (
                     <span className="min-w-0 flex-1 truncate text-left">
@@ -136,7 +138,8 @@ export default function SelectMenu({
                 open={open}
                 onClose={close}
                 title={sheetTitle || chip || ariaLabel}
-                minWidth={buttonRef.current?.offsetWidth || 180}
+                minWidth={180}
+                matchAnchorWidth
                 className="select-menu__panel"
             >
                 <ul id={listboxId} role="listbox" aria-label={chip || ariaLabel} onKeyDown={onKeyDown}>

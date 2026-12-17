@@ -13,6 +13,7 @@ export default function DebtHistoryEntry({ transaction: tx, typeName, onClick })
     const balance = txBalance(tx);
     const { principal, interest, total, prepaid } = balance;
     const hasPrepaid = prepaid.total > 0;
+    const period = interestPeriod(balance);
     const months = interestMonths(tx).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
     const rate = Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
 
@@ -55,7 +56,7 @@ export default function DebtHistoryEntry({ transaction: tx, typeName, onClick })
                 )}
                 {hasPrepaid && (
                     <p className="mt-0.5 tabular-nums text-emerald-700">
-                        {paid ? 'Trong đó trả trước' : `Gốc ban đầu ${money(tx.amount)}, đã trả trước`} {money(prepaid.total)} (lãi {money(prepaid.interest)}, gốc {money(prepaid.principal)}){!paid && `; ${interestPeriod(balance)}`}
+                        {paid ? 'Trong đó trả trước' : `Gốc ban đầu ${money(tx.amount)}, đã trả trước`} {money(prepaid.total)} (lãi {money(prepaid.interest)}, gốc {money(prepaid.principal)}){!paid && period && `; ${period}`}
                     </p>
                 )}
             </div>

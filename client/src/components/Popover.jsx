@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import useMediaQuery from '../hooks/useMediaQuery';
+import useScrollLock from '../hooks/useScrollLock';
+import { registerOverlay } from '../utils/a11y';
+import { trapFocus } from '../utils/focusTrap';
 
 /**
  * Popover neo theo một phần tử, render qua portal ra document.body.
@@ -25,11 +28,14 @@ export default function Popover({
     onClose,
     title,
     minWidth = 320,
+    matchAnchorWidth = false,
     className,
     children,
 }) {
     const panelRef = useRef(null);
     const isSheet = !useMediaQuery('(min-width: 640px)', true);
+
+    useScrollLock(open && isSheet);
 
     /* Đặt vị trí bằng cách ghi thẳng style vào node: đây là đồng bộ với một hệ
        thống ngoài (layout của trình duyệt), không phải state của React. Giữ nó
@@ -40,7 +46,9 @@ export default function Popover({
         if (!anchor || !panel) return;
 
         const a = anchor.getBoundingClientRect();
-        const pw = Math.max(panel.offsetWidth, minWidth);
+        const targetMinWidth = Math.max(minWidth, matchAnchorWidth ? Math.round(a.width) : 0);
+        panel.style.minWidth = `${targetMinWidth}px`;
+        const pw = Math.max(panel.offsetWidth, targetMinWidth);
         const ph = panel.offsetHeight;
         const vw = document.documentElement.clientWidth;
         const vh = document.documentElement.clientHeight;
@@ -61,7 +69,7 @@ export default function Popover({
         panel.style.left = `${left}px`;
         panel.style.maxHeight = `${vh - top - EDGE}px`;
         panel.style.visibility = 'visible';
-    }, [anchorRef, minWidth]);
+    }, [anchorRef, minWidth, matchAnchorWidth]);
 
     useLayoutEffect(() => {
         if (!open || isSheet) return undefined;
@@ -79,7 +87,10 @@ export default function Popover({
     useEffect(() => {
         if (!open) return undefined;
 
+        const overlay = registerOverlay();
+
         const onPointerDown = (event) => {
+            if (!overlay.isTop()) return;
             const panel = panelRef.current;
             const anchor = anchorRef?.current;
             if (panel && panel.contains(event.target)) return;
@@ -87,7 +98,15 @@ export default function Popover({
             onClose?.();
         };
         const onKey = (event) => {
-            if (event.key === 'Escape') onClose?.();
+            if (!overlay.isTop()) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                onClose?.();
+                return;
+            }
+            if (isSheet && event.key === 'Tab' && panelRef.current) {
+                trapFocus(panelRef.current, event);
+            }
         };
 
         document.addEventListener('mousedown', onPointerDown);
@@ -97,14 +116,15 @@ export default function Popover({
             document.removeEventListener('mousedown', onPointerDown);
             document.removeEventListener('touchstart', onPointerDown);
             document.removeEventListener('keydown', onKey);
+            overlay.release();
         };
-    }, [open, onClose, anchorRef]);
+    }, [open, isSheet, onClose, anchorRef]);
 
     if (!open) return null;
 
     if (isSheet) {
         return createPortal(
-            <div className="fixed inset-0 z-[70] flex flex-col justify-end">
+            <div className="accounting-app fixed inset-0 z-[70] flex flex-col justify-end">
                 <div
                     className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
                     role="presentation"
@@ -140,7 +160,7 @@ export default function Popover({
         <div
             ref={panelRef}
             className={clsx(
-                'fixed z-[70] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl',
+                'accounting-app fixed z-[70] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl',
                 className
             )}
             style={{ top: 0, left: 0, minWidth, visibility: 'hidden' }}
