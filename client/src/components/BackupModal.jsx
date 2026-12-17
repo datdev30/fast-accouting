@@ -5,7 +5,13 @@ const BackupModal = () => {
     useScrollLock(true);
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
+        <div
+            className="accounting-app fixed inset-0 z-[100] flex items-center justify-center p-4"
+            role="alertdialog"
+            aria-modal="true"
+            aria-busy="true"
+            aria-labelledby="backup-modal-title"
+        >
             {/* Backdrop with heavy blur */}
             <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity duration-300"></div>
 
@@ -35,24 +41,22 @@ const BackupModal = () => {
                 </div>
 
                 {/* Text Content */}
-                <h3 className="text-2xl font-extrabold text-ink mb-3 text-center tracking-tight">
-                    Đang Sao Lưu Dữ Liệu
+                <h3 id="backup-modal-title" className="text-2xl font-extrabold text-ink mb-3 text-center tracking-tight">
+                    Đang sao lưu dữ liệu
                 </h3>
 
                 <p className="text-slate-500 text-center text-sm mb-8 leading-relaxed font-medium">
                     Hệ thống đang xuất toàn bộ báo cáo PDF.<br />
-                    <span className="text-rose-500 font-bold animate-pulse">Vui lòng không tắt máy tính.</span>
+                    <span className="text-rose-500 font-bold animate-pulse">Vui lòng không đóng ứng dụng.</span>
                 </p>
 
                 {/* Progress Indicator */}
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden relative">
-                    <div className="absolute inset-y-0 left-0 bg-ink w-1/2 rounded-full animate-[shimmer_1.5s_infinite] translate-x-[-100%]"></div>
-                    {/* Simulating indeterminate loading with a moving bar */}
                     <div className="h-full bg-ink rounded-full w-full origin-left animate-progress"></div>
                 </div>
                 <div className="mt-2 flex justify-between w-full text-xs text-slate-400 font-medium px-1">
-                    <span>Exporting...</span>
-                    <span>Please wait</span>
+                    <span>Đang xuất báo cáo…</span>
+                    <span>Vui lòng chờ</span>
                 </div>
             </div>
         </div>

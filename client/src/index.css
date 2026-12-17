@@ -235,10 +235,10 @@ body {
 
   /* --- Nút của dự án (components/Button.jsx) ------------------
      Mỗi kiểu chỉ khai báo màu; hình dáng nằm chung ở .btn và .btn-icon. */
-  .btn-primary { --btn-bg: var(--color-ink); --btn-hover: #1a1f28; --btn-fg: #fff; --btn-cell: var(--color-ink); }
-  .btn-success { --btn-bg: #047857; --btn-hover: #065f46; --btn-fg: #fff; --btn-cell: #047857; }
-  .btn-danger { --btn-bg: #dc2626; --btn-hover: #b91c1c; --btn-fg: #fff; --btn-cell: #dc2626; }
-  .btn-secondary { --btn-line: #d5dce4; --btn-cell: #f3f6fa; }
+  .btn-primary { --btn-bg: var(--color-ink); --btn-hover: #1a1f28; --btn-fg: #fff; --btn-cell: var(--color-ink); --btn-cell-hover: #1a1f28; }
+  .btn-success { --btn-bg: #047857; --btn-hover: #065f46; --btn-fg: #fff; --btn-cell: #047857; --btn-cell-hover: #065f46; }
+  .btn-danger { --btn-bg: #dc2626; --btn-hover: #b91c1c; --btn-fg: #fff; --btn-cell: #dc2626; --btn-cell-hover: #b91c1c; }
+  .btn-secondary { --btn-line: #d5dce4; --btn-fg: var(--color-ink); --btn-cell: #f3f6fa; --btn-cell-hover: var(--color-ink); }
   .btn-edit { --btn-line: #d5dce4; --btn-fg: var(--color-ink); --btn-cell: #eef2f6; }
   .btn-delete { --btn-line: #fecaca; --btn-hover: #fef2f2; --btn-fg: #b91c1c; --btn-cell: #fee2e2; }
   .btn-neutral { --btn-fg: #454d5a; --btn-cell: #f3f6fa; }
@@ -301,7 +301,7 @@ body {
   }
 
   .btn-icon:hover:not(:disabled) > .btn__icon {
-    background: var(--btn-fg);
+    background: var(--btn-cell-hover, var(--btn-fg));
     color: #fff;
   }
 
@@ -591,7 +591,7 @@ body {
   }
 
   .table-head {
-    @apply border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider;
+    @apply border-b border-slate-100 bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider;
   }
 
   .table-th {
@@ -1161,6 +1161,48 @@ body {
   animation: glow 2s ease-in-out infinite;
 }
 
+@keyframes enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
+  }
+}
+
+.animate-in {
+  animation-name: enter;
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --tw-enter-opacity: 1;
+  --tw-enter-scale: 1;
+  --tw-enter-translate-x: 0;
+  --tw-enter-translate-y: 0;
+}
+
+.animate-in.duration-300 {
+  animation-duration: 300ms;
+}
+
+.fade-in {
+  --tw-enter-opacity: 0;
+}
+
+.zoom-in,
+.zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+
+.slide-in-from-bottom {
+  --tw-enter-translate-y: 100%;
+}
+
+.slide-in-from-right {
+  --tw-enter-translate-x: 1rem;
+}
+
+.slide-in-from-top-1 {
+  --tw-enter-translate-y: -0.25rem;
+}
+
 /* Accessibility - Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
 
@@ -1178,7 +1220,8 @@ body {
   .animate-bounce,
   .animate-progress,
   .animate-fade-in,
-  .animate-slide-up {
+  .animate-slide-up,
+  .animate-in {
     animation: none !important;
   }
 }

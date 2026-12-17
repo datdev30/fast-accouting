@@ -39,24 +39,27 @@ export default function DownloadMenu({ onSelect, loading, tileClassName }) {
                 </Button>
             )}
             <Popover anchorRef={buttonRef} open={open} onClose={close} title="Tải xuống" minWidth={240} className="select-menu__panel">
-                {FORMATS.map(({ value, label, hint, icon: Icon }, i) => (
-                    <button
-                        key={value}
-                        type="button"
-                        autoFocus={i === 0}
-                        className="select-menu__option gap-3 py-2 hover:bg-slate-50"
-                        onClick={() => {
-                            close();
-                            onSelect(value);
-                        }}
-                    >
-                        <Icon size={20} className="shrink-0 text-slate-500" aria-hidden />
-                        <span className="min-w-0 flex-1 text-left">
-                            {label}
-                            <span className="block text-[13px] font-normal text-slate-500">{hint}</span>
-                        </span>
-                    </button>
-                ))}
+                {FORMATS.map(({ value, label, hint, icon }, i) => {
+                    const Icon = icon;
+                    return (
+                        <button
+                            key={value}
+                            type="button"
+                            autoFocus={i === 0}
+                            className="select-menu__option gap-3 py-2 hover:bg-slate-50"
+                            onClick={() => {
+                                close();
+                                onSelect(value);
+                            }}
+                        >
+                            <Icon size={20} className="shrink-0 text-slate-500" aria-hidden />
+                            <span className="min-w-0 flex-1 text-left">
+                                {label}
+                                <span className="block text-[13px] font-normal text-slate-500">{hint}</span>
+                            </span>
+                        </button>
+                    );
+                })}
             </Popover>
         </>
     );

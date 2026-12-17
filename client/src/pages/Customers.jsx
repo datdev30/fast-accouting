@@ -32,7 +32,7 @@ function CustomerCard({ customer, onHistory, onEdit }) {
                 <Avatar name={customer.name} className="h-11 w-11 rounded-xl font-heading text-sm lg:h-12 lg:w-12" />
                 <div className="min-w-0 flex-1">
                     <Link
-                        to={`/customers/${customer.id}/debt`}
+                        to={`/customers/${customer.id || customer._id}/debt`}
                         className="block break-words font-heading font-bold leading-snug text-slate-900 after:absolute after:inset-0 after:rounded-2xl"
                     >
                         {customer.name}
@@ -125,7 +125,9 @@ export default function Customers() {
     const createMutation = useMutation({
         mutationFn: createCustomer,
         onSuccess: () => {
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             handleClose();
             showToast('Thành công', `Đã thêm khách hàng "${formData.name}"`, 'success');
         },
@@ -137,7 +139,10 @@ export default function Customers() {
     const updateMutation = useMutation({
         mutationFn: ({ id, data }) => updateCustomer(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['customer', currentId] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             handleClose();
             showToast('Thành công', `Đã cập nhật thông tin "${formData.name}"`, 'success');
         },
@@ -149,7 +154,10 @@ export default function Customers() {
     const deleteMutation = useMutation({
         mutationFn: ({ id, pin }) => deleteCustomerSecure(id, pin),
         onSuccess: () => {
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             setIsDeleteModalOpen(false);
             returnAfterClose.current = false;
             handleClose();
@@ -167,8 +175,10 @@ export default function Customers() {
             return updateTransaction(id, payload);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['transactions', currentId]);
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             handleTxClose();
             showToast('Thành công', 'Đã cập nhật giao dịch', 'success');
         },
@@ -180,8 +190,10 @@ export default function Customers() {
     const deleteTxMutation = useMutation({
         mutationFn: ({ id, pin }) => deleteTransactionsSecure([id], pin),
         onSuccess: () => {
-            queryClient.invalidateQueries(['transactions', currentId]);
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             setIsTxDeleteModalOpen(false);
             handleTxClose();
             showToast('Thành công', 'Đã xóa giao dịch', 'success');
@@ -398,7 +410,7 @@ export default function Customers() {
                 <div className="flex flex-col gap-4 p-4 text-ink lg:flex-row lg:items-center lg:px-5">
                     <div className="min-w-0 lg:flex-1">
                         <p className="text-[13px] text-slate-500">Tổng phải thu</p>
-                        <p className="whitespace-nowrap text-3xl font-bold leading-tight tabular-nums">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
+                        <p className="text-2xl font-bold leading-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl">{customers ? `${totalDebt.toLocaleString('vi-VN')} ₫` : '—'}</p>
                     </div>
                     <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 tabular-nums lg:flex lg:gap-10 lg:border-0 lg:pt-0">
                         {[['Còn nợ', allDebtors.length], ['Đã tất toán', (customers?.length ?? 0) - allDebtors.length]].map(([label, count]) => (
@@ -481,18 +493,19 @@ export default function Customers() {
                         </p>
                         <form id="customer-form" onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Họ và tên</label>
+                            <label htmlFor="customer-name" className="ml-1 block text-xs font-semibold text-slate-600">Họ và tên</label>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                     <User size={18} />
                                 </div>
                                 <input
+                                    id="customer-name"
                                     ref={nameInputRef}
                                     required
-                                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 placeholder:text-slate-300 shadow-inner ${
+                                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-inner ${
                                         nameError
                                             ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
-                                            : 'border-slate-100 focus:ring-blue-500/10 focus:border-blue-500'
+                                            : 'border-slate-200 focus:ring-blue-500/10 focus:border-blue-500'
                                     }`}
                                     value={formData.name}
                                     onChange={e => {
@@ -513,16 +526,17 @@ export default function Customers() {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-600  ml-1">Thông tin liên hệ</label>
+                            <label htmlFor="customer-contact-info" className="ml-1 block text-xs font-semibold text-slate-600">Thông tin liên hệ</label>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                     <MapPin size={18} />
                                 </div>
                                 <input
-                                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 placeholder:text-slate-300 shadow-inner ${
+                                    id="customer-contact-info"
+                                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-3 py-2.5 outline-none focus:ring-2 focus:bg-white transition-all text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-inner ${
                                         contactInfoError
                                             ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
-                                            : 'border-slate-100 focus:ring-blue-500/10 focus:border-blue-500'
+                                            : 'border-slate-200 focus:ring-blue-500/10 focus:border-blue-500'
                                     }`}
                                     value={formData.contact_info ?? ''}
                                     onChange={e => {
@@ -568,6 +582,7 @@ export default function Customers() {
                         {isAdmin && (
                             <Button action="delete" onClick={() => setIsTxDeleteModalOpen(true)} />
                         )}
+                        <Button action="cancel" onClick={handleTxClose} />
                         <Button type="submit" form="customer-tx-form" action="save" loading={updateTxMutation.isPending}>
                             {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu giao dịch'}
                         </Button>
@@ -672,7 +687,7 @@ export default function Customers() {
             ) : (
                 <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white lg:grid lg:grid-cols-2 lg:gap-4 lg:divide-y-0 lg:overflow-visible lg:border-0 lg:bg-transparent xl:grid-cols-3">
                     {shownCustomers.map(c => (
-                        <CustomerCard key={c._id} customer={c} onHistory={handleOpenHistory} onEdit={handleEdit} />
+                        <CustomerCard key={c.id || c._id} customer={c} onHistory={handleOpenHistory} onEdit={handleEdit} />
                     ))}
                 </ul>
             )}

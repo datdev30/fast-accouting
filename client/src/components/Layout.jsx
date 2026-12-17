@@ -36,7 +36,8 @@ const TabBar = () => {
             data-active={activeIndex >= 0}
             style={{ '--tab-count': TAB_ITEMS.length, '--tab-index': Math.max(activeIndex, 0) }}
         >
-            {TAB_ITEMS.map(({ to, icon: Icon, label }, index) => {
+            {TAB_ITEMS.map(({ to, icon, label }, index) => {
+                const Icon = icon;
                 const isActive = index === activeIndex;
                 return (
                     <Link
@@ -62,7 +63,8 @@ const greeting = () => {
     return 'Chào buổi tối';
 };
 
-const NavItem = ({ to, icon: Icon, label, collapsed, onClick, end }) => {
+const NavItem = ({ to, icon, label, collapsed, onClick, end }) => {
+    const Icon = icon;
     const location = useLocation();
     const isActive = end
         ? location.pathname === to

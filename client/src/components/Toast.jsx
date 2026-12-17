@@ -4,14 +4,18 @@ import { clsx } from 'clsx';
 
 export default function Toast({ toast, onClose }) {
     const [isVisible, setIsVisible] = useState(false);
+    const [shownToast, setShownToast] = useState(toast);
+
+    if (toast !== shownToast) {
+        setShownToast(toast);
+        setIsVisible(false);
+    }
 
     useEffect(() => {
-        if (toast) {
-            // Small delay to allow render before animation starts
-            requestAnimationFrame(() => setIsVisible(true));
-        } else {
-            setIsVisible(false);
-        }
+        if (!toast) return undefined;
+        // Small delay to allow render before animation starts
+        const frame = requestAnimationFrame(() => setIsVisible(true));
+        return () => cancelAnimationFrame(frame);
     }, [toast]);
 
     if (!toast) return null;

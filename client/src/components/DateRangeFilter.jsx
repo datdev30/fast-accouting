@@ -79,7 +79,7 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
     const apply = (start, end) => onChange(start, end);
 
     return (
-        <div ref={anchorRef} className={clsx('flex shrink-0 items-center', className)}>
+        <div ref={anchorRef} className={clsx('flex shrink-0 items-stretch', className)}>
             <button
                 ref={triggerRef}
                 type="button"
@@ -101,7 +101,7 @@ export default function DateRangeFilter({ startDate, endDate, onChange, classNam
                     type="button"
                     onClick={() => apply('', '')}
                     aria-label="Xóa lọc ngày"
-                    className="chip !min-h-[36px] rounded-l-none border-l-0 border-blue-200 bg-blue-50 px-2 text-blue-700 hover:text-red-600"
+                    className="chip rounded-l-none border-l-0 border-blue-200 bg-blue-50 px-2.5 text-blue-700 hover:text-red-600"
                 >
                     <X size={14} aria-hidden />
                 </button>

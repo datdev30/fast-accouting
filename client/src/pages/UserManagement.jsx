@@ -117,7 +117,7 @@ export default function UserManagement() {
     const createMutation = useMutation({
         mutationFn: createUser,
         onSuccess: () => {
-            queryClient.invalidateQueries(['users']);
+            queryClient.invalidateQueries({ queryKey: ['users'] });
             handleClose();
             showToast('Thành công', 'Đã tạo người dùng', 'success');
         },
@@ -129,7 +129,7 @@ export default function UserManagement() {
     const updateMutation = useMutation({
         mutationFn: ({ id, data }) => updateUser(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries(['users']);
+            queryClient.invalidateQueries({ queryKey: ['users'] });
             handleClose();
             showToast('Thành công', 'Đã cập nhật người dùng', 'success');
         },
@@ -141,7 +141,7 @@ export default function UserManagement() {
     const deleteMutation = useMutation({
         mutationFn: ({ id, pin }) => deleteUserSecure(id, pin),
         onSuccess: () => {
-            queryClient.invalidateQueries(['users']);
+            queryClient.invalidateQueries({ queryKey: ['users'] });
             setIsDeleteModalOpen(false);
             handleClose();
             showToast('Thành công', 'Đã xóa người dùng', 'success');

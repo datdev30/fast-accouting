@@ -1,8 +1,9 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { trapFocus } from '../utils/focusTrap';
+import { registerOverlay } from '../utils/a11y';
 import useScrollLock from '../hooks/useScrollLock';
 
 /**
@@ -47,16 +48,6 @@ const SIZES = {
     full: 'max-w-[min(90rem,100%)]',
 };
 
-/**
- * Ngăn xếp các modal đang mở.
- *
- * Mỗi instance đăng ký một listener `keydown` trên `document`. Nếu không có
- * ngăn xếp này, nhấn Escape khi có modal chồng modal sẽ đóng CẢ HAI —
- * `stopPropagation()` không chặn được listener khác gắn trên cùng một node.
- * Chỉ phần tử cuối ngăn xếp (modal trên cùng) mới xử lý Escape và bẫy Tab.
- */
-const modalStack = [];
-
 export default function AppModal({
     isOpen,
     onClose,
@@ -92,19 +83,23 @@ export default function AppModal({
         };
     }, [isOpen]);
 
+    // Không để onClose đổi làm đăng ký lại, vì sẽ đẩy modal lên trên popover đang mở
+    const requestClose = useEffectEvent(() => onClose?.());
+
     useEffect(() => {
         if (!isOpen) return undefined;
 
-        const token = {};
-        modalStack.push(token);
+        const overlay = registerOverlay();
 
         const onKey = (event) => {
-            // Bỏ qua nếu đang có modal khác nằm trên
-            if (modalStack[modalStack.length - 1] !== token) return;
+            // Bỏ qua nếu đang có modal hoặc popover khác nằm trên
+            if (!overlay.isTop()) return;
 
             if (event.key === 'Escape' && closeOnEscape) {
+                // Ô nhập bên trong đã dùng Escape để đóng danh sách gợi ý của nó
+                if (event.defaultPrevented) return;
                 event.preventDefault();
-                onClose?.();
+                requestClose();
                 return;
             }
             if (event.key === 'Tab' && panelRef.current) trapFocus(panelRef.current, event);
@@ -113,15 +108,14 @@ export default function AppModal({
         document.addEventListener('keydown', onKey);
         return () => {
             document.removeEventListener('keydown', onKey);
-            const i = modalStack.indexOf(token);
-            if (i !== -1) modalStack.splice(i, 1);
+            overlay.release();
         };
-    }, [isOpen, closeOnEscape, onClose]);
+    }, [isOpen, closeOnEscape]);
 
-    // Đưa focus vào trong modal khi mở
+    // Đưa focus vào trong modal khi mở, ưu tiên phần tử có data-autofocus
     useEffect(() => {
         if (!isOpen || !panelRef.current) return;
-        const first = panelRef.current.querySelector(
+        const first = panelRef.current.querySelector('[data-autofocus]') || panelRef.current.querySelector(
             'input:not([type="hidden"]), textarea, select, button, [href], [tabindex]:not([tabindex="-1"])'
         );
         (first || panelRef.current).focus?.();
@@ -131,7 +125,7 @@ export default function AppModal({
 
     return createPortal(
         <div
-            className={clsx('modal-overlay', sheetOnMobile && 'modal-overlay--sheet', 'animate-in fade-in duration-200')}
+            className={clsx('accounting-app modal-overlay', sheetOnMobile && 'modal-overlay--sheet', 'animate-in fade-in duration-200')}
             style={{ '--modal-z': z }}
             role="presentation"
             onMouseDown={(e) => {

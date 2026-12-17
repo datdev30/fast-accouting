@@ -118,7 +118,7 @@ const Modal = ({
                 )}
 
                 {/* Body */}
-                <div className="modal-body" style={{ padding: '3rem' }}>
+                <div className="modal-body">
                     {children}
                 </div>
 

@@ -136,7 +136,7 @@ export default function Reports() {
 
     return (
         <div className="space-y-4 pb-10 animate-in fade-in duration-300 lg:space-y-6">
-            <header className="hidden items-center gap-3 lg:flex">
+            <header className="hidden items-center gap-3 desk:flex">
                 <h1 className="flex-1 font-heading text-2xl font-bold text-slate-900">Tổng quan</h1>
                 <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()}>{isBackingUp ? 'Đang xử lý…' : 'Xuất PDF'}</Button>
                 <Button action="add" to="/transactions" state={{ create: true }}>Thêm giao dịch</Button>
@@ -180,7 +180,7 @@ export default function Reports() {
                 </div>
             </section>
 
-            <nav className="grid grid-cols-4 gap-2 text-center lg:hidden" aria-label="Lối tắt">
+            <nav className="grid grid-cols-4 gap-2 text-center desk:hidden" aria-label="Lối tắt">
                 {quickActions.map((action) => (
                     <Link key={action.label} to={action.to} state={action.state} className="flex flex-col items-center gap-1.5 rounded-xl py-1 active:bg-slate-100">
                         <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${action.tone}`}><action.icon size={20} /></span>
