@@ -198,7 +198,8 @@ export const paymentSchemas = {
         })
     }),
     voidPreview: Joi.object({ body: Joi.object({ id: Joi.string().trim().required() }) }),
-    void: Joi.object({ body: Joi.object({ id: Joi.string().trim().required(), token: Joi.string().hex().required(), pin: Joi.string().required() }) })
+    void: Joi.object({ body: Joi.object({ id: Joi.string().trim().required(), token: Joi.string().hex().required(), pin: Joi.string().required() }) }),
+    remove: Joi.object({ body: Joi.object({ id: Joi.string().trim().required(), pin: Joi.string().required() }) })
 };
 
 /**

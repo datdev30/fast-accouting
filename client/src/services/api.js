@@ -120,6 +120,7 @@ export const previewPayment = (data) => api.post('/payments/preview', data).then
 export const createPayment = (data) => api.post('/payments', data).then(res => res.data);
 export const previewVoidPayment = (id) => api.post('/payments/void/preview', { id }).then(res => res.data);
 export const voidPayment = (data) => api.post('/payments/void', data).then(res => res.data);
+export const deletePayment = (data) => api.post('/payments/delete', data).then(res => res.data);
 
 export const getDebtReport = () => api.get('/transactions/reports/debt').then(res => res.data);
 export const getOverviewSummary = () => api.get('/transactions/reports/summary').then(res => res.data);

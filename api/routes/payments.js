@@ -297,4 +297,24 @@ router.post('/void', authMiddleware, requireAdmin, validate(paymentSchemas.void)
     }
 });
 
+/** POST /api/payments/delete — xóa hẳn một lần trả đã hủy, để dọn nhật ký. */
+router.post('/delete', authMiddleware, requireAdmin, validate(paymentSchemas.remove), moneyLock, async (req, res, next) => {
+    try {
+        await verifyAdminPin(req.body.pin, req.currentUser);
+        const Payment = getPaymentModel();
+        const payment = await Payment.findOne({ _id: req.body.id, working_year: req.workingYear }).lean();
+        if (!payment) throw new APIError('Không tìm thấy lần trả này', 404, ErrorCodes.NOT_FOUND);
+        if (!payment.voided_at) throw new APIError('Chỉ xóa được lần trả đã hủy. Hãy hủy lần trả trước.', 409, ErrorCodes.VALIDATION_ERROR);
+        if (await getTransactionModel().findOne({ working_year: req.workingYear, closed_by_payment: payment._id }).lean()) {
+            throw new APIError('Lần trả này vẫn đang gắn với một khoản đã tất toán nên không xóa được.', 409, ErrorCodes.VALIDATION_ERROR);
+        }
+        await Payment.deleteOne({ _id: payment._id });
+
+        logger.warn('Voided payment deleted', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, by: req.currentUser.username });
+        res.json({ id: payment._id });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
