@@ -325,7 +325,7 @@ export default function Layout() {
                         className="flex-1 overflow-y-auto overflow-x-clip scroll-smooth overscroll-y-contain"
                     >
                         <div
-                            className="w-full p-3 sm:p-4 lg:p-6 xl:p-8 min-h-full max-w-[1400px] mx-auto"
+                            className={clsx('mx-auto min-h-full w-full p-3 transition-[max-width] duration-300 sm:p-4 lg:p-6 xl:p-8', navCollapsed ? 'max-w-full' : 'max-w-[1400px]')}
                             style={{ paddingBottom: 'calc(0.75rem + var(--tabbar-h, 0px))' }}
                         >
                             <Outlet />
