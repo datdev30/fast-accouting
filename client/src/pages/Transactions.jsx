@@ -1,5 +1,5 @@
 import useScrollLock from '../hooks/useScrollLock';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useEffectEvent, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage, deleteTransactionsSecure } from '../services/api';
@@ -982,6 +982,7 @@ export default function Transactions() {
             <AppModal
                 isOpen={isQuickCreateOpen}
                 onClose={() => setIsQuickCreateOpen(false)}
+                closeOnBackdrop={false}
                 title="Thêm khách hàng nhanh"
                 size="sm"
                 z={60}
@@ -1020,6 +1021,7 @@ export default function Transactions() {
             <AppModal
                 isOpen={isOpen}
                 onClose={handleClose}
+                closeOnBackdrop={false}
                 title={editingId ? 'Sửa giao dịch' : 'Giao dịch mới'}
                 size="4xl"
                 className="max-lg:!max-w-md"
@@ -1601,6 +1603,16 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
         });
     }, []);
 
+    // Đưa focus vào trình xem khi mở, trả về chỗ cũ khi đóng
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const opener = document.activeElement;
+        viewerRef.current?.querySelector('button')?.focus();
+        return () => opener?.focus?.();
+    }, [isOpen]);
+
+    const requestClose = useEffectEvent(() => onClose());
+
     // Keyboard shortcuts + overlay stack integration
     useEffect(() => {
         if (!isOpen) return undefined;
@@ -1641,7 +1653,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
             // Close with Esc
             if (e.key === 'Escape') {
                 e.preventDefault();
-                onClose();
+                requestClose();
             }
         };
 
@@ -1650,7 +1662,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
             document.removeEventListener('keydown', handleKeyDown);
             overlay.release();
         };
-    }, [isOpen, onClose, applyZoom]);
+    }, [isOpen, applyZoom]);
 
     const handleWheel = (e) => {
         e.preventDefault();

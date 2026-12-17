@@ -5,6 +5,9 @@ import { readMoney } from '../utils/numberToWords';
 
 const MAX_TX_AMOUNT = 999_999_999_999;
 
+/** Đổi số tiền bằng nút nhanh; vượt mức tối đa thì giữ nguyên số cũ. */
+const withAmount = (prev, next) => (next <= MAX_TX_AMOUNT ? { ...prev, amount: String(next) } : prev);
+
 /**
  * Các ô nhập của một giao dịch, dùng chung cho form tạo và form sửa.
  * customerField, receiptField là hàng Khách hàng và Chứng từ do trang gọi cung cấp.
@@ -41,10 +44,7 @@ export default function TransactionFields({ formData, setFormData, configs, show
                                 key={label}
                                 type="button"
                                 className="chip hover:border-slate-300"
-                                onClick={() => setFormData((prev) => ({
-                                    ...prev,
-                                    amount: String(Math.min(MAX_TX_AMOUNT, (Number(prev.amount) || 0) + step)),
-                                }))}
+                                onClick={() => setFormData((prev) => withAmount(prev, (Number(prev.amount) || 0) + step))}
                             >
                                 {label}
                             </button>
@@ -52,10 +52,7 @@ export default function TransactionFields({ formData, setFormData, configs, show
                         <button
                             type="button"
                             className="chip hover:border-slate-300"
-                            onClick={() => setFormData((prev) => {
-                                const next = (Number(prev.amount) || 0) * 1000;
-                                return next <= MAX_TX_AMOUNT ? { ...prev, amount: String(next) } : prev;
-                            })}
+                            onClick={() => setFormData((prev) => withAmount(prev, (Number(prev.amount) || 0) * 1000))}
                             aria-label="Nhân 1000"
                         >
                             000
