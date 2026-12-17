@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, StickyNote } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { getPayments, previewVoidPayment, voidPayment } from '../services/api';
+import { deletePayment, getPayments, previewVoidPayment, voidPayment } from '../services/api';
 import { formatDate, toDisplayDate } from '../utils/dateUtils';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import Button from './Button';
@@ -23,6 +23,7 @@ export default function PaymentLog({ customerId }) {
     const { user } = useAuth();
     const [voiding, setVoiding] = useState(null);
     const [editing, setEditing] = useState(null);
+    const [removing, setRemoving] = useState(null);
 
     const { data: payments, error, refetch } = useQuery({
         queryKey: ['payments', customerId],
@@ -51,6 +52,16 @@ export default function PaymentLog({ customerId }) {
         },
     });
 
+    const removeMutation = useMutation({
+        mutationFn: (pin) => deletePayment({ id: removing._id, pin }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['payments', customerId] });
+            setRemoving(null);
+            showToast('Thành công', 'Đã xóa lần trả đã hủy khỏi nhật ký', 'success');
+        },
+        onError: (err) => showToast('Lỗi', getApiErrorMessage(err, 'Xóa lần trả'), 'error'),
+    });
+
     if (!error && !payments?.length) return null;
 
     return (
@@ -71,9 +82,14 @@ export default function PaymentLog({ customerId }) {
                                         <span className={clsx('block font-semibold tabular-nums', p.voided_at ? 'text-slate-500 line-through' : 'text-slate-900')}>{payDay(p)}</span>
                                         <span className="block break-words text-[13px] text-slate-600">
                                             {p.voided_at ? `Đã hủy ${formatDate(p.voided_at)}${p.voided_by ? ` bởi ${p.voided_by}` : ''}` : `Lãi ${money(p.interest_paid)} · Gốc ${money(p.principal_paid)}`}
-                                            {p.note && ` · ${p.note}`}
                                             {p.revisions?.length > 0 && ` · tính lại ${formatDate(p.revisions.at(-1).replaced_at)}`}
                                         </span>
+                                        {p.note && (
+                                            <span className="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-[13px] text-amber-900">
+                                                <StickyNote size={14} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                                                <span className="min-w-0 break-words"><span className="sr-only">Ghi chú: </span>{p.note}</span>
+                                            </span>
+                                        )}
                                     </span>
                                     <span className={clsx('shrink-0 font-bold tabular-nums', p.voided_at ? 'text-slate-500 line-through' : 'text-emerald-700')}>{money(p.amount)} ₫</span>
                                     <ChevronDown size={18} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
@@ -90,6 +106,9 @@ export default function PaymentLog({ customerId }) {
                                     ))}
                                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
                                         <p className="text-[13px] text-slate-600">{p._id} · ghi ngày {formatDate(p.created_at)}{p.created_by && ` bởi ${p.created_by}`}{p.replaces && ` · sửa lại từ ${p.replaces}`}</p>
+                                        {user?.role === 'ADMIN' && p.voided_at && (
+                                            <Button action="delete" onClick={() => setRemoving(p)}>Xóa khỏi nhật ký</Button>
+                                        )}
                                         {user?.role === 'ADMIN' && !p.voided_at && (
                                             <div className="flex gap-2">
                                                 <Button action="delete" onClick={() => setVoiding(p)}>Hủy lần trả</Button>
@@ -104,6 +123,14 @@ export default function PaymentLog({ customerId }) {
                 </ol>
             )}
             {editing && <PartialPaymentModal customerId={customerId} payment={editing} onClose={() => setEditing(null)} />}
+            <DeleteConfirmationModal
+                isOpen={Boolean(removing)}
+                onClose={() => setRemoving(null)}
+                onConfirm={(pin) => removeMutation.mutate(pin)}
+                title="Xóa lần trả đã hủy"
+                warningMessage={removing && `Xóa hẳn lần trả ${money(removing.amount)} ₫ ngày ${payDay(removing)} (${removing._id}) khỏi nhật ký? Lần trả này đã hủy nên công nợ không đổi. Xóa rồi không khôi phục được.`}
+                isDeleting={removeMutation.isPending}
+            />
             <DeleteConfirmationModal
                 isOpen={Boolean(voiding)}
                 onClose={() => setVoiding(null)}
