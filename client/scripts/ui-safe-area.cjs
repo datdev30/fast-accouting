@@ -37,7 +37,7 @@ module.exports = async function reviewSafeAreas({ browser, context, intercept, b
   await page.setViewportSize({width:412, height:360});
   await page.goto(base + '/transactions');
   await page.addStyleTag({content: ':root { --safe-t: 36px !important; --safe-b: 24px !important; }'});
-  await page.getByRole('button', {name:'Tạo giao dịch', exact:true}).click();
+  await page.getByRole('button', {name:'Thêm giao dịch', exact:true}).click();
   const form = page.getByRole('dialog', {name:'Giao dịch mới', exact:true});
   assert.ok((await form.boundingBox()).y >= 36, 'Short-screen form overlaps system bar');
   await form.locator('input[type=file]').last().setInputFiles({name:'test.png', mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')});

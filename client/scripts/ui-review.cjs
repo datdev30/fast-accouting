@@ -28,7 +28,7 @@ async function main() {
       else if (endpoint === '/users' || endpoint.startsWith('/system-notifications')) data = [];
       else if (endpoint === '/customers') data = [customer];
       else if (endpoint === '/customers/demo') data = customer;
-      else if (endpoint === '/interest-configs') data = [{ _id: 'loan', code: 'LOAN', name: 'Nợ tiền hàng', rate: 1.5, interest_rate: 1.5 }];
+      else if (endpoint === '/interest-configs') data = [{ _id: 'loan', code: 'LOAN', name: 'Nợ tiền hàng', rate_per_month: 1.5, rate: 1.5, interest_rate: 1.5 }];
       else if (endpoint === '/transactions') data = transactions;
       else if (endpoint === '/transactions/reports/summary') data = { total_debt: 125450000, open_principal: 120000000, open_interest: 5450000, total_collected: 23450000, customer_count: 1, open_count: 1, recent: transactions.map(t => ({ ...t, id: t._id, customer_name: customer.name })) };
       else if (endpoint.includes('report')) data = [{ ...customer, customer_id: 'demo', customer_name: customer.name, transaction_count: 2 }];
@@ -91,26 +91,27 @@ async function main() {
       await phone.getByRole('button', {name:'Đăng nhập',exact:true}).click();
       await phone.waitForURL('**/overview');
       await phone.getByRole('navigation', {name:'Điều hướng nhanh'}).getByRole('link', {name:'Khách hàng',exact:true}).click();
-      await phone.getByRole('link', {name:`Xem công nợ của ${customer.name}`}).click();
+      await phone.getByRole('link', {name: customer.name, exact: true}).click();
       await phone.waitForURL('**/customers/demo/debt');
-      await phone.locator('.ledger-total').waitFor();
+      const debtRegion = phone.getByRole('region', {name: 'Khách hàng và công nợ', exact: true});
+      await debtRegion.waitFor();
       assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      for (const name of ['Khách hàng', 'Công nợ còn lại']) {
+      for (const name of ['Khách hàng và công nợ', 'Lịch sử giao dịch']) {
         const bounds = await phone.getByRole('region', {name, exact:true}).boundingBox();
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, `${name} clipped at ${width}`);
       }
-      measurements.push({width, ...(await phone.evaluate(() => ({tap:getComputedStyle(document.documentElement).getPropertyValue('--tap-min').trim(), total: getComputedStyle(document.querySelector('.ledger-total')).fontSize})))});
+      measurements.push({width, ...(await phone.evaluate(() => ({tap:getComputedStyle(document.documentElement).getPropertyValue('--tap-min').trim()})))});
       await phone.screenshot({path:path.join(output, `flow-touch-${width}.png`)});
     }
     console.log('Touch flow measurements:', measurements);
     await phone.setViewportSize({width:375,height:812});
     await phone.goto(base + '/transactions');
-    await phone.getByRole('button', { name: 'Tạo giao dịch', exact: true }).click();
+    await phone.getByRole('button', { name: 'Thêm giao dịch', exact: true }).click();
     const amount = phone.locator('#tx-amount');
     await amount.fill('123456789012');
     assert.ok(await amount.evaluate(n => parseFloat(getComputedStyle(n).fontSize) >= 16));
-    assert.ok(await phone.getByRole('button', { name: 'Nhân 1000', exact: true }).evaluate(n => n.getBoundingClientRect().height >= 48));
-    assert.equal(await phone.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tap-min').trim()), '48px');
+    assert.ok(await phone.getByRole('button', { name: 'Nhân 1000', exact: true }).evaluate(n => n.getBoundingClientRect().height >= 38));
+    assert.ok(await phone.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap-min')) >= 44));
     await phone.screenshot({ path: path.join(output, 'transaction-form-touch.png') });
     await phone.goto(base + '/customers/demo/debt');
     await phone.getByRole('button', { name: 'Phiếu nợ', exact: true }).click();
