@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter } from 'lucide-react';
+import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter, Eye } from 'lucide-react';
 import { clsx } from 'clsx';
 import TransactionFields from '../components/TransactionFields';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -16,7 +16,7 @@ import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
-import { deleteTransactionSecure } from '../services/api';
+import { deleteTransactionsSecure } from '../services/api';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { trapFocus } from '../utils/focusTrap';
 import { handleComboboxKeyboard } from '../utils/keyboardNav';
@@ -60,7 +60,10 @@ function readStoredTxPageSize() {
     }
 }
 
-const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns';
+const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns-v2';
+
+/** Các cột ẩn khi người dùng chưa tự chọn. Thẻ trên điện thoại và tablet vẫn hiện trạng thái. */
+const defaultHiddenColumns = () => ['rate', 'months', 'actions', ...(window.matchMedia('(min-width: 80rem)').matches ? ['status'] : [])];
 
 const TX_HIGHLIGHT_STORAGE_KEY = 'fa-transactions-highlight';
 
@@ -127,10 +130,20 @@ const TX_COLUMNS = [
         ),
     },
     { id: 'status', header: 'Trạng thái', align: 'text-center', cell: ({ tx }) => <TxStatusBadge paid={tx.status === 'PAID'} /> },
+    {
+        id: 'actions', header: 'Thao tác', align: 'text-center', cellClass: 'w-px !p-0',
+        cell: ({ open, edit, remove }) => (
+            <div className="flex justify-center px-1 py-1" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                <Button iconOnly look="neutral" icon={Eye} aria-label="Xem" onClick={open} />
+                <Button iconOnly action="edit" onClick={edit} />
+                {remove && <Button iconOnly action="delete" onClick={remove} />}
+            </div>
+        ),
+    },
 ];
 
 export default function Transactions() {
-    const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, ['rate', 'months']));
+    const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, defaultHiddenColumns()));
     const visibleColumns = TX_COLUMNS.filter((col) => !hiddenColumns.includes(col.id));
     const isVisible = (id) => !hiddenColumns.includes(id);
     const changeVisibleColumns = (visibleIds) => {
@@ -326,6 +339,12 @@ export default function Transactions() {
     /* Bấm thẻ / dòng → hộp chi tiết (bottom sheet trên phone, dialog rộng từ 640px) */
     const [selectedTxId, setSelectedTxId] = useState(null);
     const selectedTx = sortedTransactions.find((t) => t._id === selectedTxId) ?? null;
+
+    /* Chỉ tính các khoản còn trong bộ lọc, để không xóa nhầm khoản đang bị ẩn */
+    const [checkedIds, setCheckedIds] = useState([]);
+    const checkedTxs = filteredTransactions.filter((t) => checkedIds.includes(t._id));
+    const checkedOnPage = paginatedTransactions.filter((t) => checkedIds.includes(t._id)).length;
+    const toggleChecked = (ids, checked) => setCheckedIds((prev) => [...prev.filter((id) => !ids.includes(id)), ...(checked ? ids : [])]);
 
     const monthGroups = React.useMemo(() => {
         const groups = [];
@@ -726,26 +745,21 @@ export default function Transactions() {
     }, [txImageUrl]);
 
     // Delete Logic
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [deleteIds, setDeleteIds] = useState([]);
     const deleteMutation = useMutation({
-        mutationFn: ({ id, pin }) => deleteTransactionSecure(id, pin),
-        onSuccess: () => {
+        mutationFn: ({ ids, pin }) => deleteTransactionsSecure(ids, pin),
+        onSuccess: (_, { ids }) => {
             queryClient.invalidateQueries(['transactions']);
-            setIsDeleteModalOpen(false);
+            setDeleteIds([]);
+            toggleChecked(ids, false);
             handleClose();
-            showToast('Thành công', 'Đã xóa giao dịch', 'success');
+            showToast('Thành công', ids.length > 1 ? `Đã xóa ${ids.length} giao dịch` : 'Đã xóa giao dịch', 'success');
         },
         onError: (err) => {
             // Keep modal open to retry pin
             showToast('Lỗi', getApiErrorMessage(err, 'Xóa giao dịch (xác thực PIN)'), 'error');
         }
     });
-
-    const handleDeleteConfirm = (pin) => {
-        if (editingId) {
-            deleteMutation.mutate({ id: editingId, pin });
-        }
-    };
 
     const handleQuickCreateSubmit = (e) => {
         e.preventDefault();
@@ -1022,7 +1036,8 @@ export default function Transactions() {
                             items={TX_COLUMNS.map(({ id, header }) => ({ id, label: header }))}
                             checked={visibleColumns.map((col) => col.id)}
                             onChange={changeVisibleColumns}
-                            minChecked={1}
+                            /* Luôn giữ lại ít nhất một cột dữ liệu, ngoài cột thao tác */
+                            minChecked={isVisible('actions') ? 2 : 1}
                         />
                     </div>
                 </div>
@@ -1228,7 +1243,7 @@ export default function Transactions() {
                                     </label>
                                 )}
                                 {editingId && isAdmin && (
-                                    <Button action="delete" onClick={() => setIsDeleteModalOpen(true)} />
+                                    <Button action="delete" onClick={() => setDeleteIds([editingId])} />
                                 )}
                                 <Button type="submit" action="save" loading={createMutation.isPending || updateMutation.isPending}>
                                     {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
@@ -1240,14 +1255,24 @@ export default function Transactions() {
             )}
 
             <DeleteConfirmationModal
-                isOpen={isDeleteModalOpen}
-                onClose={() => setIsDeleteModalOpen(false)}
-                onConfirm={handleDeleteConfirm}
+                isOpen={deleteIds.length > 0}
+                onClose={() => setDeleteIds([])}
+                onConfirm={(pin) => deleteMutation.mutate({ ids: deleteIds, pin })}
                 title="Xóa Giao Dịch"
-                warningMessage="Hành động này không thể hoàn tác. Bạn có chắc chắn muốn xóa giao dịch này?"
+                warningMessage={`Hành động này không thể hoàn tác. Bạn có chắc chắn muốn xóa ${deleteIds.length > 1 ? `${deleteIds.length} giao dịch đã chọn` : 'giao dịch này'}?`}
                 isDeleting={deleteMutation.isPending}
             />
 
+
+            {checkedTxs.length > 0 && !isOpen && (
+                <div className="fixed bottom-6 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white py-2 pl-5 pr-2 text-sm shadow-xl xl:flex" role="status">
+                    <span className="tabular-nums">
+                        Đã chọn <strong>{checkedTxs.length}</strong> giao dịch · {checkedTxs.reduce((sum, t) => sum + txBalance(t).total, 0).toLocaleString('vi-VN')} ₫
+                    </span>
+                    <Button onClick={() => setCheckedIds([])}>Bỏ chọn</Button>
+                    <Button action="delete" look="danger" onClick={() => setDeleteIds(checkedTxs.map((t) => t._id))} />
+                </div>
+            )}
 
             <div ref={listRef} className="card scroll-mt-4 overflow-hidden">
                 {isLoadingTransactions ? (
@@ -1338,6 +1363,19 @@ export default function Transactions() {
                                 <caption className="sr-only">Danh sách giao dịch</caption>
                                 <thead className="table-head sticky top-0 z-10 shadow-sm">
                                     <tr>
+                                        {isAdmin && (
+                                            <th scope="col" className="table-th w-px !pr-0">
+                                                <input
+                                                    type="checkbox"
+                                                    className="checkbox align-middle"
+                                                    aria-label="Chọn tất cả giao dịch trong trang"
+                                                    disabled={paginatedTransactions.length === 0}
+                                                    checked={checkedOnPage > 0 && checkedOnPage === paginatedTransactions.length}
+                                                    ref={(el) => { if (el) el.indeterminate = checkedOnPage > 0 && checkedOnPage < paginatedTransactions.length; }}
+                                                    onChange={(e) => toggleChecked(paginatedTransactions.map((t) => t._id), e.target.checked)}
+                                                />
+                                            </th>
+                                        )}
                                         {visibleColumns.map(({ id, header, align }) => (
                                             <th key={id} scope="col" className={clsx('table-th', align)}>{header}</th>
                                         ))}
@@ -1346,8 +1384,9 @@ export default function Transactions() {
                                 <tbody className="divide-y divide-slate-100">
                                     {paginatedTransactions.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id) };
-                                        const isSelected = selectedTx?._id === tx._id;
+                                        const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id), edit: () => handleEdit(tx), remove: isAdmin && (() => setDeleteIds([tx._id])) };
+                                        const isChecked = checkedIds.includes(tx._id);
+                                        const isSelected = isChecked || selectedTx?._id === tx._id;
 
                                         return (
                                             <tr
@@ -1361,6 +1400,19 @@ export default function Transactions() {
                                                 onDoubleClick={() => handleEdit(tx)}
                                                 aria-selected={isSelected}
                                             >
+                                                {isAdmin && (
+                                                    <td className="table-td !p-0" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                                                        <label className="flex min-h-11 cursor-pointer items-center pl-4">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="checkbox"
+                                                                aria-label={`Chọn giao dịch của ${customerName} ngày ${formatDate(tx.transaction_date)}`}
+                                                                checked={isChecked}
+                                                                onChange={(e) => toggleChecked([tx._id], e.target.checked)}
+                                                            />
+                                                        </label>
+                                                    </td>
+                                                )}
                                                 {visibleColumns.map(({ id, align, cellClass, cell }) => (
                                                     <td key={id} className={clsx('table-td', align, cellClass)}>{cell(row)}</td>
                                                 ))}
@@ -1369,7 +1421,7 @@ export default function Transactions() {
                                     })}
                                     {totalFilteredCount === 0 && (
                                         <tr>
-                                            <td colSpan={visibleColumns.length} className="table-td py-12 text-center">
+                                            <td colSpan={visibleColumns.length + (isAdmin ? 1 : 0)} className="table-td py-12 text-center">
                                                 <div className="flex flex-col items-center justify-center text-slate-400">
                                                     <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 border border-dashed border-slate-200">
                                                         <Search size={22} className="opacity-40" />

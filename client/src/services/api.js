@@ -248,7 +248,7 @@ export const importBackupBundle = (backup, pin) =>
 
 
 // Secure Delete Functions
-export const deleteTransactionSecure = (id, pin) => api.post('/transactions/delete-secure', { id, pin }).then(res => res.data);
+export const deleteTransactionsSecure = (ids, pin) => api.post('/transactions/delete-secure', { ids, pin }).then(res => res.data);
 export const deleteCustomerSecure = (id, pin) => api.post('/customers/delete-secure', { id, pin }).then(res => res.data);
 export const deleteInterestConfigSecure = (code, pin) => api.post('/interest-configs/delete-secure', { code, pin }).then(res => res.data);
 

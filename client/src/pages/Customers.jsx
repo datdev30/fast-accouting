@@ -2,7 +2,7 @@ import AppModal from '../components/AppModal';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getCustomers, createCustomer, updateCustomer, deleteCustomerSecure, getTransactions, getInterestConfigs, updateTransaction, deleteTransactionSecure, fetchTransactionImageBlob } from '../services/api';
+import { getCustomers, createCustomer, updateCustomer, deleteCustomerSecure, getTransactions, getInterestConfigs, updateTransaction, deleteTransactionsSecure, fetchTransactionImageBlob } from '../services/api';
 import { Plus, Search, Edit2, User, MapPin, Check, History, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
@@ -178,7 +178,7 @@ export default function Customers() {
     });
 
     const deleteTxMutation = useMutation({
-        mutationFn: ({ id, pin }) => deleteTransactionSecure(id, pin),
+        mutationFn: ({ id, pin }) => deleteTransactionsSecure([id], pin),
         onSuccess: () => {
             queryClient.invalidateQueries(['transactions', currentId]);
             queryClient.invalidateQueries(['customers']);

@@ -143,6 +143,17 @@ export const transactionSchemas = {
         })
     }),
 
+    deleteSecure: Joi.object({
+        body: Joi.object({
+            ids: Joi.array().items(Joi.string().trim().required()).min(1).max(1000).unique().required()
+                .messages({
+                    'array.min': 'Hãy chọn ít nhất một giao dịch',
+                    'array.max': 'Mỗi lần chỉ xóa được tối đa 1000 giao dịch'
+                }),
+            pin: Joi.string().required()
+        })
+    }),
+
     carryOver: Joi.object({
         body: Joi.object({
             to_year: Joi.number().integer().required(),

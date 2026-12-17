@@ -815,43 +815,50 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
 
 /**
  * POST /api/transactions/delete-secure
- * Delete transaction with PIN verification
+ * Xóa một hoặc nhiều giao dịch sau khi nhập PIN.
+ * Có khoản nào không xóa được thì không xóa khoản nào.
  */
-router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (req, res, next) => {
-    // Khai báo NGOÀI try: khối catch bên dưới có ghi log kèm id, mà `const`
-    // khai báo trong try thì catch không nhìn thấy — trước đây điều này biến
-    // mọi lỗi xoá thành ReferenceError, che mất nguyên nhân thật.
-    const { id, pin } = req.body;
+router.post('/delete-secure', authMiddleware, requireAdmin, (req, res, next) => {
+    // App Android bản cũ gửi `id` thay cho `ids`
+    const { id, ids = [id], pin } = req.body;
+    req.body = { ids, pin };
+    next();
+}, validate(transactionSchemas.deleteSecure), moneyLock, async (req, res, next) => {
+    const { ids, pin } = req.body;
 
     try {
-        // Verify admin PIN
         await verifyAdminPin(pin, req.currentUser);
 
-        const tx = await getTransactionModel().findOne({
+        const filter = {
             working_year: req.workingYear,
-            $or: [{ id }, { _id: id }]
-        });
-
-        if (!tx) {
-            throw new APIError('Transaction not found', 404, ErrorCodes.NOT_FOUND);
+            $or: [{ id: { $in: ids } }, { _id: { $in: ids } }]
+        };
+        const txs = await getTransactionModel().find(filter).lean();
+        if (txs.length < ids.length) {
+            throw new APIError('Có giao dịch không còn tồn tại. Hãy tải lại trang rồi thử lại.', 404, ErrorCodes.NOT_FOUND);
         }
 
-        const lines = await loadPaymentLines({ working_year: tx.working_year });
-        if (lines[txKey(tx)]) {
-            throw new APIError('Khoản này đã có lần trả trước nên không xóa được. Hãy hủy lần trả trước.', 409, ErrorCodes.VALIDATION_ERROR);
+        const lines = await loadPaymentLines({ working_year: req.workingYear });
+        const paid = txs.filter((tx) => lines[txKey(tx)]);
+        if (paid.length) {
+            const list = paid.slice(0, 5)
+                .map((tx) => `${new Date(tx.transaction_date).toLocaleDateString('vi-VN', { timeZone: 'UTC' })} (${Number(tx.amount).toLocaleString('vi-VN')})`)
+                .join(', ');
+            throw new APIError(
+                `Chưa xóa khoản nào, vì có khoản đã trả trước một phần: ${list}${paid.length > 5 ? ` và ${paid.length - 5} khoản khác` : ''}. Hãy hủy lần trả trước hoặc bỏ chọn khoản đó.`,
+                409,
+                ErrorCodes.VALIDATION_ERROR
+            );
         }
 
-        await getTransactionModel().deleteOne({
-            working_year: req.workingYear,
-            $or: [{ id }, { _id: id }]
-        });
+        await getTransactionModel().deleteMany(filter);
 
-        res.json({ message: 'Đã xóa giao dịch' });
+        res.json({ message: `Đã xóa ${txs.length} giao dịch`, count: txs.length });
     } catch (error) {
-        logger.error('Delete transaction error', { 
-            error: error.message, 
-            transactionId: id,
-            stack: error.stack 
+        logger.error('Delete transaction error', {
+            error: error.message,
+            transactionIds: ids,
+            stack: error.stack
         });
         next(error);
     }
