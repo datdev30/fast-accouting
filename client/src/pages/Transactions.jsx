@@ -1258,8 +1258,13 @@ export default function Transactions() {
                 isOpen={deleteIds.length > 0}
                 onClose={() => setDeleteIds([])}
                 onConfirm={(pin) => deleteMutation.mutate({ ids: deleteIds, pin })}
-                title="Xóa Giao Dịch"
-                warningMessage={`Hành động này không thể hoàn tác. Bạn có chắc chắn muốn xóa ${deleteIds.length > 1 ? `${deleteIds.length} giao dịch đã chọn` : 'giao dịch này'}?`}
+                title={`Xóa ${deleteIds.length} giao dịch`}
+                items={sortedTransactions.filter((t) => deleteIds.includes(t._id)).map((t) => ({
+                    id: t._id,
+                    title: resolveCustomerName(customers, t),
+                    note: formatDate(t.transaction_date),
+                    value: `${txBalance(t).total.toLocaleString('vi-VN')} ₫`,
+                }))}
                 isDeleting={deleteMutation.isPending}
             />
 
@@ -1634,8 +1639,7 @@ export default function Transactions() {
                 isOpen={isDeleteImageModalOpen}
                 onClose={() => setIsDeleteImageModalOpen(false)}
                 onConfirm={() => deleteImageMutation.mutate()}
-                title="Xóa Ảnh Giao Dịch"
-                warningMessage="Bạn có chắc chắn muốn xóa ảnh này không? Hành động này không thể hoàn tác."
+                title="Xóa ảnh giao dịch"
             />
         </div>
     );

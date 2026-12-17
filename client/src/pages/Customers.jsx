@@ -638,8 +638,7 @@ export default function Customers() {
                 isOpen={isTxDeleteModalOpen}
                 onClose={() => setIsTxDeleteModalOpen(false)}
                 onConfirm={handleTxDeleteConfirm}
-                title="Xóa Giao Dịch"
-                warningMessage="Hành động này không thể hoàn tác. Bạn có chắc chắn muốn xóa giao dịch này?"
+                title="Xóa giao dịch"
                 isDeleting={deleteTxMutation.isPending}
             />
 
@@ -647,8 +646,8 @@ export default function Customers() {
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
                 onConfirm={handleDeleteConfirm}
-                title="Xóa Khách Hàng"
-                warningMessage="CẢNH BÁO: Hành động này sẽ xóa khách hàng và TOÀN BỘ lịch sử giao dịch liên quan. Không thể hoàn tác!"
+                title="Xóa khách hàng"
+                warningMessage={<>Xóa khách hàng <strong className="text-slate-900">{formData.name}</strong> cùng <strong className="text-slate-900">toàn bộ lịch sử giao dịch</strong>. Không thể khôi phục sau khi xóa.</>}
                 isDeleting={deleteMutation.isPending}
             />
 
