@@ -2,8 +2,8 @@ import useScrollLock from '../hooks/useScrollLock';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage } from '../services/api';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter, Eye } from 'lucide-react';
+import { getTransactions, createTransaction, updateTransaction, getCustomers, getInterestConfigs, createCustomer, uploadTransactionImage, fetchTransactionImageBlob, deleteTransactionImage, deleteTransactionsSecure } from '../services/api';
+import { Search, X, ChevronLeft, ChevronRight, Check, Clock, User, UserPlus, ArrowUpDown, Camera, Image as ImageIcon, Loader2, ZoomIn, ZoomOut, RotateCw, Download, FileDown, RefreshCw, Columns3, Highlighter, Eye } from 'lucide-react';
 import { clsx } from 'clsx';
 import TransactionFields from '../components/TransactionFields';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -11,13 +11,13 @@ import ChecklistMenu from '../components/ChecklistMenu';
 import SelectMenu from '../components/SelectMenu';
 import { formatDate, todayYmd } from '../utils/dateUtils';
 import { isNativeApp, saveFile } from '../utils/saveFile';
-import AlertModal from '../components/AlertModal';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import { useAuth } from '../context/AuthContext';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
-import { deleteTransactionsSecure } from '../services/api';
 import { SkeletonTable } from '../components/SkeletonLoader';
+import { ErrorStates } from '../components/ErrorState';
+import { registerOverlay } from '../utils/a11y';
 import { trapFocus } from '../utils/focusTrap';
 import { handleComboboxKeyboard } from '../utils/keyboardNav';
 import Avatar from '../components/Avatar';
@@ -27,6 +27,25 @@ import Button from '../components/Button';
 import CarryOverModal from '../components/CarryOverModal';
 import { interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
 import { isSameName, smartSearch } from '../utils/smartSearch';
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchImageBlobWithRetry(id, { retries = 4, baseDelayMs = 350 } = {}) {
+    let lastError;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+            return await fetchTransactionImageBlob(id);
+        } catch (e) {
+            lastError = e;
+            const status = e?.response?.status;
+            // 404 can happen briefly right after Drive upload; 502 may happen while backend retries Drive.
+            const retryable = status === 404 || status === 502;
+            if (!retryable || attempt === retries) throw e;
+            await sleep(baseDelayMs * Math.pow(2, attempt));
+        }
+    }
+    throw lastError;
+}
 
 /** id khi API trả `id` hoặc `_id` */
 function getCustomerKey(c) {
@@ -187,13 +206,6 @@ export default function Transactions() {
     const [txPage, setTxPage] = useState(1);
     const [txPageSize, setTxPageSize] = useState(readStoredTxPageSize);
 
-    // Alert State
-    const [alertState, setAlertState] = useState({ isOpen: false, title: '', message: '', type: 'info' });
-
-    const showAlert = (title, message, type = 'info') => {
-        setAlertState({ isOpen: true, title, message, type });
-    };
-
     // Customer Combobox State
     const [customerSearch, setCustomerSearch] = useState('');
     const [isComboboxOpen, setIsComboboxOpen] = useState(false);
@@ -205,16 +217,12 @@ export default function Transactions() {
     const [highlightedFilterIndex, setHighlightedFilterIndex] = useState(-1);
     const filterComboboxRef = useRef(null);
 
-    // Modal refs for focus trap
-    const txModalRef = useRef(null);
-    const quickCreateModalRef = useRef(null);
     const quickCreateNameRef = useRef(null);
     const fileInputRef = useRef(null);
     const fileUploadInputRef = useRef(null);
 
     // Quick Create Customer State
     const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
-    useScrollLock(isOpen || isImageDetailOpen || isDeleteImageModalOpen || isImagePickerOpen || isQuickCreateOpen);
     const [newCustomerName, setNewCustomerName] = useState('');
     const [newCustomerContact, setNewCustomerContact] = useState('');
     const [createAnother, setCreateAnother] = useState(false);
@@ -230,33 +238,15 @@ export default function Transactions() {
         closed_at: todayYmd()
     });
 
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-    async function fetchImageBlobWithRetry(id, { retries = 4, baseDelayMs = 350 } = {}) {
-        let lastError;
-        for (let attempt = 0; attempt <= retries; attempt++) {
-            try {
-                return await fetchTransactionImageBlob(id);
-            } catch (e) {
-                lastError = e;
-                const status = e?.response?.status;
-                // 404 can happen briefly right after Drive upload; 502 may happen while backend retries Drive.
-                const retryable = status === 404 || status === 502;
-                if (!retryable || attempt === retries) throw e;
-                await sleep(baseDelayMs * Math.pow(2, attempt));
-            }
-        }
-        throw lastError;
-    }
-
     // Queries
     const { data: customers } = useQuery({ queryKey: ['customers'], queryFn: getCustomers });
     const { data: configs } = useQuery({ queryKey: ['interest-configs'], queryFn: getInterestConfigs });
 
-    const { data: rawTransactions, isLoading: isLoadingTransactions } = useQuery({
+    const { data: rawTransactions, isLoading: isLoadingTransactions, error: transactionsError, refetch: refetchTransactions } = useQuery({
         queryKey: ['transactions', startDate, endDate],
         queryFn: () => getTransactions(undefined, startDate || undefined, endDate || undefined),
-        staleTime: 60_000
+        staleTime: 60_000,
+        retry: 1
     });
 
     // Default Sort: Newest to Oldest (Date Descending)
@@ -424,80 +414,28 @@ export default function Transactions() {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, [customers, formData.customer_id, customerSearch]);
 
-    // ESC key handler for transaction modal
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleEscKey = (event) => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                handleClose();
-            }
-        };
-
-        document.addEventListener('keydown', handleEscKey);
-        return () => document.removeEventListener('keydown', handleEscKey);
-    }, [isOpen, handleClose]);
-
-    // Focus trap for transaction modal
-    useEffect(() => {
-        if (!isOpen || !txModalRef.current) return;
-
-        const handleTabKey = (event) => {
-            if (event.key === 'Tab') {
-                trapFocus(txModalRef.current, event);
-            }
-        };
-
-        document.addEventListener('keydown', handleTabKey);
-        return () => document.removeEventListener('keydown', handleTabKey);
-    }, [isOpen]);
-
-
-
-    // ESC key handler for quick create modal
-    useEffect(() => {
-        if (!isQuickCreateOpen) return;
-
-        const handleEscKey = (event) => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                setIsQuickCreateOpen(false);
-            }
-        };
-
-        document.addEventListener('keydown', handleEscKey);
-        return () => document.removeEventListener('keydown', handleEscKey);
-    }, [isQuickCreateOpen]);
-
-    // Focus trap for quick create modal
-    useEffect(() => {
-        if (!isQuickCreateOpen || !quickCreateModalRef.current) return;
-
-        const handleTabKey = (event) => {
-            if (event.key === 'Tab') {
-                trapFocus(quickCreateModalRef.current, event);
-            }
-        };
-
-        document.addEventListener('keydown', handleTabKey);
-        return () => document.removeEventListener('keydown', handleTabKey);
-    }, [isQuickCreateOpen]);
-
     // Auto-focus on name input in quick create modal
     useEffect(() => {
         if (isQuickCreateOpen && quickCreateNameRef.current) {
-            setTimeout(() => {
+            const id = setTimeout(() => {
                 quickCreateNameRef.current?.focus();
             }, 100);
+            return () => clearTimeout(id);
         }
+        return undefined;
     }, [isQuickCreateOpen]);
 
+    const invalidateTxRelated = () => {
+        queryClient.invalidateQueries({ queryKey: ['transactions'] });
+        queryClient.invalidateQueries({ queryKey: ['customers'] });
+        queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+        queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
+    };
 
     const uploadImageMutation = useMutation({
         mutationFn: ({ id, file }) => uploadTransactionImage(id, file),
         onSuccess: async (data, variables) => {
-            queryClient.invalidateQueries(['transactions']);
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
             setEditingHasImage(true);
             // Refresh image url
             try {
@@ -558,7 +496,7 @@ export default function Transactions() {
             setIsImageDetailOpen(false);
             setIsDeleteImageModalOpen(false);
             setEditingHasImage(false);
-            queryClient.invalidateQueries(['transactions']);
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
             showToast('Thành công', 'Xóa ảnh thành công', 'success');
         },
         onError: (error) => showToast('Lỗi', getApiErrorMessage(error, 'Xóa ảnh chứng từ'), 'error')
@@ -579,11 +517,9 @@ export default function Transactions() {
             if (pendingUploadFile && txId) {
                 uploadImageMutation.mutate({ id: txId, file: pendingUploadFile }, {
                     onSuccess: () => {
-                        queryClient.invalidateQueries(['transactions']);
+                        invalidateTxRelated();
                         showToast('Thành công', 'Đã tạo giao dịch và upload ảnh', 'success');
                         if (createAnother) {
-                            // Reset form but keep createAnother logic (which is handled below in a slightly complex way in original code, simplifying here)
-                            // The original code reset form inside onSuccess. We should do it after image upload is done.
                             setFormData(prev => ({
                                 ...prev,
                                 type: '',
@@ -600,13 +536,14 @@ export default function Transactions() {
                         }
                     },
                     onError: (err) => {
+                        invalidateTxRelated();
                         const msg = getApiErrorMessage(err, 'Upload ảnh sau khi tạo giao dịch');
                         showToast('Cảnh báo', `Giao dịch đã tạo nhưng ảnh chưa lên máy chủ: ${msg}`, 'warning');
                         if (!createAnother) handleClose();
                     }
                 });
             } else {
-                queryClient.invalidateQueries(['transactions']);
+                invalidateTxRelated();
                 showToast('Thành công', 'Đã tạo giao dịch', 'success');
 
                 if (createAnother) {
@@ -642,7 +579,7 @@ export default function Transactions() {
             return updateTransaction(id, payload);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['transactions']);
+            invalidateTxRelated();
             handleClose();
             showToast('Thành công', 'Đã cập nhật giao dịch', 'success');
         },
@@ -654,7 +591,9 @@ export default function Transactions() {
     const createCustomerMutation = useMutation({
         mutationFn: createCustomer,
         onSuccess: (newCustomer) => {
-            queryClient.invalidateQueries(['customers']);
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['debt-report'] });
+            queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
             // Auto Select New Customer
             setFormData(prev => ({ ...prev, customer_id: newCustomer.id }));
             setCustomerSearch(newCustomer.name);
@@ -749,7 +688,7 @@ export default function Transactions() {
     const deleteMutation = useMutation({
         mutationFn: ({ ids, pin }) => deleteTransactionsSecure(ids, pin),
         onSuccess: (_, { ids }) => {
-            queryClient.invalidateQueries(['transactions']);
+            invalidateTxRelated();
             setDeleteIds([]);
             toggleChecked(ids, false);
             handleClose();
@@ -837,7 +776,7 @@ export default function Transactions() {
     const handleComboboxKeyDown = (event) => {
         if (!isComboboxOpen || !filteredCustomers) return;
 
-        const handled = handleComboboxKeyboard(event, {
+        handleComboboxKeyboard(event, {
             items: filteredCustomers,
             selectedIndex: highlightedIndex,
             onSelect: (customer) => {
@@ -904,13 +843,6 @@ export default function Transactions() {
 
     return (
         <div className="space-y-4 lg:space-y-6">
-            <AlertModal
-                isOpen={alertState.isOpen}
-                onClose={() => setAlertState({ ...alertState, isOpen: false })}
-                title={alertState.title}
-                message={alertState.message}
-                type={alertState.type}
-            />
             {/* Header Section */}
             <div className="space-y-0">
                 <div className="space-y-3">
@@ -1047,212 +979,199 @@ export default function Transactions() {
             {isCarryOverOpen && <CarryOverModal onClose={() => setIsCarryOverOpen(false)} />}
 
             {/* Quick Create Customer Modal */}
-            {isQuickCreateOpen && (
-                <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
-                    <div
-                        ref={quickCreateModalRef}
-                        className="bg-white rounded-xl w-full max-w-sm shadow-xl p-4 animate-in zoom-in duration-200"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="quick-create-title"
-                    >
-                        <h4 id="quick-create-title" className="text-base font-bold text-slate-800 mb-3">Thêm khách hàng nhanh</h4>
-                        <form onSubmit={handleQuickCreateSubmit} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Tên khách hàng</label>
-                                <input
-                                    ref={quickCreateNameRef}
-                                    required
-                                    className="input"
-                                    value={newCustomerName}
-                                    onChange={e => setNewCustomerName(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Thông tin liên hệ</label>
-                                <input
-                                    className="input"
-                                    value={newCustomerContact}
-                                    onChange={e => setNewCustomerContact(e.target.value)}
-                                    placeholder="SĐT, Địa chỉ..."
-                                />
-                            </div>
-                            <div className="modal-actions pt-2">
-                                <Button action="cancel" onClick={() => setIsQuickCreateOpen(false)} />
-                                <Button type="submit" action="save" />
-                            </div>
-                        </form>
+            <AppModal
+                isOpen={isQuickCreateOpen}
+                onClose={() => setIsQuickCreateOpen(false)}
+                title="Thêm khách hàng nhanh"
+                size="sm"
+                z={60}
+                footer={(
+                    <div className="modal-actions">
+                        <Button action="cancel" onClick={() => setIsQuickCreateOpen(false)} />
+                        <Button type="submit" form="quick-create-customer-form" action="save" loading={createCustomerMutation.isPending} />
                     </div>
-                </div>
-            )}
+                )}
+            >
+                <form id="quick-create-customer-form" onSubmit={handleQuickCreateSubmit} className="space-y-4">
+                    <div>
+                        <label htmlFor="quick-customer-name" className="mb-1 block text-sm font-semibold text-slate-700">Tên khách hàng</label>
+                        <input
+                            id="quick-customer-name"
+                            ref={quickCreateNameRef}
+                            required
+                            className="input"
+                            value={newCustomerName}
+                            onChange={e => setNewCustomerName(e.target.value)}
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="quick-customer-contact" className="mb-1 block text-sm font-semibold text-slate-700">Thông tin liên hệ</label>
+                        <input
+                            id="quick-customer-contact"
+                            className="input"
+                            value={newCustomerContact}
+                            onChange={e => setNewCustomerContact(e.target.value)}
+                            placeholder="SĐT, Địa chỉ..."
+                        />
+                    </div>
+                </form>
+            </AppModal>
 
-            {isOpen && (
-                <div className="modal-overlay modal-overlay--sheet">
-                    <div
-                        ref={txModalRef}
-                        className="modal-content max-w-md animate-in lg:max-w-4xl fade-in zoom-in duration-300"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="tx-modal-title"
-                    >
-                        <div className="modal-header">
-                            <h2 id="tx-modal-title" className="text-lg font-bold text-slate-900">
-                                {editingId ? 'Sửa giao dịch' : 'Giao dịch mới'}
-                            </h2>
-                            <button type="button" onClick={handleClose} aria-label="Đóng" className="icon-btn">
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-                            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
-                                <TransactionFields
-                                    formData={formData}
-                                    setFormData={setFormData}
-                                    configs={configs}
-                                    showStatus={Boolean(editingId)}
-                                    customerField={(
-                                        <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
-                                            <label htmlFor="tx-customer" className="text-[13px] text-slate-600">Khách hàng</label>
-                                            <div className="relative" ref={comboboxRef}>
-                                                <input
-                                                    id="tx-customer"
-                                                    required
-                                                    type="text"
-                                                    autoComplete="off"
-                                                    className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400"
-                                                    placeholder="Tìm hoặc tạo mới"
-                                                    value={customerSearch}
-                                                    onChange={(e) => {
-                                                        setCustomerSearch(e.target.value);
-                                                        setIsComboboxOpen(true);
+            <AppModal
+                isOpen={isOpen}
+                onClose={handleClose}
+                title={editingId ? 'Sửa giao dịch' : 'Giao dịch mới'}
+                size="4xl"
+                className="max-lg:!max-w-md"
+                bodyClassName="!p-0"
+                footer={(
+                    <div className="modal-actions flex-wrap">
+                        {!editingId && (
+                            <label className="mr-auto flex min-h-[var(--tap-min)] cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
+                                <input
+                                    type="checkbox"
+                                    className="checkbox"
+                                    checked={createAnother}
+                                    onChange={(e) => setCreateAnother(e.target.checked)}
+                                />
+                                Tạo tiếp
+                            </label>
+                        )}
+                        {editingId && isAdmin && (
+                            <Button action="delete" onClick={() => setDeleteIds([editingId])} />
+                        )}
+                        <Button action="cancel" onClick={handleClose} className={clsx(!editingId && 'max-sm:hidden')} />
+                        <Button type="submit" form="tx-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
+                            {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
+                        </Button>
+                    </div>
+                )}
+            >
+                <form id="tx-form" onSubmit={handleSubmit}>
+                    <TransactionFields
+                        formData={formData}
+                        setFormData={setFormData}
+                        configs={configs}
+                        showStatus={Boolean(editingId)}
+                        customerField={(
+                            <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
+                                <label htmlFor="tx-customer" className="text-[13px] text-slate-600">Khách hàng</label>
+                                <div className="relative" ref={comboboxRef}>
+                                    <input
+                                        id="tx-customer"
+                                        required
+                                        type="text"
+                                        autoComplete="off"
+                                        className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400"
+                                        placeholder="Tìm hoặc tạo mới"
+                                        value={customerSearch}
+                                        onChange={(e) => {
+                                            setCustomerSearch(e.target.value);
+                                            setIsComboboxOpen(true);
+                                            setHighlightedIndex(-1);
+                                            // Clear ID if typing changes
+                                            if (
+                                                formData.customer_id &&
+                                                e.target.value !== findCustomerById(customers, formData.customer_id)?.name
+                                            ) {
+                                                setFormData({ ...formData, customer_id: '' });
+                                            }
+                                        }}
+                                        onFocus={() => setIsComboboxOpen(true)}
+                                        onKeyDown={handleComboboxKeyDown}
+                                    />
+                                    {isComboboxOpen && (
+                                        <div className="absolute z-[60] mt-2 w-full lg:bottom-full lg:mb-2 lg:mt-0 bg-white border border-slate-100 rounded-2xl shadow-2xl py-2 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
+                                            {filteredCustomers?.map((customer, index) => (
+                                                <div
+                                                    key={getCustomerKey(customer) || `c-${index}`}
+                                                    onClick={() => {
+                                                        setFormData({ ...formData, customer_id: getCustomerKey(customer) });
+                                                        setCustomerSearch(customer.name ?? '');
+                                                        setIsComboboxOpen(false);
                                                         setHighlightedIndex(-1);
-                                                        // Clear ID if typing changes
-                                                        if (
-                                                            formData.customer_id &&
-                                                            e.target.value !== findCustomerById(customers, formData.customer_id)?.name
-                                                        ) {
-                                                            setFormData({ ...formData, customer_id: '' });
-                                                        }
                                                     }}
-                                                    onFocus={() => setIsComboboxOpen(true)}
-                                                    onKeyDown={handleComboboxKeyDown}
-                                                />
-                                                {isComboboxOpen && (
-                                                    <div className="absolute z-[60] mt-2 w-full lg:bottom-full lg:mb-2 lg:mt-0 bg-white border border-slate-100 rounded-2xl shadow-2xl py-2 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
-                                                        {filteredCustomers?.map((customer, index) => (
-                                                            <div
-                                                                key={getCustomerKey(customer) || `c-${index}`}
-                                                                onClick={() => {
-                                                                    setFormData({ ...formData, customer_id: getCustomerKey(customer) });
-                                                                    setCustomerSearch(customer.name ?? '');
-                                                                    setIsComboboxOpen(false);
-                                                                    setHighlightedIndex(-1);
-                                                                }}
-                                                                className={clsx(
-                                                                    "px-5 py-3 cursor-pointer flex items-center gap-3 transition-colors",
-                                                                    highlightedIndex === index ? "bg-blue-50" : "hover:bg-slate-50"
-                                                                )}
-                                                            >
-                                                                <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                                                                    <User size={16} />
-                                                                </div>
-                                                                <span className="text-sm font-medium text-slate-700">{customer.name}</span>
-                                                            </div>
-                                                        ))}
-                                                        {customerSearch &&
-                                                            !customers?.some((c) => isSameName(c.name, customerSearch)) && (
-                                                            <div
-                                                                onClick={() => {
-                                                                    setNewCustomerName(customerSearch);
-                                                                    setIsQuickCreateOpen(true);
-                                                                    setIsComboboxOpen(false);
-                                                                }}
-                                                                className="px-5 py-4 border-t border-slate-50 hover:bg-blue-50 cursor-pointer text-blue-600 font-bold flex items-center gap-2 transition-colors"
-                                                            >
-                                                                <UserPlus size={18} />
-                                                                <span className="text-sm">Tạo mới "{customerSearch}"</span>
-                                                            </div>
-                                                        )}
-                                                        {customerSearch.length === 0 && filteredCustomers?.length === 0 && (
-                                                            <div className="px-4 py-3 text-slate-400 text-sm text-center">
-                                                                Nhập tên để tìm kiếm...
-                                                            </div>
-                                                        )}
+                                                    className={clsx(
+                                                        "px-5 py-3 cursor-pointer flex items-center gap-3 transition-colors",
+                                                        highlightedIndex === index ? "bg-blue-50" : "hover:bg-slate-50"
+                                                    )}
+                                                >
+                                                    <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                                        <User size={16} />
                                                     </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                    receiptField={(
-                                        <>
-                                        <div className="flex flex-wrap items-center gap-2 px-5 py-3">
-                                            <p className="mr-auto text-[13px] text-slate-600">Chứng từ</p>
-                                            {(editingId ? editingHasImage : Boolean(pendingUploadFile)) && (
-                                                <button type="button" onClick={() => setIsImageDetailOpen(true)} disabled={txImageLoading} className="chip border-blue-200 bg-blue-50 text-blue-700">
-                                                    <Check size={16} /> Xem ảnh
-                                                </button>
+                                                    <span className="text-sm font-medium text-slate-700">{customer.name}</span>
+                                                </div>
+                                            ))}
+                                            {customerSearch &&
+                                                !customers?.some((c) => isSameName(c.name, customerSearch)) && (
+                                                <div
+                                                    onClick={() => {
+                                                        setNewCustomerName(customerSearch);
+                                                        setIsQuickCreateOpen(true);
+                                                        setIsComboboxOpen(false);
+                                                    }}
+                                                    className="px-5 py-4 border-t border-slate-50 hover:bg-blue-50 cursor-pointer text-blue-600 font-bold flex items-center gap-2 transition-colors"
+                                                >
+                                                    <UserPlus size={18} />
+                                                    <span className="text-sm">Tạo mới "{customerSearch}"</span>
+                                                </div>
                                             )}
-                                            <button type="button" onClick={pickFromCamera} disabled={txImageLoading} className="chip">
-                                                <Camera size={16} /> Chụp
-                                            </button>
-                                            <button type="button" onClick={pickFromFile} disabled={txImageLoading} className="chip">
-                                                <ImageIcon size={16} /> Thư viện
-                                            </button>
+                                            {customerSearch.length === 0 && filteredCustomers?.length === 0 && (
+                                                <div className="px-4 py-3 text-slate-400 text-sm text-center">
+                                                    Nhập tên để tìm kiếm...
+                                                </div>
+                                            )}
                                         </div>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            capture="environment"
-                                            disabled={!!editingId && uploadImageMutation.isPending}
-                                            ref={fileInputRef}
-                                            className="hidden"
-                                            onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                handleSelectedImageFile(file);
-                                                e.target.value = '';
-                                            }}
-                                        />
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            disabled={!!editingId && uploadImageMutation.isPending}
-                                            ref={fileUploadInputRef}
-                                            className="hidden"
-                                            onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                handleSelectedImageFile(file);
-                                                e.target.value = '';
-                                            }}
-                                        />
-                                        </>
                                     )}
-                                />
+                                </div>
                             </div>
-
-                            <div className="modal-actions border-t border-slate-100 bg-slate-50 px-5 py-4 pb-[max(1rem,var(--safe-b))]">
-                                {!editingId && (
-                                    <label className="flex min-h-[var(--tap-min)] mr-auto cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
-                                        <input
-                                            type="checkbox"
-                                            className="h-5 w-5 cursor-pointer accent-ink"
-                                            checked={createAnother}
-                                            onChange={(e) => setCreateAnother(e.target.checked)}
-                                        />
-                                        Tạo tiếp
-                                    </label>
+                        )}
+                        receiptField={(
+                            <>
+                            <div className="flex flex-wrap items-center gap-2 px-5 py-3">
+                                <p className="mr-auto text-[13px] text-slate-600">Chứng từ</p>
+                                {(editingId ? editingHasImage : Boolean(pendingUploadFile)) && (
+                                    <button type="button" onClick={() => setIsImageDetailOpen(true)} disabled={txImageLoading} className="chip border-blue-200 bg-blue-50 text-blue-700">
+                                        <Check size={16} /> Xem ảnh
+                                    </button>
                                 )}
-                                {editingId && isAdmin && (
-                                    <Button action="delete" onClick={() => setDeleteIds([editingId])} />
-                                )}
-                                <Button type="submit" action="save" loading={createMutation.isPending || updateMutation.isPending}>
-                                    {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
-                                </Button>
+                                <button type="button" onClick={pickFromCamera} disabled={txImageLoading} className="chip">
+                                    <Camera size={16} /> Chụp
+                                </button>
+                                <button type="button" onClick={pickFromFile} disabled={txImageLoading} className="chip">
+                                    <ImageIcon size={16} /> Thư viện
+                                </button>
                             </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                disabled={!!editingId && uploadImageMutation.isPending}
+                                ref={fileInputRef}
+                                className="hidden"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    handleSelectedImageFile(file);
+                                    e.target.value = '';
+                                }}
+                            />
+                            <input
+                                type="file"
+                                accept="image/*"
+                                disabled={!!editingId && uploadImageMutation.isPending}
+                                ref={fileUploadInputRef}
+                                className="hidden"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    handleSelectedImageFile(file);
+                                    e.target.value = '';
+                                }}
+                            />
+                            </>
+                        )}
+                    />
+                </form>
+            </AppModal>
 
             <DeleteConfirmationModal
                 isOpen={deleteIds.length > 0}
@@ -1280,7 +1199,15 @@ export default function Transactions() {
             )}
 
             <div ref={listRef} className="card scroll-mt-4 overflow-hidden">
-                {isLoadingTransactions ? (
+                {transactionsError && !rawTransactions ? (
+                    <div className="p-4 sm:p-6">
+                        <ErrorStates.Network
+                            error={transactionsError}
+                            onRetry={refetchTransactions}
+                            showDetails={true}
+                        />
+                    </div>
+                ) : isLoadingTransactions ? (
                     <SkeletonTable rows={8} columns={10} />
                 ) : isOpen ? (
                     /* Khi mở form tạo/sửa: không mount danh sách (mobile + desktop) để mỗi keystroke không reconcile 2×N dòng */
@@ -1312,7 +1239,15 @@ export default function Transactions() {
                                         return (
                                             <div
                                                 key={tx._id}
+                                                role="button"
+                                                tabIndex={0}
                                                 onClick={() => setSelectedTxId(tx._id)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        setSelectedTxId(tx._id);
+                                                    }
+                                                }}
                                                 className={clsx('cursor-pointer space-y-2.5 rounded-2xl border border-slate-200 p-3.5 transition-colors active:bg-slate-50', highlightClass(tx) || 'bg-white')}
                                             >
                                                 {['customer', 'date', 'status'].some(isVisible) && (
@@ -1497,7 +1432,9 @@ export default function Transactions() {
                 )}
             </div>
             {selectedTx && (() => {
-                const { principal, interest, total, prepaid } = txBalance(selectedTx);
+                const balance = txBalance(selectedTx);
+                const { principal, interest, total, prepaid } = balance;
+                const period = interestPeriod(balance);
                 const months = interestMonths(selectedTx).toLocaleString('vi-VN');
                 const rate = Number(selectedTx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
                 const typeConfig = configs?.find(c => c.code === selectedTx.type);
@@ -1526,7 +1463,7 @@ export default function Transactions() {
                                 {isPaid ? <Check size={14} aria-hidden /> : <Clock size={14} aria-hidden />}
                                 {isPaid ? 'Đã trả' : 'Chưa trả'}{isPaid && selectedTx.closed_at && ` ${formatDate(selectedTx.closed_at)}`}
                             </p>
-                            <p className="mt-3 whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
+                            <p className="mt-3 text-2xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-4xl">{total.toLocaleString('vi-VN')} ₫</p>
                             <p className="mt-1.5 text-sm text-slate-500">{typeConfig ? typeConfig.name : selectedTx.type} · {formatDate(selectedTx.transaction_date)}</p>
                             {selectedTx.carried_from && <p className="mt-1 text-sm text-slate-500">Đồng bộ từ khoản {selectedTx.carried_from.split('/')[1]} năm {selectedTx.carried_from.split('/')[0]}</p>}
                         </div>
@@ -1535,7 +1472,7 @@ export default function Transactions() {
                             <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && !isPaid ? 'Gốc còn' : 'Gốc'}</dt><dd className="font-semibold text-slate-900">{principal.toLocaleString('vi-VN')}</dd></div>
                             <div className="flex justify-between gap-3"><dt className="text-slate-500">Lãi{!(prepaid.total > 0 && isPaid) && <strong className="font-bold text-slate-900"> {rate}% × {months} tháng</strong>}</dt><dd className="font-bold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
                             {prepaid.total > 0 && (
-                                <div className="flex justify-between gap-3 text-emerald-700"><dt>{isPaid ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}; ${interestPeriod(selectedTx.balance)})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
+                                <div className="flex justify-between gap-3 text-emerald-700"><dt>{isPaid ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}${period ? `; ${period}` : ''})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
                             )}
                         </dl>
 
@@ -1567,52 +1504,49 @@ export default function Transactions() {
                     </AppModal>
                 );
             })()}
-            {isImagePickerOpen && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[70] flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in zoom-in duration-300">
-                        <div className="p-8 text-center border-b border-slate-50 bg-slate-50/50">
-                            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Thêm ảnh giao dịch</h3>
-                            <p className="text-sm text-slate-500 mt-1 font-medium">Chọn phương thức để đính kèm hình ảnh</p>
+            <AppModal
+                isOpen={isImagePickerOpen}
+                onClose={() => setIsImagePickerOpen(false)}
+                title="Thêm ảnh giao dịch"
+                size="md"
+                z={70}
+                footer={(
+                    <Button onClick={() => setIsImagePickerOpen(false)} className="w-full">Đóng</Button>
+                )}
+            >
+                <p className="mb-4 text-sm font-medium text-slate-500">Chọn phương thức để đính kèm hình ảnh</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsImagePickerOpen(false);
+                            pickFromCamera();
+                        }}
+                        className="group flex flex-col items-center justify-center rounded-xl border-2 border-transparent bg-slate-50 p-6 transition-all hover:border-emerald-200 hover:bg-emerald-50 active:scale-95"
+                    >
+                        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-100 bg-white text-slate-400 shadow-sm transition-all duration-300 group-hover:text-emerald-500 group-hover:shadow-emerald-100">
+                            <Camera size={32} />
                         </div>
+                        <span className="text-sm font-bold text-slate-700 group-hover:text-emerald-700">Chụp ảnh</span>
+                        <span className="mt-1 text-[13px] font-bold text-slate-400">Camera</span>
+                    </button>
 
-                        <div className="p-5 sm:p-8 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setIsImagePickerOpen(false);
-                                    pickFromCamera();
-                                }}
-                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-xl border-2 border-transparent hover:border-emerald-200 hover:bg-emerald-50 transition-all active:scale-95"
-                            >
-                                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-emerald-500 shadow-sm group-hover:shadow-emerald-100 transition-all duration-300 mb-4 border border-slate-100">
-                                    <Camera size={32} />
-                                </div>
-                                <span className="text-sm font-bold text-slate-700 group-hover:text-emerald-700">Chụp ảnh</span>
-                                <span className="text-[13px] text-slate-400 mt-1  font-bold">Camera</span>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setIsImagePickerOpen(false);
-                                    pickFromFile();
-                                }}
-                                className="group flex flex-col items-center justify-center p-6 bg-slate-50 rounded-xl border-2 border-transparent hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95"
-                            >
-                                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-blue-500 shadow-sm group-hover:shadow-blue-100 transition-all duration-300 mb-4 border border-slate-100">
-                                    <ImageIcon size={32} />
-                                </div>
-                                <span className="text-sm font-bold text-slate-700 group-hover:text-blue-700">Tải lên</span>
-                                <span className="text-[13px] text-slate-400 mt-1  font-bold">Thư viện</span>
-                            </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsImagePickerOpen(false);
+                            pickFromFile();
+                        }}
+                        className="group flex flex-col items-center justify-center rounded-xl border-2 border-transparent bg-slate-50 p-6 transition-all hover:border-blue-200 hover:bg-blue-50 active:scale-95"
+                    >
+                        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-100 bg-white text-slate-400 shadow-sm transition-all duration-300 group-hover:text-blue-500 group-hover:shadow-blue-100">
+                            <ImageIcon size={32} />
                         </div>
-
-                        <div className="px-5 pb-5">
-                            <Button onClick={() => setIsImagePickerOpen(false)} className="w-full">Đóng</Button>
-                        </div>
-                    </div>
+                        <span className="text-sm font-bold text-slate-700 group-hover:text-blue-700">Tải lên</span>
+                        <span className="mt-1 text-[13px] font-bold text-slate-400">Thư viện</span>
+                    </button>
                 </div>
-            )}
+            </AppModal>
 
             {isImageDetailOpen && (
                 <ImageDetailModal
@@ -1651,31 +1585,44 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
     const [startPan, setStartPan] = useState({ x: 0, y: 0 });
+    const viewerRef = useRef(null);
+
+    useScrollLock(isOpen);
 
     const showLoading = isLoadingImage;
     const showError = !!error;
     const canShowImage = !!imageUrl && !showLoading && !showError;
 
-    // Reset pan when zooming out to 1 or changing image
-    useEffect(() => {
-        if (zoom <= 1) {
-            setPan({ x: 0, y: 0 });
-        }
-    }, [zoom]);
+    const applyZoom = useCallback((computeNext) => {
+        setZoom((prev) => {
+            const next = Math.min(5, Math.max(0.5, computeNext(prev)));
+            if (next <= 1) setPan({ x: 0, y: 0 });
+            return next;
+        });
+    }, []);
 
-    // Keyboard shortcuts
+    // Keyboard shortcuts + overlay stack integration
     useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const overlay = registerOverlay();
+
         const handleKeyDown = (e) => {
-            if (!isOpen) return;
+            if (!overlay.isTop()) return;
+
+            if (e.key === 'Tab' && viewerRef.current) {
+                trapFocus(viewerRef.current, e);
+                return;
+            }
 
             // Zoom with + / -
             if (e.key === '=' || e.key === '+') {
-                e.preventDefault(); // Prevent browser zoom
-                setZoom(z => Math.min(5, z + 0.5));
+                e.preventDefault();
+                applyZoom((z) => z + 0.5);
             }
             if (e.key === '-' || e.key === '_') {
                 e.preventDefault();
-                setZoom(z => Math.max(0.5, z - 0.5));
+                applyZoom((z) => z - 0.5);
             }
             // Reset with 0
             if (e.key === '0') {
@@ -1692,20 +1639,23 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
             if (e.key === 'ArrowRight') setPan(p => ({ ...p, x: p.x - STEP }));
 
             // Close with Esc
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose();
+            }
         };
 
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+            overlay.release();
+        };
+    }, [isOpen, onClose, applyZoom]);
 
     const handleWheel = (e) => {
-        // Ctrl + Wheel to zoom, or just Wheel if user prefers standard map-like zoom
-        // Standard behavior: Wheel up = Zoom in, Wheel down = Zoom out
         e.preventDefault();
         const delta = e.deltaY * -0.01;
-        const newZoom = Math.min(Math.max(0.5, zoom + delta), 5); // Limit zoom 0.5x to 5x
-        setZoom(newZoom);
+        applyZoom((z) => z + delta);
     };
 
     // Pan Handlers
@@ -1734,6 +1684,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
 
     return (
         <div
+            ref={viewerRef}
             className="fixed inset-0 bg-black/95 z-[70] flex flex-col animate-in fade-in duration-200"
             role="dialog" aria-modal="true" aria-label="Chi tiết ảnh"
             onMouseUp={handleMouseUp}
@@ -1743,7 +1694,7 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-4 text-white/90 z-10 bg-gradient-to-b from-black/50 to-transparent"
                 style={{ paddingTop: 'max(1rem, var(--safe-t))' }}>
                 <div className="flex items-center gap-4 pointer-events-auto">
-                    <button onClick={onClose} className="icon-btn text-white hover:bg-white/10" aria-label="Đóng">
+                    <button type="button" onClick={onClose} className="icon-btn text-white hover:bg-white/10" aria-label="Đóng">
                         <X size={24} />
                     </button>
                     <span className="font-medium text-base">Chi tiết ảnh</span>
@@ -1751,15 +1702,15 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
 
                 {/* Center Controls */}
                 <div className="flex items-center gap-3 bg-black/40 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10 pointer-events-auto shadow-xl">
-                    <button onClick={() => setZoom(z => Math.max(0.5, z - 0.5))} className="icon-btn text-white hover:bg-white/10" title="Thu nhỏ (-)">
+                    <button type="button" onClick={() => applyZoom((z) => z - 0.5)} className="icon-btn text-white hover:bg-white/10" title="Thu nhỏ (-)" aria-label="Thu nhỏ">
                         <ZoomOut size={20} />
                     </button>
                     <span className="text-sm font-mono w-12 text-center select-none">{Math.round(zoom * 100)}%</span>
-                    <button onClick={() => setZoom(z => Math.min(5, z + 0.5))} className="icon-btn text-white hover:bg-white/10" title="Phóng to (+)">
+                    <button type="button" onClick={() => applyZoom((z) => z + 0.5)} className="icon-btn text-white hover:bg-white/10" title="Phóng to (+)" aria-label="Phóng to">
                         <ZoomIn size={20} />
                     </button>
                     <div className="w-px h-6 bg-white/20 mx-2" />
-                    <button onClick={() => setRotation(r => r + 90)} className="icon-btn text-white hover:bg-white/10" title="Xoay">
+                    <button type="button" onClick={() => setRotation(r => r + 90)} className="icon-btn text-white hover:bg-white/10" title="Xoay" aria-label="Xoay ảnh">
                         <RotateCw size={20} />
                     </button>
                 </div>
