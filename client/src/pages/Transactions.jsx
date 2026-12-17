@@ -859,8 +859,8 @@ export default function Transactions() {
                     {/* Row 1: Title & Subtitle & Create Button */}
                     <div className="flex items-center gap-3">
                         <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Giao dịch</h1>
-                        <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden">Xuất PDF</Button>
-                        {isAdmin && <Button icon={RefreshCw} onClick={() => setIsCarryOverOpen(true)} title="Kéo khoản chưa trả của năm trước sang năm này">Đồng bộ</Button>}
+                        <Button icon={FileDown} loading={isBackingUp} onClick={() => triggerBatchExport()} className="max-lg:hidden" data-tour="tx-export">Xuất PDF</Button>
+                        {isAdmin && <Button icon={RefreshCw} data-tour="tx-carry-over" onClick={() => setIsCarryOverOpen(true)} title="Kéo khoản chưa trả của năm trước sang năm này">Đồng bộ</Button>}
                         <Button action="add" onClick={openCreate} aria-label="Thêm giao dịch" className="btn-fab" />
                     </div>
 
@@ -1251,6 +1251,7 @@ export default function Transactions() {
                                         return (
                                             <div
                                                 key={tx._id}
+                                                data-tour="tx-row"
                                                 role="button"
                                                 tabIndex={0}
                                                 onClick={() => setSelectedTxId(tx._id)}
@@ -1351,9 +1352,10 @@ export default function Transactions() {
                                                 onClick={() => setSelectedTxId(tx._id)}
                                                 onDoubleClick={() => handleEdit(tx)}
                                                 aria-selected={isSelected}
+                                                data-tour="tx-row"
                                             >
                                                 {isAdmin && (
-                                                    <td className="table-td !p-0" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                                                    <td className="table-td !p-0" data-tour="tx-select" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                                                         <label className="flex min-h-11 cursor-pointer items-center pl-4">
                                                             <input
                                                                 type="checkbox"

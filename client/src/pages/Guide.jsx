@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-    BookOpen,
+    ChevronDown,
     LayoutDashboard,
     Settings,
     Zap,
@@ -8,33 +9,47 @@ import {
     BarChart3,
     ShieldAlert,
     Image as ImageIcon,
-    Keyboard,
     MousePointerClick,
     CheckCircle2,
     AlertTriangle,
     Lightbulb,
+    PlayCircle,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import Button from '../components/Button';
+import { queueTour } from '../utils/tours';
 
 const toc = [
-    { id: 'bat-dau', label: 'Bắt đầu trên desktop' },
-    { id: 'dieu-huong', label: 'Thanh bên & điều hướng' },
-    { id: 'lai-suat', label: 'Cấu hình lãi suất' },
-    { id: 'giao-dich', label: 'Giao dịch & bảng' },
-    { id: 'chung-tu', label: 'Ảnh chứng từ' },
-    { id: 'khach-hang', label: 'Khách hàng & nợ' },
-    { id: 'bao-cao', label: 'Báo cáo' },
-    { id: 'phan-quyen', label: 'Phân quyền & PIN' },
+    { id: 'bat-dau', label: 'Bắt đầu', icon: LayoutDashboard, tone: 'bg-blue-50 text-blue-600', tour: 'app' },
+    { id: 'dieu-huong', label: 'Điều hướng', icon: MousePointerClick, tone: 'bg-slate-100 text-slate-600', tour: 'app' },
+    { id: 'lai-suat', label: 'Lãi suất', icon: Settings, tone: 'bg-emerald-50 text-emerald-600', tour: 'interest' },
+    { id: 'giao-dich', label: 'Giao dịch', icon: Zap, tone: 'bg-amber-50 text-amber-600', tour: 'transactions' },
+    { id: 'chung-tu', label: 'Ảnh chứng từ', icon: ImageIcon, tone: 'bg-violet-50 text-violet-600' },
+    { id: 'khach-hang', label: 'Khách hàng & công nợ', icon: Users, tone: 'bg-blue-50 text-blue-600', tour: 'customers' },
+    { id: 'bao-cao', label: 'Tổng quan & báo cáo', icon: BarChart3, tone: 'bg-amber-50 text-amber-600', tour: 'reports' },
+    { id: 'phan-quyen', label: 'Phân quyền & PIN', icon: ShieldAlert, tone: 'bg-rose-50 text-rose-600' },
 ];
 
-function Section({ id, title, children, className }) {
+/** Một chủ đề hướng dẫn dạng hàng xổ xuống; có tour thì kèm nút xem trực tiếp trên màn hình. */
+function Section({ id, children }) {
+    const navigate = useNavigate();
+    const { label, icon: Icon, tone, tour } = toc.find((t) => t.id === id);
     return (
-        <section id={id} className={clsx('guide-page__section', className)}>
-            <div className="guide-page__section-panel">
-                <h3 className="guide-page__section-title">{title}</h3>
-                <div className="guide-page__section-body">{children}</div>
+        <details id={id} className="guide-item group" open={id === toc[0].id}>
+            <summary className="guide-item__head">
+                <span className={clsx('guide-item__icon', tone)}><Icon size={18} aria-hidden /></span>
+                <span className="min-w-0 flex-1">{label}</span>
+                <ChevronDown size={18} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="guide-item__body">
+                {children}
+                {tour && (
+                    <Button icon={PlayCircle} compact onClick={() => navigate(queueTour(tour))}>
+                        Xem trực tiếp trên màn hình
+                    </Button>
+                )}
             </div>
-        </section>
+        </details>
     );
 }
 
@@ -67,253 +82,175 @@ function ProTip({ children }) {
 }
 
 export default function Guide() {
-    const [activeId, setActiveId] = useState(toc[0].id);
-
-    useEffect(() => {
-        const mq = window.matchMedia('(min-width: 1024px)');
-        const sectionEls = () => toc.map((t) => document.getElementById(t.id)).filter(Boolean);
-
-        let observer;
-
-        const bind = () => {
-            observer?.disconnect();
-            if (!mq.matches) {
-                setActiveId(toc[0].id);
-                return;
-            }
-            const nodes = sectionEls();
-            if (nodes.length === 0) return;
-
-            observer = new IntersectionObserver(
-                (entries) => {
-                    const visible = entries.filter((e) => e.isIntersecting);
-                    if (visible.length === 0) return;
-                    visible.sort((a, b) => a.target.getBoundingClientRect().top - b.target.getBoundingClientRect().top);
-                    setActiveId(visible[0].target.id);
-                },
-                { root: null, rootMargin: '-72px 0px -52% 0px', threshold: [0, 0.08, 0.2] }
-            );
-            nodes.forEach((el) => observer.observe(el));
-        };
-
-        bind();
-        mq.addEventListener('change', bind);
-        return () => {
-            mq.removeEventListener('change', bind);
-            observer?.disconnect();
-        };
-    }, []);
-
     return (
         <div className="guide-page animate-in fade-in duration-300">
-            <header className="guide-page__hero">
-                <div className="guide-page__hero-inner">
-                    <div className="guide-page__hero-icon" aria-hidden>
-                        <BookOpen size={28} strokeWidth={1.75} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <p className="guide-page__kicker">Tài liệu người dùng</p>
-                        <h2 className="section-title text-xl sm:text-2xl">Hướng dẫn sử dụng</h2>
-                        <p className="section-subtitle mt-2 max-w-3xl text-sm sm:text-[13px]">
-                            Thao tác tối ưu trên máy tính: chuột, bàn phím và bảng nhiều cột.
-                            <span className="hidden lg:inline"> Dùng mục lục bên trái để nhảy nhanh tới từng phần.</span>
-                        </p>
-                    </div>
-                </div>
-            </header>
-
-            <div className="guide-page__layout">
-                <nav aria-label="Mục lục hướng dẫn" className="guide-page__toc">
-                    <p className="guide-page__toc-label">
-                        <BookOpen size={14} className="text-slate-400" aria-hidden />
-                        Mục lục
+            <h2 className="section-title mb-4">Hướng dẫn</h2>
+            <div className="guide-page__list-group">
+                <Section id="bat-dau">
+                    <p>
+                        Thứ tự nên làm: chọn <strong>Năm làm việc</strong> → tạo gói <strong>Lãi suất</strong> → thêm{' '}
+                        <strong>Khách hàng</strong> → lập <strong>Giao dịch</strong> → thu tiền ở <strong>bảng nợ</strong> của
+                        khách → theo dõi ở <strong>Tổng quan</strong> và <strong>Báo cáo</strong>.
                     </p>
-                    <ul className="guide-page__toc-list">
-                        {toc.map((item) => (
-                            <li key={item.id}>
-                                <a
-                                    href={`#${item.id}`}
-                                    className={clsx(
-                                        'guide-page__toc-link',
-                                        activeId === item.id && 'guide-page__toc-link--active'
-                                    )}
-                                    aria-current={activeId === item.id ? 'location' : undefined}
-                                >
-                                    {item.label}
-                                </a>
-                            </li>
-                        ))}
+                    <ul className="guide-page__list">
+                        <Bullet variant="check">
+                            <strong>Năm làm việc</strong> chỉ lọc giao dịch. Khách hàng và các cấu hình (lãi suất, STK, thông
+                            báo, người dùng) dùng chung mọi năm.
+                        </Bullet>
+                        <Bullet variant="check">
+                            Chưa có hồ sơ khách thì <strong>tạo nhanh</strong> ngay trong form giao dịch: gõ tên rồi chọn
+                            "Tạo mới".
+                        </Bullet>
                     </ul>
-                    <p className="guide-page__toc-foot">
-                        Mẹo:{' '}
-                        <kbd className="guide-page__kbd">
-                            Ctrl
-                        </kbd>{' '}
-                        + nhấp liên kết để mở tab mới (tùy trình duyệt).
+                </Section>
+
+                <Section id="dieu-huong">
+                    <ul className="guide-page__list">
+                        <Bullet>
+                            <strong>Máy tính:</strong> menu bên trái dẫn tới mọi màn hình. Nút mũi tên cạnh logo thu menu về
+                            dạng icon để bảng rộng hơn.
+                        </Bullet>
+                        <Bullet>
+                            <strong>Điện thoại, máy tính bảng:</strong> thanh tab dưới đáy gồm Tổng quan, Giao dịch, Khách
+                            hàng, Báo cáo và Cài đặt. Các trang còn lại (lãi suất, năm làm việc, người dùng, sao lưu, hướng
+                            dẫn) nằm trong <strong>Cài đặt</strong>.
+                        </Bullet>
+                        <Bullet variant="tip">
+                            App điện thoại tải giao diện từ web, nên bản cập nhật tự có khi mở lại app, không cần cài lại.
+                        </Bullet>
+                    </ul>
+                </Section>
+
+                <Section id="lai-suat">
+                    <p>
+                        Mỗi gói lãi có <strong>Mã</strong> (duy nhất, tự viết hoa), <strong>Lãi tháng (%)</strong>,{' '}
+                        <strong>Tên hiển thị</strong> và ghi chú. Khi lập giao dịch bạn chọn một gói trong danh sách.
                     </p>
-                </nav>
+                    <ul className="guide-page__list">
+                        <Bullet>
+                            Mã nên viết liền, không dấu, ví dụ <code className="guide-page__code">TIEN_MAT</code>,{' '}
+                            <code className="guide-page__code">THANH_LY</code>.
+                        </Bullet>
+                        <Bullet>
+                            Lãi suất đi theo gói, không sửa riêng từng giao dịch. Cần mức khác thì tạo thêm gói.
+                        </Bullet>
+                        <Bullet variant="warn">Chỉ quản trị mới xóa được gói lãi, và phải nhập PIN.</Bullet>
+                    </ul>
+                    <ProTip>
+                        <strong>Mẹo:</strong> đặt tên gói theo cách gọi quen ("Tiền mặt", "Thanh lý") để nhân viên chọn
+                        đúng.
+                    </ProTip>
+                </Section>
 
-                <article className="guide-page__article">
-                    <Section id="bat-dau" title={<><LayoutDashboard size={20} className="text-blue-600" aria-hidden /> Bắt đầu trên desktop</>}>
-                        <p>
-                            FastAccounting trên máy tính tận dụng <strong>sidebar cố định</strong>,{' '}
-                            <strong>bảng nhiều cột</strong> và thao tác nhanh bằng chuột. Luồng gợi ý: đăng nhập → kiểm tra{' '}
-                            <strong>Cấu hình lãi suất</strong> → nhập <strong>Giao dịch</strong> → theo dõi{' '}
-                            <strong>Khách hàng</strong> / <strong>Báo cáo</strong>.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet variant="check">
-                                Có thể <strong>tạo khách hàng nhanh</strong> ngay trong form giao dịch nếu chưa có hồ sơ.
-                            </Bullet>
-                            <Bullet variant="check">
-                                Nên cấu hình sẵn các gói lãi (mã + tên dễ hiểu) để chọn một cú click khi lập phiếu.
-                            </Bullet>
-                            <Bullet variant="tip">
-                                Giữ cửa sổ trình duyệt đủ rộng để bảng giao dịch hiển thị đủ cột gốc / lãi / tổng.
-                            </Bullet>
-                        </ul>
-                    </Section>
+                <Section id="giao-dich">
+                    <ul className="guide-page__list">
+                        <Bullet variant="check">
+                            Bấm <strong>+</strong> để lập phiếu. Nội dung nhiều mặt hàng thì mỗi dòng bắt đầu bằng dấu{' '}
+                            <code className="guide-page__code">-</code> để hiện thành từng dòng riêng.
+                        </Bullet>
+                        <Bullet variant="check">
+                            Tìm khách theo tên, số điện thoại hoặc địa chỉ (phím mũi tên và Enter để chọn nhanh). Lọc theo{' '}
+                            <strong>thời gian</strong> và <strong>trạng thái</strong>.
+                        </Bullet>
+                        <Bullet>
+                            <strong>Tô màu</strong> các dòng cần chú ý; nút <strong>Cột</strong> chọn cột muốn hiện.
+                        </Bullet>
+                        <Bullet>
+                            Bấm một lần vào giao dịch để xem chi tiết; trên máy tính bấm đúp để mở form sửa.
+                        </Bullet>
+                        <Bullet>
+                            Trong form sửa, chọn <strong>Chưa trả / Đã trả</strong> rồi bấm <strong>Lưu giao dịch</strong>. Chọn
+                            Đã trả thì nhập thêm ngày trả.
+                        </Bullet>
+                        <Bullet>
+                            <strong>Số dòng/trang</strong> chọn sẵn 10, 25, 50, 100 hoặc "Nhập số…" để gõ số tùy ý (tối đa 500).
+                        </Bullet>
+                        <Bullet variant="tip">
+                            Quản trị: tích nhiều dòng để xóa cùng lúc; nút <strong>Đồng bộ</strong> kéo các khoản chưa trả
+                            của năm trước sang năm đang chọn. Trên máy tính có nút <strong>Xuất PDF</strong>.
+                        </Bullet>
+                    </ul>
+                </Section>
 
-                    <Section id="dieu-huong" title={<><MousePointerClick size={20} className="text-slate-600" aria-hidden /> Thanh bên & điều hướng</>}>
-                        <p>
-                            Menu trái dẫn tới từng module. Trên desktop bạn có thể <strong>thu gọn sidebar</strong> (nút mũi
-                            tên) để tăng diện tích bảng — nhãn menu chuyển sang chế độ icon khi thu gọn.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet>
-                                Mục đang mở được tô sáng; dùng <strong>phím Tab</strong> để di chuyển focus an toàn hơn khi
-                                nhập liệu dài.
-                            </Bullet>
-                            <Bullet>
-                                Liên kết <strong>“Bỏ qua, tới nội dung chính”</strong> (đầu trang) hỗ trợ đọc màn hình / nhảy
-                                nhanh vào vùng làm việc.
-                            </Bullet>
-                        </ul>
-                    </Section>
+                <Section id="chung-tu">
+                    <p>
+                        Mỗi giao dịch đính kèm được <strong>một ảnh chứng từ</strong> (hóa đơn, biên lai), chụp bằng camera
+                        hoặc chọn file, ngay khi tạo hoặc khi sửa.
+                    </p>
+                    <ul className="guide-page__list">
+                        <Bullet variant="check">
+                            Khi xem ảnh: phóng to, thu nhỏ bằng nút, con lăn chuột hoặc phím <code className="guide-page__code">+</code>{' '}
+                            <code className="guide-page__code">-</code>, <code className="guide-page__code">0</code> để về ban
+                            đầu; xoay ảnh; kéo để di chuyển khi đã phóng to.
+                        </Bullet>
+                        <Bullet>Từ màn xem ảnh có thể tải ảnh xuống, đổi ảnh khác hoặc xóa ảnh.</Bullet>
+                    </ul>
+                </Section>
 
-                    <Section id="lai-suat" title={<><Settings size={20} className="text-slate-600" aria-hidden /> Cấu hình lãi suất</>}>
-                        <p>
-                            Đây là bước nền: mỗi gói lãi có <strong>mã (code)</strong> dùng nội bộ và <strong>tên hiển thị</strong>{' '}
-                            cho người nhập liệu.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet>
-                                Code nên viết liền, không dấu, ví dụ{' '}
-                                <code className="guide-page__code">VAY_NGAN</code>,{' '}
-                                <code className="guide-page__code">KHONG_LAI</code>.
-                            </Bullet>
-                            <Bullet>
-                                Lãi suất mặc định của gói có thể được điều chỉnh khi nhập từng giao dịch nếu cần ghi đè.
-                            </Bullet>
-                        </ul>
-                        <ProTip>
-                            <strong>Mẹo:</strong> đặt tên gói theo ngữ cảnh kinh doanh (“Vay 10 ngày”, “Nóng 2%/tháng”) để
-                            nhân viên chọn đúng trong danh sách dropdown.
-                        </ProTip>
-                    </Section>
+                <Section id="khach-hang">
+                    <p>
+                        Danh sách khách cho thấy tổng phải thu và lọc được <strong>Còn nợ / Đã tất toán</strong>. Bấm tên
+                        khách để mở <strong>bảng nợ</strong>.
+                    </p>
+                    <ul className="guide-page__list">
+                        <Bullet variant="check">
+                            Trên bảng nợ: gọi, nhắn Zalo, tạo <strong>mã QR</strong> chuyển khoản (cần Cấu hình STK), xem{' '}
+                            <strong>phiếu nợ</strong>, tải PDF / PNG / JPG, xem tất cả giao dịch.
+                        </Bullet>
+                        <Bullet variant="check">
+                            <strong>Trả một phần:</strong> trừ lãi trước rồi tới gốc, khoản cũ nhất trước. Mỗi lần trả được ghi
+                            vào nhật ký trả tiền.
+                        </Bullet>
+                        <Bullet variant="check">
+                            <strong>Tất toán:</strong> đóng mọi khoản còn mở của khách trong năm đang chọn.
+                        </Bullet>
+                        <Bullet variant="warn">
+                            <strong>Xóa khách hàng</strong> xóa luôn mọi giao dịch và nhật ký trả của khách đó. Chỉ quản trị
+                            làm được, và phải nhập PIN.
+                        </Bullet>
+                    </ul>
+                </Section>
 
-                    <Section id="giao-dich" title={<><Zap size={20} className="text-emerald-600" aria-hidden /> Giao dịch & bảng</>}>
-                        <p>
-                            Trang <strong>Giao dịch</strong> trên desktop dùng <strong>bảng</strong> với các cột ngày, khách,
-                            loại & lãi, nội dung, tiền gốc, tiền lãi, tổng. Dùng <strong>bộ lọc ngày</strong> và{' '}
-                            <strong>ô tìm / chọn khách</strong> phía trên để thu hẹp danh sách.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet variant="check">
-                                <strong>Nhấp một lần</strong> vào giao dịch để xem chi tiết, <strong>nhấp đúp</strong> vào dòng trên
-                                bảng desktop để mở form sửa.
-                            </Bullet>
-                            <Bullet variant="check">
-                                Đổi trạng thái bằng nút gạt <strong>Chưa trả / Đã trả</strong> trong form sửa, rồi bấm{' '}
-                                <strong>Lưu giao dịch</strong>.
-                            </Bullet>
-                            <Bullet variant="tip">
-                                Nội dung có nhiều dấu <code className="guide-page__code">-</code> có thể được hiển thị tách
-                                dòng để dễ đọc trên bảng.
-                            </Bullet>
-                            <Bullet>
-                                Khi đánh dấu <strong>đã thanh toán</strong>, hệ thống ghi nhận thời điểm đóng phù hợp cấu hình
-                                của bạn.
-                            </Bullet>
-                        </ul>
-                        <div className="guide-page__keyboard-hint">
-                            <Keyboard size={16} className="shrink-0 text-slate-400" aria-hidden />
-                            <span>
-                                Trong các ô combobox khách hàng, dùng phím mũi tên và Enter để chọn nhanh không cần chuột.
-                            </span>
+                <Section id="bao-cao">
+                    <ul className="guide-page__list">
+                        <Bullet>
+                            <strong>Tổng quan:</strong> số liệu nhanh của năm, công nợ theo khách và giao dịch gần đây.
+                        </Bullet>
+                        <Bullet>
+                            <strong>Báo cáo:</strong> tổng còn nợ, đã thu, tỷ lệ thu hồi, phần nợ của 3 khách lớn nhất, và
+                            biểu đồ top 10 khách theo nợ, theo gốc và lãi.
+                        </Bullet>
+                        <Bullet variant="tip">Muốn đối soát chi tiết, dùng bộ lọc ngày ở trang Giao dịch.</Bullet>
+                    </ul>
+                </Section>
+
+                <Section id="phan-quyen">
+                    <p>Có hai vai trò. Thao tác xóa luôn yêu cầu <strong>mã PIN quản trị</strong>.</p>
+                    <div className="guide-page__role-grid">
+                        <div className="guide-page__role-card guide-page__role-card--sale">
+                            <p className="guide-page__role-title text-slate-900">Nhân viên bán hàng (SALE)</p>
+                            <ul className="guide-page__role-list">
+                                <li>• Xem danh sách, tổng quan, báo cáo</li>
+                                <li>• Tạo / sửa giao dịch, khách hàng, gói lãi</li>
+                                <li>• Ghi trả một phần, tất toán</li>
+                                <li className="guide-page__role-muted">• Không xóa, không đồng bộ năm, không hủy lần trả</li>
+                                <li className="guide-page__role-muted">• Không quản lý người dùng, sao lưu, STK, thông báo</li>
+                            </ul>
                         </div>
-                    </Section>
-
-                    <Section id="chung-tu" title={<><ImageIcon size={20} className="text-slate-600" aria-hidden /> Ảnh chứng từ</>}>
-                        <p>
-                            Ở chế độ sửa giao dịch, bạn có thể đính kèm <strong>một ảnh chứng từ</strong> (hóa đơn, biên
-                            lai…). Trên desktop, vùng xem ảnh thường hỗ trợ phóng to, thu nhỏ và xoay để đọc rõ chi tiết.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet variant="check">
-                                Thử dùng <strong>con lăn chuột</strong> hoặc phím tắt phóng to trong viewer (nếu có).
-                            </Bullet>
-                            <Bullet>Kéo để di chuyển vùng nhìn khi ảnh đã phóng to.</Bullet>
-                        </ul>
-                    </Section>
-
-                    <Section id="khach-hang" title={<><Users size={20} className="text-blue-600" aria-hidden /> Khách hàng & công nợ</>}>
-                        <p>
-                            Danh sách khách hàng dẫn tới chi tiết công nợ và lịch sử giao dịch. Trên màn hình lớn, bạn xem được
-                            nhiều thông tin cùng lúc, lọc theo thời gian dễ hơn.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet variant="warn">
-                                <strong>Xóa khách hàng</strong> có thể xóa luôn toàn bộ giao dịch liên quan — chỉ tài khoản có
-                                quyền mới thực hiện được, và thường cần xác nhận / PIN.
-                            </Bullet>
-                        </ul>
-                    </Section>
-
-                    <Section id="bao-cao" title={<><BarChart3 size={20} className="text-amber-600" aria-hidden /> Báo cáo</>}>
-                        <p>
-                            Báo cáo tổng hợp giúp theo dõi giải ngân, lãi và dòng tiền. Trên desktop, bảng số liệu và biểu đồ
-                            (nếu có) hiển thị rộng rãi hơn.
-                        </p>
-                        <ul className="guide-page__list">
-                            <Bullet>
-                                Dùng ô <strong>tìm kiếm</strong> trong báo cáo để lọc theo tên khách khi danh sách dài.
-                            </Bullet>
-                            <Bullet variant="tip">
-                                Kết hợp báo cáo với bộ lọc ngày ở trang giao dịch khi cần đối soát chi tiết.
-                            </Bullet>
-                        </ul>
-                    </Section>
-
-                    <Section id="phan-quyen" title={<><ShieldAlert size={20} className="text-rose-600" aria-hidden /> Phân quyền & PIN</>}>
-                        <p>
-                            Hệ thống phân quyền theo vai trò. Một số thao tác nhạy cảm yêu cầu{' '}
-                            <strong>mã PIN quản trị</strong>.
-                        </p>
-                        <div className="guide-page__role-grid">
-                            <div className="guide-page__role-card guide-page__role-card--sale">
-                                <p className="guide-page__role-title text-slate-900">Nhân viên (SALE)</p>
-                                <ul className="guide-page__role-list">
-                                    <li>• Xem danh sách, báo cáo</li>
-                                    <li>• Tạo / sửa giao dịch, khách hàng, cấu hình lãi</li>
-                                    <li className="guide-page__role-muted">• Không xóa dữ liệu / không quản lý user</li>
-                                </ul>
-                            </div>
-                            <div className="guide-page__role-card guide-page__role-card--admin">
-                                <p className="guide-page__role-title text-ink">Quản trị (ADMIN)</p>
-                                <ul className="guide-page__role-list text-ink">
-                                    <li>• Toàn quyền thao tác</li>
-                                    <li>• Quản lý tài khoản, sao lưu / phục hồi</li>
-                                    <li>• Xóa giao dịch, khách — kèm PIN khi có yêu cầu</li>
-                                    <li>• Cập nhật trang Thông tin hệ thống</li>
-                                </ul>
-                            </div>
+                        <div className="guide-page__role-card guide-page__role-card--admin">
+                            <p className="guide-page__role-title text-ink">Quản trị viên (ADMIN)</p>
+                            <ul className="guide-page__role-list text-ink">
+                                <li>• Toàn quyền thao tác</li>
+                                <li>• Xóa giao dịch, khách, gói lãi (kèm PIN)</li>
+                                <li>• Đồng bộ sang năm mới, hủy lần trả</li>
+                                <li>• Người dùng, sao lưu, STK, thông báo, trang Thông tin</li>
+                            </ul>
                         </div>
-                        <ProTip>
-                            <strong>Lưu ý:</strong> không chia sẻ PIN quản trị; đổi PIN định kỳ nếu có nhân viên nghỉ việc.
-                        </ProTip>
-                    </Section>
-                </article>
+                    </div>
+                    <ProTip>
+                        <strong>Lưu ý:</strong> không chia sẻ PIN quản trị; đổi PIN khi có nhân viên nghỉ việc.
+                    </ProTip>
+                </Section>
             </div>
         </div>
     );

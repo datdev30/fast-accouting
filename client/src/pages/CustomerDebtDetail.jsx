@@ -387,7 +387,7 @@ const CustomerDebtDetail = () => {
                             className="shrink-0"
                         />
                     </div>
-                    <div className={clsx('grid gap-2 lg:flex', phone ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4')}>
+                    <div data-tour="debt-tiles" className={clsx('grid gap-2 lg:flex', phone ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4')}>
                         {[
                             ...(phone ? [
                                 { label: 'Gọi', icon: Phone, tone: 'text-emerald-600', href: `tel:${phone}` },
@@ -437,6 +437,7 @@ const CustomerDebtDetail = () => {
                     )}
                     {hasOpenTx && (
                         <div
+                            data-tour="debt-pay"
                             className="fixed inset-x-3 z-30 mx-auto grid max-w-xl grid-cols-2 gap-2 rounded-full border border-slate-200 bg-white p-1.5 shadow-lift lg:static lg:mx-0 lg:flex lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
                             style={{ bottom: 'var(--tabbar-h)' }}
                         >
