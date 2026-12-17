@@ -1,5 +1,6 @@
 import useScrollLock from '../hooks/useScrollLock';
 import React, { useState, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { getTransactions, getCustomers, getInterestConfigs, getCustomer, downloadAllTransactionsPdf, downloadDebtReportPdf, getBankAccountConfig, getPayments, generateVietQRUrl } from '../services/api';
@@ -8,12 +9,14 @@ import { useReactToPrint } from 'react-to-print';
 import PrintableReport from '../components/PrintableReport';
 import PrintableAllTransactions from '../components/PrintableAllTransactions';
 import PrintPreviewFrame from '../components/PrintPreviewFrame';
+import DownloadMenu from '../components/DownloadMenu';
 import { ArrowLeft, Printer, X, FileText, Download, Loader2, QrCode, Phone, MessageCircle, CheckCheck, HandCoins } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import DebtHistoryList from '../components/DebtHistoryList';
 import { todayYmd } from '../utils/dateUtils';
 import { readMoney } from '../utils/numberToWords';
 import { isNativeApp, saveFile } from '../utils/saveFile';
+import { nodeToImage } from '../utils/nodeToImage';
 import { clsx } from 'clsx';
 import DateInput from '../components/DateInput';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -27,6 +30,8 @@ import Button from '../components/Button';
 import PartialPaymentModal from '../components/PartialPaymentModal';
 import PaymentLog from '../components/PaymentLog';
 import { txBalance } from '../utils/txBalance';
+
+const TILE_CLASS = 'flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]';
 
 const CustomerDebtDetail = () => {
     const { id } = useParams();
@@ -54,6 +59,8 @@ const CustomerDebtDetail = () => {
     const printAllTransactionsRef = useRef();
     const [downloadAllTransactionsPdfLoading, setDownloadAllTransactionsPdfLoading] = useState(false);
     const [downloadPdfLoading, setDownloadPdfLoading] = useState(false);
+    const [imageLoading, setImageLoading] = useState(false);
+    const [offscreenReport, setOffscreenReport] = useState(false);
 
     const [showQRModal, setShowQRModal] = useState(false);
     useScrollLock(showPreview || showAllTransactionsPreview || bulkPayOpen || showQRModal);
@@ -70,13 +77,16 @@ const CustomerDebtDetail = () => {
         documentTitle: `Tat_ca_giao_dich_${id}`,
     });
 
+    /** Tên file tải về: mã khách hàng và ngày tải, ví dụ KH001_17122026.pdf. */
+    const downloadName = (ext) => `${customer.id || id}_${todayYmd().split('-').reverse().join('')}.${ext}`;
+
     const handleDownloadAllTransactionsPdf = async () => {
         // Prevent multiple simultaneous downloads
         if (downloadAllTransactionsPdfLoading) return;
         
         setDownloadAllTransactionsPdfLoading(true);
         try {
-            const { blob, filename } = await downloadAllTransactionsPdf(id, startDate || undefined, endDate || undefined);
+            const { blob } = await downloadAllTransactionsPdf(id, startDate || undefined, endDate || undefined);
             
             // Validate blob
             if (!blob || !(blob instanceof Blob)) {
@@ -88,7 +98,7 @@ const CustomerDebtDetail = () => {
                 throw new Error('File PDF rỗng');
             }
             
-            await saveFile(blob, filename);
+            await saveFile(blob, downloadName('pdf'));
             
             showToast('Thành công', 'File PDF đã được tải xuống', 'success');
         } catch (e) {
@@ -200,7 +210,7 @@ const CustomerDebtDetail = () => {
         
         setDownloadPdfLoading(true);
         try {
-            const { blob, filename } = await downloadDebtReportPdf(id, startDate || undefined, endDate || undefined);
+            const { blob } = await downloadDebtReportPdf(id, startDate || undefined, endDate || undefined);
             
             if (!blob || !(blob instanceof Blob)) {
                 throw new Error('Dữ liệu PDF không hợp lệ');
@@ -210,7 +220,7 @@ const CustomerDebtDetail = () => {
                 throw new Error('File PDF rỗng');
             }
             
-            await saveFile(blob, filename);
+            await saveFile(blob, downloadName('pdf'));
             
             showToast('Thành công', 'File PDF đã được tải xuống', 'success');
         } catch (e) {
@@ -219,6 +229,28 @@ const CustomerDebtDetail = () => {
         } finally {
             setDownloadPdfLoading(false);
         }
+    };
+
+    /** Lưu bản xem trước thành một ảnh liền. */
+    const handleDownloadImage = async (ref, type) => {
+        setImageLoading(true);
+        try {
+            await saveFile(await nodeToImage(ref.current, type), downloadName(type === 'jpeg' ? 'jpg' : type));
+            showToast('Thành công', 'Ảnh đã được tải xuống', 'success');
+        } catch (e) {
+            console.error('Download image error:', e);
+            showToast('Lỗi', 'Không tạo được ảnh. Thử lại hoặc tải PDF.', 'error');
+        } finally {
+            setImageLoading(false);
+        }
+    };
+
+    /** Tải phiếu nợ từ ngoài trang; ảnh cần phiếu có trên trang nên dựng tạm ngoài màn hình. */
+    const handleDownloadReport = async (type) => {
+        if (type === 'pdf') return handleDownloadPdf();
+        flushSync(() => setOffscreenReport(true));
+        await handleDownloadImage(printRef, type);
+        setOffscreenReport(false);
     };
 
     const handleBulkPay = (e) => {
@@ -332,16 +364,19 @@ const CustomerDebtDetail = () => {
                             ] : []),
                             { label: 'Mã QR', icon: QrCode, tone: 'text-teal-600', onClick: handleGenerateQR, disabled: isGeneratingQR || totalDebtAmount === 0 || isLoadingBankConfig },
                             { label: 'Phiếu nợ', icon: Printer, tone: 'text-blue-600', onClick: () => setShowPreview(true) },
-                            { label: 'Tải PDF', icon: downloadPdfLoading ? Loader2 : Download, tone: 'text-slate-600', onClick: handleDownloadPdf, disabled: downloadPdfLoading },
+                            { label: 'Tải xuống', download: true },
                             { label: 'Tất cả GD', icon: FileText, tone: 'text-slate-600', onClick: () => setShowAllTransactionsPreview(true) },
-                        ].map(({ label, icon: Icon, tone, ...props }) => {
+                        ].map(({ label, icon: Icon, tone, download, ...props }) => {
+                            if (download) {
+                                return <DownloadMenu key={label} tileClassName={TILE_CLASS} loading={downloadPdfLoading || imageLoading} onSelect={handleDownloadReport} />;
+                            }
                             const Tile = props.href ? 'a' : 'button';
                             return (
                                 <Tile
                                     key={label}
                                     {...(!props.href && { type: 'button' })}
                                     {...props}
-                                    className="flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]"
+                                    className={TILE_CLASS}
                                 >
                                     <Icon size={20} className={clsx(tone, Icon === Loader2 && 'animate-spin')} />
                                     {label}
@@ -459,6 +494,21 @@ const CustomerDebtDetail = () => {
 
 
             {/* Print Preview Modal - Unchanged content logic, updated modal UI */}
+            {offscreenReport && (
+                <div className="print-preview-frame" style={{ position: 'fixed', left: -9999, top: 0 }} inert>
+                    <div className="print-preview-frame__scale" style={{ position: 'static', transform: 'none' }}>
+                        <PrintableReport
+                            ref={printRef}
+                            customer={customer}
+                            payments={payments}
+                            groupedTransactions={groupedTransactions}
+                            totalPrincipal={remainingPrincipal}
+                            totalInterest={remainingInterest}
+                        />
+                    </div>
+                </div>
+            )}
+
             {showPreview && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200 print:hidden">
                     <div className="bg-slate-100 w-full max-w-5xl h-[90vh] rounded-2xl flex flex-col shadow-2xl relative overflow-hidden">
@@ -469,7 +519,11 @@ const CustomerDebtDetail = () => {
                                 <span className="truncate">Xem trước bản in</span>
                             </h3>
                             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                <Button look="primary" icon={Printer} compact aria-label="In ngay" onClick={() => (isNativeApp() ? handleDownloadPdf() : handlePrint())} loading={downloadPdfLoading}>In ngay</Button>
+                                <DownloadMenu
+                                    loading={downloadPdfLoading || imageLoading}
+                                    onSelect={(type) => (type === 'pdf' ? handleDownloadPdf() : handleDownloadImage(printRef, type))}
+                                />
+                                <Button look="primary" icon={Printer} compact aria-label="In ngay" onClick={() => (isNativeApp() ? handleDownloadPdf() : handlePrint())} disabled={downloadPdfLoading}>In ngay</Button>
                                 <button
                                     onClick={() => setShowPreview(false)}
                                     className="icon-btn"
@@ -506,7 +560,10 @@ const CustomerDebtDetail = () => {
                                 <span className="truncate">Xem trước tất cả giao dịch</span>
                             </h3>
                             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                <Button icon={Download} compact aria-label="Tải xuống" onClick={handleDownloadAllTransactionsPdf} loading={downloadAllTransactionsPdfLoading}>Tải xuống</Button>
+                                <DownloadMenu
+                                    loading={downloadAllTransactionsPdfLoading || imageLoading}
+                                    onSelect={(type) => (type === 'pdf' ? handleDownloadAllTransactionsPdf() : handleDownloadImage(printAllTransactionsRef, type))}
+                                />
                                 <Button look="primary" icon={Printer} compact aria-label="In ngay" onClick={() => (isNativeApp() ? handleDownloadAllTransactionsPdf() : handlePrintAllTransactions())} disabled={downloadAllTransactionsPdfLoading}>In ngay</Button>
                                 <button
                                     onClick={() => setShowAllTransactionsPreview(false)}
