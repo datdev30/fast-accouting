@@ -725,22 +725,6 @@ export default function Transactions() {
         };
     }, [txImageUrl]);
 
-    const handleStatusToggle = useCallback((e, tx) => {
-        e.stopPropagation(); // Prevent row click
-        const newStatus = tx.status === 'OPEN' ? 'PAID' : 'OPEN';
-
-        // Giao dịch ghi ngày tương lai thì ngày trả là chính ngày đó
-        const paidDay = [String(tx.transaction_date ?? '').slice(0, 10), todayYmd()].sort().at(-1);
-
-        updateMutation.mutate({
-            id: tx._id,
-            data: {
-                status: newStatus,
-                closed_at: newStatus === 'PAID' ? paidDay : null
-            }
-        });
-    }, [updateMutation]);
-
     // Delete Logic
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const deleteMutation = useMutation({
@@ -1312,16 +1296,7 @@ export default function Transactions() {
                                                                 </p>
                                                             )}
                                                         </div>
-                                                        {isVisible('status') && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => handleStatusToggle(e, tx)}
-                                                                aria-label={`Đổi trạng thái: hiện đang ${isPaid ? 'đã trả' : 'mở'}`}
-                                                                className="tap-expand"
-                                                            >
-                                                                <TxStatusBadge paid={isPaid} />
-                                                            </button>
-                                                        )}
+                                                        {isVisible('status') && <TxStatusBadge paid={isPaid} />}
                                                     </div>
                                                 )}
                                                 {isVisible('content') && tx.content?.trim() && (
@@ -1486,11 +1461,6 @@ export default function Transactions() {
                         footer={
                             <div className="modal-actions">
                                 <Button action="edit" onClick={() => { closeDetail(); handleEdit(selectedTx); }} />
-                                {!isPaid && (
-                                    <Button look="primary" icon={Check} onClick={(e) => handleStatusToggle(e, selectedTx)} loading={updateMutation.isPending}>
-                                        Đánh dấu đã trả
-                                    </Button>
-                                )}
                             </div>
                         }
                     >
