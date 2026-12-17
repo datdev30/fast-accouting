@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, StickyNote } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -71,9 +71,14 @@ export default function PaymentLog({ customerId }) {
                                         <span className={clsx('block font-semibold tabular-nums', p.voided_at ? 'text-slate-500 line-through' : 'text-slate-900')}>{payDay(p)}</span>
                                         <span className="block break-words text-[13px] text-slate-600">
                                             {p.voided_at ? `Đã hủy ${formatDate(p.voided_at)}${p.voided_by ? ` bởi ${p.voided_by}` : ''}` : `Lãi ${money(p.interest_paid)} · Gốc ${money(p.principal_paid)}`}
-                                            {p.note && ` · ${p.note}`}
                                             {p.revisions?.length > 0 && ` · tính lại ${formatDate(p.revisions.at(-1).replaced_at)}`}
                                         </span>
+                                        {p.note && (
+                                            <span className="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-[13px] text-amber-900">
+                                                <StickyNote size={14} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                                                <span className="min-w-0 break-words"><span className="sr-only">Ghi chú: </span>{p.note}</span>
+                                            </span>
+                                        )}
                                     </span>
                                     <span className={clsx('shrink-0 font-bold tabular-nums', p.voided_at ? 'text-slate-500 line-through' : 'text-emerald-700')}>{money(p.amount)} ₫</span>
                                     <ChevronDown size={18} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
