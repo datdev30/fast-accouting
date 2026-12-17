@@ -129,43 +129,22 @@ export const handleEscapeKey = (callback) => {
     };
 };
 
+let scrollLocks = 0;
+
 /**
- * Khóa scroll nền khi mở modal.
- *
- * `body` đã là overflow:hidden từ index.css nên set lại nó là no-op —
- * scroller thật là #app-scroll trong Layout. Khóa đúng phần tử đó,
- * và vẫn khóa body để phòng trường hợp document tự cuộn.
- *
- * @returns {Function} Cleanup function to restore scroll
+ * Khóa cuộn nền khi mở modal, trả về hàm mở khóa.
+ * Đếm số modal đang khóa để nhiều modal đóng cùng lúc, theo thứ tự nào cũng mở khóa đúng.
  */
 export const preventBodyScroll = () => {
-    const scroller = document.getElementById('app-scroll');
-
-    const original = {
-        bodyOverflow: document.body.style.overflow,
-        bodyPaddingRight: document.body.style.paddingRight,
-        scrollerOverflow: scroller ? scroller.style.overflow : null,
-    };
-
-    // Get scrollbar width
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-
-    // Prevent scroll and compensate for scrollbar
-    document.body.style.overflow = 'hidden';
-    if (scrollbarWidth > 0) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
-    if (scroller) {
-        scroller.style.overflow = 'hidden';
-    }
+    let released = false;
+    scrollLocks += 1;
+    document.body.classList.add('scroll-locked');
 
     return () => {
-        document.body.style.overflow = original.bodyOverflow;
-        document.body.style.paddingRight = original.bodyPaddingRight;
-        if (scroller) {
-            scroller.style.overflow = original.scrollerOverflow;
-        }
+        if (released) return;
+        released = true;
+        scrollLocks -= 1;
+        if (scrollLocks === 0) document.body.classList.remove('scroll-locked');
     };
 };
 

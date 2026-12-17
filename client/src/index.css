@@ -167,6 +167,11 @@ body,
   background-color: var(--color-canvas);
 }
 
+/* Nền đứng yên khi có modal, xem preventBodyScroll */
+.scroll-locked #app-scroll {
+  overflow: hidden;
+}
+
 @media print {
 
   html,

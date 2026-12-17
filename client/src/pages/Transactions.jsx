@@ -1673,16 +1673,6 @@ function ImageDetailModal({ isOpen, imageUrl, onClose, onDelete, onUpdate, isDel
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen, onClose]);
 
-    // Prevent scrolling when modal is open
-    useEffect(() => {
-        if (isOpen) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = 'unset';
-        }
-        return () => { document.body.style.overflow = 'unset'; };
-    }, [isOpen]);
-
     const handleWheel = (e) => {
         // Ctrl + Wheel to zoom, or just Wheel if user prefers standard map-like zoom
         // Standard behavior: Wheel up = Zoom in, Wheel down = Zoom out
