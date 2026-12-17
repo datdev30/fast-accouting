@@ -29,6 +29,7 @@ import { ErrorStates } from '../components/ErrorState';
 import Button from '../components/Button';
 import PartialPaymentModal from '../components/PartialPaymentModal';
 import PaymentLog from '../components/PaymentLog';
+import PinInput, { PIN_LENGTH } from '../components/PinInput';
 import { txBalance } from '../utils/txBalance';
 
 const TILE_CLASS = 'flex min-h-[calc(var(--tap-min)+16px)]! min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-1 text-[length:calc(var(--btn-fs)-2px)] font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 lg:min-h-[var(--tap-min)]! lg:flex-row lg:gap-2 lg:px-3 lg:text-[length:var(--btn-fs)] [&>svg]:size-[var(--btn-glyph)]';
@@ -140,16 +141,13 @@ const CustomerDebtDetail = () => {
             queryClient.invalidateQueries({ queryKey: ['customer', id] });
             queryClient.invalidateQueries({ queryKey: ['debt-report'] });
             queryClient.invalidateQueries({ queryKey: ['overview-summary'] });
-            setBulkPayOpen(false);
-            setBulkPin('');
-            setBulkError('');
-            setBulkPinError('');
-
+            closeBulkPay();
             showToast('Thành công', `Đã thanh toán ${data.count} giao dịch`, 'success');
         },
         onError: (err) => {
             const errorMsg = getApiErrorMessage(err, 'Thanh toán hàng loạt');
             if (errorMsg.toLowerCase().includes('pin') || errorMsg.toLowerCase().includes('mã')) {
+                setBulkPin('');
                 setBulkPinError(errorMsg);
             } else {
                 setBulkError(errorMsg);
@@ -256,6 +254,14 @@ const CustomerDebtDetail = () => {
         setOffscreenReport(false);
     };
 
+    /** Đóng hộp tất toán và xóa PIN đã nhập. */
+    const closeBulkPay = () => {
+        setBulkPayOpen(false);
+        setBulkPin('');
+        setBulkError('');
+        setBulkPinError('');
+    };
+
     const handleBulkPay = (e) => {
         e.preventDefault();
         setBulkError('');
@@ -327,7 +333,7 @@ const CustomerDebtDetail = () => {
     const shownHistory = txList.filter((t) => historyStatus === 'ALL' || (t.status === 'PAID') === (historyStatus === 'PAID'));
 
     if (!customer) {
-        if (isCustomerLoading || (!customerError && isCustomersLoading)) {
+        if (isCustomerLoading || isCustomersLoading) {
             return (
                 <div className="space-y-4">
                     <LoadingSkeleton.Card count={2} />
@@ -340,11 +346,11 @@ const CustomerDebtDetail = () => {
                     <ArrowLeft size={18} /> Khách hàng
                 </Link>
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-                    <ErrorStates.Network
-                        error={customerError || new Error('Không tìm thấy thông tin khách hàng.')}
-                        onRetry={refetchCustomer}
-                        showDetails={Boolean(customerError)}
-                    />
+                    {!customerError || customerError.response?.status === 404 ? (
+                        <ErrorStates.NotFound description="Khách hàng này không tồn tại hoặc đã bị xóa." />
+                    ) : (
+                        <ErrorStates.Network error={customerError} onRetry={refetchCustomer} showDetails={true} />
+                    )}
                 </div>
             </div>
         );
@@ -457,61 +463,113 @@ const CustomerDebtDetail = () => {
             {/* Bulk Pay Modal */}
             <AppModal
                 isOpen={bulkPayOpen}
-                onClose={() => setBulkPayOpen(false)}
-                title="Xác nhận thanh toán"
-                size="sm"
+                onClose={closeBulkPay}
+                title="Tất toán công nợ"
+                icon={(
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                        <CheckCheck size={20} aria-hidden />
+                    </span>
+                )}
+                size="md"
                 z={60}
+                bodyClassName="!p-0"
                 footer={(
-                    <div className="modal-actions">
-                        <Button action="cancel" onClick={() => setBulkPayOpen(false)} />
-                        <Button type="submit" form="bulk-pay-form" action="save" loading={bulkPayMutation.isPending}>
-                            {bulkPayMutation.isPending ? 'Đang xử lý...' : 'Xác nhận ngay'}
+                    <div className="grid w-full grid-cols-2 gap-2">
+                        <Button action="cancel" onClick={closeBulkPay} />
+                        <Button
+                            type="submit"
+                            form="bulk-pay-form"
+                            look="primary"
+                            icon={CheckCheck}
+                            loading={bulkPayMutation.isPending}
+                            disabled={bulkPin.length !== PIN_LENGTH || !bulkDate || bulkPayMutation.isPending}
+                        >
+                            {bulkPayMutation.isPending ? 'Đang xử lý…' : 'Tất toán'}
                         </Button>
                     </div>
                 )}
             >
-                <p className="mb-4 text-sm leading-relaxed text-slate-500">
-                    Bạn đang thực hiện thanh toán cho <b className="text-slate-800">tất cả các khoản nợ</b> của khách hàng này.
-                    Vui lòng nhập ngày thanh toán và mã PIN xác thực.
-                </p>
-
-                <form id="bulk-pay-form" onSubmit={handleBulkPay} className="space-y-4">
-                    <div>
-                        <label htmlFor="bulk-pay-date" className="mb-2 ml-1 block text-[13px] font-semibold text-slate-600">Ngày thanh toán</label>
-                        <DateInput id="bulk-pay-date" required value={bulkDate} onChange={e => setBulkDate(e.target.value)} />
+                <div className="border-b border-slate-100 bg-slate-50 px-5 py-5 text-center">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        <span className="max-w-full truncate text-sm font-semibold text-slate-800">{customer.name}</span>
+                        <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
+                            {historyCounts.OPEN} khoản đang mở
+                        </span>
                     </div>
+                    <p className="mt-2.5 text-2xl font-bold leading-tight tabular-nums text-ink [overflow-wrap:anywhere] sm:text-3xl">
+                        {totalRemaining.toLocaleString('vi-VN')} ₫
+                    </p>
+                    {totalRemaining > 0 && (
+                        <p className="mt-1 text-[13px] text-slate-500">{readMoney(totalRemaining)}</p>
+                    )}
+                    <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-3 text-left tabular-nums">
+                        <div className="min-w-0">
+                            <dt className="text-xs text-slate-500">Nợ gốc</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                                {remainingPrincipal.toLocaleString('vi-VN')} ₫
+                            </dd>
+                        </div>
+                        <div className="min-w-0 text-right">
+                            <dt className="text-xs text-slate-500">Tiền lãi</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-amber-800 [overflow-wrap:anywhere]">
+                                {remainingInterest.toLocaleString('vi-VN')} ₫
+                            </dd>
+                        </div>
+                    </dl>
+                    {(startDate || endDate) && (
+                        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-left text-xs leading-relaxed text-amber-900">
+                            Tất toán sẽ đóng toàn bộ khoản đang mở trong năm của khách hàng, không giới hạn theo bộ lọc ngày.
+                        </p>
+                    )}
+                </div>
 
-                    <div>
-                        <label htmlFor="bulk-pay-pin" className="mb-2 ml-1 block text-[13px] font-semibold text-slate-600">Mã PIN xác thực</label>
-                        <input
-                            id="bulk-pay-pin"
-                            type="password"
+                <form id="bulk-pay-form" onSubmit={handleBulkPay}>
+                    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 px-5 transition-colors focus-within:bg-slate-50 focus-within:shadow-[inset_3px_0_0_var(--color-ink)]">
+                        <label htmlFor="bulk-pay-date" className="text-[13px] font-medium text-slate-600">Ngày tất toán</label>
+                        <DateInput
+                            id="bulk-pay-date"
                             required
-                            autoFocus
-                            inputMode="numeric"
-                            maxLength={4}
-                            placeholder="••••"
-                            className={`input border-2 px-3 py-3 text-center font-mono text-2xl font-bold tracking-[0.35em] text-slate-800 placeholder:text-slate-400 ${
-                                bulkPinError ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20' : 'border-slate-200'
-                            }`}
-                            value={bulkPin}
+                            className="h-14 w-full bg-transparent text-right text-[15px] font-semibold text-slate-900 !outline-none placeholder:font-normal placeholder:text-slate-400 tabular-nums"
+                            value={bulkDate}
                             onChange={e => {
-                                setBulkPin(e.target.value.replace(/\D/g, ''));
+                                setBulkDate(e.target.value);
+                                setBulkError('');
+                            }}
+                        />
+                    </div>
+                    {bulkDate && bulkDate !== todayYmd() && (
+                        <p className="border-b border-slate-100 bg-slate-50/70 px-5 py-2 text-xs text-slate-500">
+                            Tiền lãi sẽ được tính chốt theo ngày {bulkDate.split('-').reverse().join('/')}.
+                        </p>
+                    )}
+
+                    <div className="space-y-3 px-5 py-5 text-center">
+                        <label htmlFor="bulk-pay-pin" className="block text-sm font-semibold text-slate-800">
+                            Nhập mã PIN để xác nhận
+                        </label>
+                        <PinInput
+                            id="bulk-pay-pin"
+                            value={bulkPin}
+                            onChange={(val) => {
+                                setBulkPin(val);
                                 setBulkPinError('');
                             }}
-                            aria-invalid={!!bulkPinError}
-                            aria-describedby={bulkPinError ? 'bulk-pin-error' : undefined}
+                            invalid={Boolean(bulkPinError)}
+                            describedBy={bulkPinError ? 'bulk-pin-error' : undefined}
+                            autoFocus
                         />
                         {bulkPinError && (
-                            <p id="bulk-pin-error" className="mt-1 text-center text-xs text-red-600">
+                            <p id="bulk-pin-error" role="alert" className="text-xs font-medium text-red-600">
                                 {bulkPinError}
                             </p>
                         )}
                     </div>
 
                     {bulkError && (
-                        <div className="animate-in fade-in slide-in-from-top-1 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-xs font-bold text-red-600" role="alert">
-                            {bulkError}
+                        <div className="px-5 pb-4">
+                            <div className="alert alert-error animate-in fade-in slide-in-from-top-1 justify-center text-center text-xs font-semibold" role="alert">
+                                {bulkError}
+                            </div>
                         </div>
                     )}
                 </form>

@@ -1,42 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
-import { clsx } from 'clsx';
 import AppModal from './AppModal';
 import Button from './Button';
-
-const PIN_LENGTH = 4;
-
-/** Ô nhập mã PIN: một input thật phủ lên các ô vẽ, nên dán, xóa và bàn phím số vẫn hoạt động bình thường. */
-const PinInput = ({ inputRef, value, onChange }) => (
-    <div className="group relative mx-auto w-fit">
-        <div className="flex gap-3" aria-hidden>
-            {Array.from({ length: PIN_LENGTH }, (_, i) => (
-                <span
-                    key={i}
-                    className={clsx(
-                        'flex h-14 w-13 items-center justify-center rounded-[0.75rem] border-[1.5px] transition-colors',
-                        i < value.length ? 'border-ink bg-white' : 'border-slate-200 bg-slate-50',
-                        i === Math.min(value.length, PIN_LENGTH - 1) && 'group-focus-within:border-blue-600 group-focus-within:bg-white group-focus-within:ring-4 group-focus-within:ring-blue-500/15'
-                    )}
-                >
-                    {i < value.length && <span className="h-3 w-3 rounded-full bg-ink" />}
-                </span>
-            ))}
-        </div>
-        <input
-            ref={inputRef}
-            id="confirm-pin"
-            type="password"
-            required
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={PIN_LENGTH}
-            className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
-            value={value}
-            onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
-        />
-    </div>
-);
+import PinInput, { PIN_LENGTH } from './PinInput';
 
 /** Phần thân chỉ được mount khi hộp mở, nên mã PIN đã gõ tự mất khi đóng. */
 const DeleteBody = ({ onClose, onConfirm, warningMessage, isDeleting = false, disabled, verb, items, children }) => {
