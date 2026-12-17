@@ -102,7 +102,6 @@ export default function BackupData() {
         <div className="space-y-4 lg:space-y-5">
             <div>
                 <h2 className="section-title">Sao lưu dữ liệu</h2>
-                <p className="section-subtitle mt-1">Tải toàn bộ dữ liệu về máy và khôi phục lại khi cần</p>
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
