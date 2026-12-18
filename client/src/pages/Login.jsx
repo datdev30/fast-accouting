@@ -1,44 +1,38 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import AppBrandLogo from '../components/AppBrandLogo';
-import { Lock, User, AlertCircle, Eye, EyeOff, ArrowRight, BookOpen, Check } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ArrowRight, BookOpen, Check } from 'lucide-react';
 
 const fieldClass =
     'min-h-12 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 py-3 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10';
 
 export default function Login() {
     const [formData, setFormData] = useState({ username: '', password: '' });
-    const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
     const { login } = useAuth();
     const navigate = useNavigate();
+    const { showToast } = useToast();
 
     const usernameRef = useRef(null);
     const passwordRef = useRef(null);
 
-    useEffect(() => {
-        if (error) {
-            if (error.toLowerCase().includes('tên đăng nhập') || error.toLowerCase().includes('tài khoản')) {
-                usernameRef.current?.focus();
-            } else if (error.toLowerCase().includes('password') || error.toLowerCase().includes('mật khẩu')) {
-                passwordRef.current?.focus();
-            }
-        }
-    }, [error]);
-
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError('');
         setIsLoading(true);
         try {
             await login(formData.username, formData.password);
             navigate('/');
         } catch (err) {
-            setError(getApiErrorMessage(err, 'Đăng nhập'));
+            const message = getApiErrorMessage(err, 'Đăng nhập');
+            showToast('Đăng nhập không thành công', message, 'error', 5000);
+            const lower = message.toLowerCase();
+            if (lower.includes('mật khẩu') || lower.includes('password')) passwordRef.current?.focus();
+            else if (lower.includes('tên đăng nhập') || lower.includes('tài khoản')) usernameRef.current?.focus();
         } finally {
             setIsLoading(false);
         }
@@ -80,13 +74,6 @@ export default function Login() {
                             <p className="mt-3 text-sm leading-6 text-slate-500">Truy cập tài khoản để tiếp tục quản lý công nợ.</p>
                         </div>
                         <form onSubmit={handleSubmit} className="mb-8 flex flex-col gap-5 sm:mb-0" aria-busy={isLoading}>
-                        {error && (
-                            <div className="flex gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-700" role="alert" aria-live="assertive">
-                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-                                <span>{error}</span>
-                            </div>
-                        )}
-
                         <div>
                             <label htmlFor="username" className="mb-2 block text-sm font-semibold text-slate-700">Tên đăng nhập</label>
                             <div className="relative">
