@@ -340,6 +340,7 @@ export async function generatePDF(customer, transactions, includeAll = false, pa
             let globalPaidInterest = 0;
             let globalUnpaidPrincipal = 0;
             let globalUnpaidInterest = 0;
+            let globalPrepaid = 0;
 
             if (Object.keys(groups).length === 0) {
                 doc.font('TimesNewRoman-Italic').fontSize(11);
@@ -398,6 +399,7 @@ export async function generatePDF(customer, transactions, includeAll = false, pa
                         monthInterest += interest + prepaid.interest;
                         globalPaidPrincipal += prepaid.principal;
                         globalPaidInterest += prepaid.interest;
+                        if (includeAll) globalPrepaid += tx.balance.prepaid.total;
 
                         // Track paid vs unpaid for summary
                         if (includeAll) {
@@ -475,9 +477,8 @@ export async function generatePDF(customer, transactions, includeAll = false, pa
                 });
                 xPos += layout.colWidths[0] + layout.colWidths[1];
 
-                // Use unpaid amounts for month subtotal
-                const monthSubtotalPrincipal = includeAll ? monthUnpaidPrincipal : monthPrincipal;
-                const monthSubtotalInterest = includeAll ? monthUnpaidInterest : monthInterest;
+                const monthSubtotalPrincipal = monthPrincipal;
+                const monthSubtotalInterest = monthInterest;
 
                 drawCell(doc, xPos, totalRowY, layout.colWidths[2], subtotalH, formatMoney(monthSubtotalPrincipal), {
                     align: 'right',
@@ -557,7 +558,9 @@ export async function generatePDF(customer, transactions, includeAll = false, pa
                 doc.moveDown(0.3);
                 doc.font('TimesNewRoman-Bold').fontSize(11);
                 doc.fillColor('#15803d'); // emerald-700
-                drawKeyValueRow(doc, 'Đã thanh toán:', `${formatMoney(globalPaidPrincipal + globalPaidInterest)} đ`, { fontSize: 11, valueWidth: 180 });
+                const settled = globalPaidPrincipal + globalPaidInterest - globalPrepaid;
+                if (globalPrepaid) drawKeyValueRow(doc, 'Đã trả trước (trả một phần):', `${formatMoney(globalPrepaid)} đ`, { fontSize: 11, valueWidth: 180 });
+                if (settled) drawKeyValueRow(doc, 'Đã tất toán:', `${formatMoney(settled)} đ`, { fontSize: 11, valueWidth: 180 });
                 
                 // Big total line for unpaid
                 doc.moveDown(0.3);

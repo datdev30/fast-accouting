@@ -35,13 +35,29 @@ const lineFigures = (lines) => JSON.stringify(
     lines.map((l) => [l.transaction_id, l.principal_before, l.interest_before, l.months_since, l.interest_paid, l.principal_paid])
 );
 
+/** Các khoản có nợ trước khi trả, phần trừ lãi hoặc trừ gốc đổi giữa bảng cũ và bảng mới. */
+function lineChanges(oldLines, newLines) {
+    const paid = (line) => ({
+        due: (line?.principal_before ?? 0) + (line?.interest_before ?? 0),
+        interest_paid: line?.interest_paid ?? 0,
+        principal_paid: line?.principal_paid ?? 0,
+    });
+    const ids = [...new Set([...oldLines, ...newLines].map((l) => l.transaction_id))];
+    return ids.map((id) => {
+        const before = oldLines.find((l) => l.transaction_id === id);
+        const after = newLines.find((l) => l.transaction_id === id);
+        return { transaction_id: id, content: (after ?? before).content, before: paid(before), after: paid(after) };
+    }).filter((c) => ['due', 'interest_paid', 'principal_paid'].some((k) => c.before[k] !== c.after[k]));
+}
+
 /**
  * Tính trước toàn bộ ảnh hưởng của việc thêm, sửa hoặc hủy một lần trả, không ghi gì.
  * - entry: lần trả mới { amount, payment_date }, bỏ trống khi chỉ hủy
  * - replacesId: mã lần trả bị sửa hoặc hủy
+ * - recalculate: tính lại mọi lần trả của khách theo dữ liệu giao dịch hiện tại
  * Các lần trả sau vị trí thay đổi được tính lại theo thứ tự.
  */
-async function buildPlan({ customerId, entry, replacesId }, workingYear, user) {
+async function buildPlan({ customerId, entry, replacesId, recalculate = false }, workingYear, user) {
     if (entry && entry.payment_date > vnToday()) throw badRequest('Ngày trả không được ở tương lai', ErrorCodes.INVALID_DATE_RANGE);
 
     const Payment = getPaymentModel();
@@ -62,10 +78,10 @@ async function buildPlan({ customerId, entry, replacesId }, workingYear, user) {
         order_at: old && isoDay(old.payment_date) === entry.payment_date ? new Date(old.order_at) : new Date(),
     };
     const anchors = [old, main].filter(Boolean);
-    const kept = others.filter((p) => anchors.every((a) => comparePayments(p, a) < 0));
+    const kept = recalculate ? [] : others.filter((p) => anchors.every((a) => comparePayments(p, a) < 0));
     const later = others.filter((p) => !kept.includes(p));
 
-    if ((old || later.length > 0) && user.role !== 'ADMIN') {
+    if (!recalculate && (old || later.length > 0) && user.role !== 'ADMIN') {
         throw new APIError('Chỉ quản trị viên được sửa, hủy hoặc ghi lần trả trước các lần đã có', 403, ErrorCodes.FORBIDDEN);
     }
 
@@ -110,6 +126,19 @@ async function buildPlan({ customerId, entry, replacesId }, workingYear, user) {
         results.map(({ payment, allocation }) => [payment._id, isoDay(payment.payment_date), payment.amount, lineFigures(allocation.lines)]),
     ])).digest('hex');
 
+    const changedPayments = laterResults
+        .filter(({ payment, allocation }) => lineFigures(payment.lines) !== lineFigures(allocation.lines))
+        .map(({ payment, allocation }) => ({
+            _id: payment._id,
+            payment_date: payment.payment_date,
+            amount: payment.amount,
+            before: pick(payment, ['interest_paid', 'principal_paid']),
+            after: pick(allocation, ['interest_paid', 'principal_paid']),
+            lines: lineChanges(payment.lines, allocation.lines),
+        }));
+    const debtBefore = debtToday(active);
+    const debtAfter = debtToday([...kept, ...results.map(({ payment, allocation }) => ({ ...payment, lines: allocation.lines }))]);
+
     return {
         customer,
         old,
@@ -123,17 +152,10 @@ async function buildPlan({ customerId, entry, replacesId }, workingYear, user) {
         preview: {
             ...mainResult?.allocation,
             later_count: main ? open.filter((tx) => isoDay(payableFrom(tx)) > entry.payment_date).length : 0,
-            recalculated: laterResults
-                .filter(({ payment, allocation }) => lineFigures(payment.lines) !== lineFigures(allocation.lines))
-                .map(({ payment, allocation }) => ({
-                    _id: payment._id,
-                    payment_date: payment.payment_date,
-                    amount: payment.amount,
-                    before: pick(payment, ['interest_paid', 'principal_paid']),
-                    after: pick(allocation, ['interest_paid', 'principal_paid']),
-                })),
-            debt_before: debtToday(active),
-            debt_after: debtToday([...kept, ...results.map(({ payment, allocation }) => ({ ...payment, lines: allocation.lines }))]),
+            recalculated: changedPayments,
+            debt_before: debtBefore,
+            debt_after: debtAfter,
+            stale: changedPayments.length > 0 || debtBefore !== debtAfter,
             token,
         },
     };
@@ -181,7 +203,7 @@ async function applyPlan(plan, { workingYear, user, note = '' }) {
     }
     for (const { payment, allocation } of plan.laterResults) {
         if (lineFigures(payment.lines) === lineFigures(allocation.lines)) continue;
-        const revision = { ...pick(payment, FIGURES), replaced_at: now, replaced_by: username, cause: plan.old?._id ?? newId };
+        const revision = { ...pick(payment, FIGURES), replaced_at: now, replaced_by: username, cause: plan.old?._id ?? newId ?? 'recalc' };
         const set = { ...pick(allocation, FIGURES), revisions: [...(payment.revisions ?? []), revision] };
         changes.push({ model: Payment, filter: { _id: payment._id }, before: { ...pick(payment, FIGURES), revisions: payment.revisions ?? [] }, set });
     }
@@ -312,6 +334,30 @@ router.post('/delete', authMiddleware, requireAdmin, validate(paymentSchemas.rem
 
         logger.warn('Voided payment deleted', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, by: req.currentUser.username });
         res.json({ id: payment._id });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/** POST /api/payments/recalc/preview — tính thử lại toàn bộ nhật ký của khách theo giao dịch hiện tại; stale cho biết số đã ghi có lệch không. */
+router.post('/recalc/preview', authMiddleware, validate(paymentSchemas.recalcPreview), async (req, res, next) => {
+    try {
+        res.json((await buildPlan({ customerId: req.body.customer_id, recalculate: true }, req.workingYear, req.currentUser)).preview);
+    } catch (error) {
+        next(error);
+    }
+});
+
+/** POST /api/payments/recalc — ghi lại bảng phân bổ của mọi lần trả theo bản xem trước đã duyệt. */
+router.post('/recalc', authMiddleware, requireAdmin, validate(paymentSchemas.recalc), moneyLock, async (req, res, next) => {
+    try {
+        await verifyAdminPin(req.body.pin, req.currentUser);
+        const plan = await buildPlan({ customerId: req.body.customer_id, recalculate: true }, req.workingYear, req.currentUser);
+        assertApproved(plan, req.body.token);
+        await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser });
+
+        logger.warn('Payments recalculated', { customerId: plan.customer.key, recalculated: plan.preview.recalculated.length, by: req.currentUser.username });
+        res.json({ recalculated: plan.preview.recalculated.length, debt_after: plan.preview.debt_after });
     } catch (error) {
         next(error);
     }

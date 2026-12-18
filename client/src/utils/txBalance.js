@@ -1,4 +1,4 @@
-import { toDisplayDate } from './dateUtils';
+import { toDisplayDate } from './dateUtils.js';
 
 /**
  * Số dư một giao dịch do API tính sẵn: khoản chưa trả là phần còn nợ sau các lần trả trước,
@@ -9,6 +9,19 @@ export function txBalance(tx) {
     const principal = Number(tx?.amount) || 0;
     const interest = Math.max(0, Number(tx?.interest_calculation?.rounded_interest) || 0);
     return { principal, interest, total: principal + interest, prepaid: { principal: 0, interest: 0, total: 0 } };
+}
+
+/**
+ * Khoản tất toán sau khi đã trả trước một phần: hiện phần trả lúc tất toán (gốc còn, lãi từ lần trả cuối),
+ * giống lúc còn nợ. Khoản trả hết qua các lần trả một phần thì giữ nguyên.
+ */
+export function asSettled(tx) {
+    const b = txBalance(tx);
+    if (tx?.status !== 'PAID' || !b.prepaid.total || b.total <= b.prepaid.total) return tx;
+    const principal = b.principal - b.prepaid.principal;
+    const interest = b.interest - b.prepaid.interest;
+    const months_since = b.steps?.at(-1)?.months ?? b.months;
+    return { ...tx, balance: { ...b, principal, interest, total: principal + interest, months_since, settled: true } };
 }
 
 /** Số tháng dùng để tính tiền lãi đang hiện; khoản đã trả trước thì tính từ lần trả gần nhất. */

@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { Paperclip } from 'lucide-react';
 import { formatDate } from '../utils/dateUtils';
-import { interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
+import { asSettled, interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
 
 const money = (n) => n.toLocaleString('vi-VN');
 
@@ -10,11 +10,12 @@ export default function DebtHistoryEntry({ transaction: tx, typeName, onClick })
     const paid = tx.status === 'PAID';
     const content = tx.content?.trim();
     const date = formatDate(tx.transaction_date);
-    const balance = txBalance(tx);
+    const shown = asSettled(tx);
+    const balance = txBalance(shown);
     const { principal, interest, total, prepaid } = balance;
     const hasPrepaid = prepaid.total > 0;
     const period = interestPeriod(balance);
-    const months = interestMonths(tx).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+    const months = interestMonths(shown).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
     const rate = Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
 
     return (
@@ -56,7 +57,7 @@ export default function DebtHistoryEntry({ transaction: tx, typeName, onClick })
                 )}
                 {hasPrepaid && (
                     <p className="mt-0.5 tabular-nums text-emerald-700">
-                        {paid ? 'Trong đó trả trước' : `Gốc ban đầu ${money(tx.amount)}, đã trả trước`} {money(prepaid.total)} (lãi {money(prepaid.interest)}, gốc {money(prepaid.principal)}){!paid && period && `; ${period}`}
+                        {paid && !balance.settled ? 'Trong đó trả trước' : `Gốc ban đầu ${money(tx.amount)}, đã trả trước`} {money(prepaid.total)} (lãi {money(prepaid.interest)}, gốc {money(prepaid.principal)}){(!paid || balance.settled) && period && `; ${period}`}
                     </p>
                 )}
             </div>

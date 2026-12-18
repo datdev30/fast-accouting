@@ -1,6 +1,6 @@
 import DebtHistoryEntry from './DebtHistoryEntry';
 import { formatDate } from '../utils/dateUtils';
-import { txBalance } from '../utils/txBalance';
+import { asSettled, txBalance } from '../utils/txBalance';
 
 /** Lịch sử giao dịch gom theo tháng, mới nhất trước. onSelect có thì bấm được từng dòng. */
 export default function DebtHistoryList({ transactions, configs, onSelect }) {
@@ -10,7 +10,7 @@ export default function DebtHistoryList({ transactions, configs, onSelect }) {
         let group = groups.at(-1);
         if (group?.month !== month) groups.push((group = { month, items: [], total: 0 }));
         group.items.push(tx);
-        group.total += txBalance(tx).total;
+        group.total += txBalance(asSettled(tx)).total;
     }
 
     return (

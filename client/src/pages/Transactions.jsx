@@ -25,7 +25,7 @@ import TxStatusBadge from '../components/TxStatusBadge';
 import AppModal from '../components/AppModal';
 import Button from '../components/Button';
 import CarryOverModal from '../components/CarryOverModal';
-import { interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
+import { asSettled, interestMonths, interestPeriod, txBalance } from '../utils/txBalance';
 import { isSameName, smartSearch } from '../utils/smartSearch';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -145,7 +145,7 @@ const TX_COLUMNS = [
         cell: ({ tx, balance: { total, prepaid } }) => (
             <>
                 {total.toLocaleString('vi-VN')}
-                {prepaid.total > 0 && tx.status !== 'PAID' && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
+                {prepaid.total > 0 && (tx.status !== 'PAID' || tx.balance?.settled) && <span className="block font-sans text-xs font-medium text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</span>}
             </>
         ),
     },
@@ -345,7 +345,7 @@ export default function Transactions() {
             if (groups.at(-1)?.key !== key) groups.push({ key, items: [], total: 0 });
             const g = groups.at(-1);
             g.items.push(tx);
-            g.total += txBalance(tx).total;
+            g.total += txBalance(asSettled(tx)).total;
         }
         return groups;
     }, [paginatedTransactions]);
@@ -1194,7 +1194,7 @@ export default function Transactions() {
                     id: t._id,
                     title: resolveCustomerName(customers, t),
                     note: formatDate(t.transaction_date),
-                    value: `${txBalance(t).total.toLocaleString('vi-VN')} ₫`,
+                    value: `${txBalance(asSettled(t)).total.toLocaleString('vi-VN')} ₫`,
                 }))}
                 isDeleting={deleteMutation.isPending}
             />
@@ -1203,7 +1203,7 @@ export default function Transactions() {
             {checkedTxs.length > 0 && !isOpen && (
                 <div className="fixed bottom-6 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white py-2 pl-5 pr-2 text-sm shadow-xl xl:flex" role="status">
                     <span className="tabular-nums">
-                        Đã chọn <strong>{checkedTxs.length}</strong> giao dịch · {checkedTxs.reduce((sum, t) => sum + txBalance(t).total, 0).toLocaleString('vi-VN')} ₫
+                        Đã chọn <strong>{checkedTxs.length}</strong> giao dịch · {checkedTxs.reduce((sum, t) => sum + txBalance(asSettled(t)).total, 0).toLocaleString('vi-VN')} ₫
                     </span>
                     <Button onClick={() => setCheckedIds([])}>Bỏ chọn</Button>
                     <Button action="delete" look="danger" onClick={() => setDeleteIds(checkedTxs.map((t) => t._id))} />
@@ -1238,12 +1238,13 @@ export default function Transactions() {
                                     </p>
                                     {group.items.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const { principal, interest, total, prepaid } = txBalance(tx);
+                                        const shown = asSettled(tx);
+                                        const { principal, interest, total, prepaid, settled } = txBalance(shown);
                                         const isPaid = tx.status === 'PAID';
                                         const amounts = [
                                             { id: 'principal', label: 'Gốc', value: principal.toLocaleString('vi-VN') },
                                             { id: 'rate', label: 'Lãi suất', value: `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
-                                            { id: 'months', label: 'Số tháng', value: interestMonths(tx).toLocaleString('vi-VN') },
+                                            { id: 'months', label: 'Số tháng', value: interestMonths(shown).toLocaleString('vi-VN') },
                                             { id: 'interest', label: 'Lãi', value: interest.toLocaleString('vi-VN'), valueClass: !isPaid && 'text-amber-800' },
                                             { id: 'total', label: 'Tổng', value: total.toLocaleString('vi-VN'), valueClass: !isPaid && 'text-blue-700' },
                                         ].filter(({ id }) => isVisible(id));
@@ -1288,7 +1289,7 @@ export default function Transactions() {
                                                                 <p className={clsx('font-mono text-sm font-bold tabular-nums', valueClass)}>{value}</p>
                                                             </div>
                                                         ))}
-                                                        {isVisible('total') && prepaid.total > 0 && !isPaid && <p className="text-right font-medium tabular-nums text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</p>}
+                                                        {isVisible('total') && prepaid.total > 0 && (!isPaid || settled) && <p className="text-right font-medium tabular-nums text-emerald-700">Đã trả trước {prepaid.total.toLocaleString('vi-VN')}</p>}
                                                     </div>
                                                 )}
                                             </div>
@@ -1337,7 +1338,7 @@ export default function Transactions() {
                                 <tbody className="divide-y divide-slate-100">
                                     {paginatedTransactions.map((tx) => {
                                         const customerName = resolveCustomerName(customers, tx);
-                                        const row = { tx, customerName, balance: txBalance(tx), open: () => setSelectedTxId(tx._id), edit: () => handleEdit(tx), remove: isAdmin && (() => setDeleteIds([tx._id])) };
+                                        const row = { tx: asSettled(tx), customerName, balance: txBalance(asSettled(tx)), open: () => setSelectedTxId(tx._id), edit: () => handleEdit(tx), remove: isAdmin && (() => setDeleteIds([tx._id])) };
                                         const isChecked = checkedIds.includes(tx._id);
                                         const isSelected = isChecked || selectedTx?._id === tx._id;
 
@@ -1467,13 +1468,15 @@ export default function Transactions() {
                 )}
             </div>
             {selectedTx && (() => {
-                const balance = txBalance(selectedTx);
+                const shownTx = asSettled(selectedTx);
+                const balance = txBalance(shownTx);
                 const { principal, interest, total, prepaid } = balance;
                 const period = interestPeriod(balance);
-                const months = interestMonths(selectedTx).toLocaleString('vi-VN');
+                const months = interestMonths(shownTx).toLocaleString('vi-VN');
                 const rate = Number(selectedTx.interest_rate_snapshot || 0).toLocaleString('vi-VN');
                 const typeConfig = configs?.find(c => c.code === selectedTx.type);
                 const isPaid = selectedTx.status === 'PAID';
+                const gross = isPaid && !balance.settled;
                 const customerId = selectedTx.customer_id ?? selectedTx.customer?.id ?? selectedTx.customer;
                 const customer = findCustomerById(customers, customerId);
                 const customerName = customer?.name ?? 'Không xác định';
@@ -1504,10 +1507,10 @@ export default function Transactions() {
                         </div>
 
                         <dl className="space-y-2 border-b border-dashed border-slate-300 px-5 py-4 text-sm tabular-nums">
-                            <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && !isPaid ? 'Gốc còn' : 'Gốc'}</dt><dd className="font-semibold text-slate-900">{principal.toLocaleString('vi-VN')}</dd></div>
-                            <div className="flex justify-between gap-3"><dt className="text-slate-500">Lãi{!(prepaid.total > 0 && isPaid) && <strong className="font-bold text-slate-900"> {rate}% × {months} tháng</strong>}</dt><dd className="font-bold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
+                            <div className="flex justify-between gap-3"><dt className="text-slate-500">{prepaid.total > 0 && !gross ? 'Gốc còn' : 'Gốc'}</dt><dd className="font-semibold text-slate-900">{principal.toLocaleString('vi-VN')}</dd></div>
+                            <div className="flex justify-between gap-3"><dt className="text-slate-500">Lãi{!(prepaid.total > 0 && gross) && <strong className="font-bold text-slate-900"> {rate}% × {months} tháng</strong>}</dt><dd className="font-bold text-slate-900">{interest > 0 && '+ '}{interest.toLocaleString('vi-VN')}</dd></div>
                             {prepaid.total > 0 && (
-                                <div className="flex justify-between gap-3 text-emerald-700"><dt>{isPaid ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}${period ? `; ${period}` : ''})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
+                                <div className="flex justify-between gap-3 text-emerald-700"><dt>{gross ? 'Trong đó trả trước' : `Đã trả trước (gốc ban đầu ${Number(selectedTx.amount).toLocaleString('vi-VN')}${period ? `; ${period}` : ''})`}</dt><dd className="font-semibold">{prepaid.total.toLocaleString('vi-VN')}</dd></div>
                             )}
                         </dl>
 

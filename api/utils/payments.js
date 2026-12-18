@@ -83,7 +83,7 @@ export function statementSteps(tx, lines, balance) {
         steps.push(prev
             ? row('due', '', `Nợ đến ${day}, ${period(prev)}`, line.principal_before, line.interest_before, line.months - prev.months)
             : row('due', viDate(tx.transaction_date), `Nợ đến ${day}`, line.principal_before, line.interest_before, line.months));
-        steps.push(row('paid', day, `Khách trả lần ${line.no}${line.year ? ` năm ${line.year}` : ''}${line.closed ? ', hết nợ khoản này' : ''}`, -line.principal_paid, -line.interest_paid));
+        steps.push(row('paid', day, `Khách trả lần ${line.no}${line.closed ? ', hết nợ khoản này' : ''}`, -line.principal_paid, -line.interest_paid));
     });
 
     const last = lines.at(-1);
