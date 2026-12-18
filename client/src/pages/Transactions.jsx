@@ -86,6 +86,43 @@ const TX_HIDDEN_COLUMNS_STORAGE_KEY = 'fa-transactions-hidden-columns-v2';
 const defaultHiddenColumns = () => ['rate', 'months', 'actions', ...(window.matchMedia('(min-width: 80rem)').matches ? ['status'] : [])];
 
 const TX_HIGHLIGHT_STORAGE_KEY = 'fa-transactions-highlight';
+const TX_COLUMN_WIDTHS_STORAGE_KEY = 'fa-transactions-column-widths';
+
+/** Tay kéo ở mép phải tiêu đề cột: kéo để đổi độ rộng, mũi tên trái/phải để chỉnh từng bước, bấm đúp để về mặc định. */
+function ColumnResizer({ label, onResize, onReset }) {
+    const start = (e) => {
+        e.preventDefault();
+        const th = e.currentTarget.parentElement;
+        const startX = e.clientX;
+        const startW = th.getBoundingClientRect().width;
+        const move = (ev) => onResize(startW + ev.clientX - startX, false);
+        const up = (ev) => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            onResize(startW + ev.clientX - startX, true);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+    };
+    const key = (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const w = e.currentTarget.parentElement.getBoundingClientRect().width;
+        onResize(w + (e.key === 'ArrowRight' ? 16 : -16), true);
+    };
+    return (
+        <span
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={`Đổi độ rộng cột ${label}`}
+            tabIndex={0}
+            onPointerDown={start}
+            onKeyDown={key}
+            onDoubleClick={onReset}
+            className="absolute inset-y-1 right-0 w-2 cursor-col-resize touch-none border-r-2 border-transparent hover:border-blue-400 focus-visible:border-blue-500 focus-visible:outline-none"
+        />
+    );
+}
 
 /** Đọc danh sách id đã lưu trên trình duyệt, chưa có thì dùng mặc định. */
 function readStoredIds(key, fallback) {
@@ -128,7 +165,7 @@ const TX_COLUMNS = [
         ),
     },
     {
-        id: 'content', header: 'Nội dung', cellClass: 'w-2/5 min-w-28 whitespace-normal',
+        id: 'content', header: 'Nội dung', cellClass: 'w-1/4 min-w-40 whitespace-normal',
         cell: ({ tx }) => (
             <>
                 <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
@@ -137,8 +174,8 @@ const TX_COLUMNS = [
         ),
     },
     { id: 'principal', header: 'Gốc', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ balance }) => balance.principal.toLocaleString('vi-VN') },
-    { id: 'rate', header: 'Lãi suất', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
-    { id: 'months', header: 'Số tháng', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
+    { id: 'rate', header: 'Lãi suất', align: 'text-center', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
+    { id: 'months', header: 'Số tháng', align: 'text-center', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
     { id: 'interest', header: 'Tiền lãi', align: 'text-right', cellClass: 'font-mono tabular-nums text-amber-800', cell: ({ balance }) => balance.interest.toLocaleString('vi-VN') },
     {
         id: 'total', header: 'Tổng cộng', align: 'text-right', cellClass: 'font-mono font-bold tabular-nums text-blue-700',
@@ -166,6 +203,22 @@ export default function Transactions() {
     const [hiddenColumns, setHiddenColumns] = useState(() => readStoredIds(TX_HIDDEN_COLUMNS_STORAGE_KEY, defaultHiddenColumns()));
     const visibleColumns = TX_COLUMNS.filter((col) => !hiddenColumns.includes(col.id));
     const isVisible = (id) => !hiddenColumns.includes(id);
+    const [columnWidths, setColumnWidths] = useState(() => {
+        try {
+            const v = JSON.parse(localStorage.getItem(TX_COLUMN_WIDTHS_STORAGE_KEY));
+            return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+        } catch {
+            return {};
+        }
+    });
+    const changeColumnWidth = (id, width, save) => setColumnWidths((prev) => {
+        const next = { ...prev };
+        if (width == null) delete next[id];
+        else next[id] = Math.max(56, Math.round(width));
+        if (save) storeIds(TX_COLUMN_WIDTHS_STORAGE_KEY, next);
+        return next;
+    });
+    const widthStyle = (id) => columnWidths[id] && { width: columnWidths[id], minWidth: columnWidths[id], maxWidth: columnWidths[id] };
     const changeVisibleColumns = (visibleIds) => {
         const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
         setHiddenColumns(ids);
@@ -1331,7 +1384,10 @@ export default function Transactions() {
                                             </th>
                                         )}
                                         {visibleColumns.map(({ id, header, align }) => (
-                                            <th key={id} scope="col" className={clsx('table-th', align)}>{header}</th>
+                                            <th key={id} scope="col" className={clsx('table-th relative', align)} style={widthStyle(id) || undefined}>
+                                                {header}
+                                                {id !== 'actions' && <ColumnResizer label={header} onResize={(w, save) => changeColumnWidth(id, w, save)} onReset={() => changeColumnWidth(id, null, true)} />}
+                                            </th>
                                         ))}
                                     </tr>
                                 </thead>
@@ -1369,7 +1425,7 @@ export default function Transactions() {
                                                     </td>
                                                 )}
                                                 {visibleColumns.map(({ id, align, cellClass, cell }) => (
-                                                    <td key={id} className={clsx('table-td', align, cellClass)}>{cell(row)}</td>
+                                                    <td key={id} className={clsx('table-td', align, cellClass, columnWidths[id] && 'overflow-hidden text-ellipsis')} style={widthStyle(id) || undefined}>{cell(row)}</td>
                                                 ))}
                                             </tr>
                                         );
