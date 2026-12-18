@@ -21,10 +21,12 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
     let totalInterest = 0;
     let totalPaidPrincipal = 0;
     let totalPaidInterest = 0;
+    let totalPrepaid = 0;
 
     if (transactions) {
         transactions.forEach(tx => {
             const { principal, interest, prepaid } = txBalance(tx);
+            totalPrepaid += prepaid.total;
 
             totalPrincipal += principal;
             totalInterest += interest;
@@ -87,17 +89,15 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
                             // Include ALL transactions (both paid and unpaid)
                             if (sortedTxs.length === 0) return null;
 
-                            // Calculate month subtotals for unpaid transactions
-                            let monthUnpaidPrincipal = 0;
-                            let monthUnpaidInterest = 0;
+                            // Tổng tháng tính cả khoản đã trả, khoản còn nợ cộng lại phần đã trả trước
+                            let monthPrincipal = 0;
+                            let monthInterest = 0;
 
                             sortedTxs.forEach(tx => {
-                                const { principal, interest } = txBalance(tx);
-
-                                if (tx.status !== 'PAID') {
-                                    monthUnpaidPrincipal += principal;
-                                    monthUnpaidInterest += interest;
-                                }
+                                const { principal, interest, prepaid } = txBalance(tx);
+                                const open = tx.status !== 'PAID';
+                                monthPrincipal += principal + (open ? prepaid.principal : 0);
+                                monthInterest += interest + (open ? prepaid.interest : 0);
                             });
 
                             return (
@@ -117,13 +117,12 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
                                         </thead>
                                         <tbody>
                                             {sortedTxs.map(tx => <TransactionRows key={tx._id} tx={tx} />)}
-                                            {/* Month Subtotal - chỉ tính những giao dịch còn nợ */}
                                             <tr className="border border-black bg-slate-50 font-bold">
                                                 <td colSpan="2" className="border border-black px-2 py-1 text-right">Tổng Tháng</td>
-                                                <td className="border border-black px-2 py-1 text-right">{monthUnpaidPrincipal.toLocaleString('vi-VN')}</td>
+                                                <td className="border border-black px-2 py-1 text-right">{monthPrincipal.toLocaleString('vi-VN')}</td>
                                                 <td colSpan="2" className="border border-black"></td>
-                                                <td className="border border-black px-2 py-1 text-right">{monthUnpaidInterest.toLocaleString('vi-VN')}</td>
-                                                <td className="border border-black px-2 py-1 text-right">{(monthUnpaidPrincipal + monthUnpaidInterest).toLocaleString('vi-VN')}</td>
+                                                <td className="border border-black px-2 py-1 text-right">{monthInterest.toLocaleString('vi-VN')}</td>
+                                                <td className="border border-black px-2 py-1 text-right">{(monthPrincipal + monthInterest).toLocaleString('vi-VN')}</td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -151,12 +150,15 @@ const PrintableAllTransactions = forwardRef(({ customer, payments, transactions,
                                 {(totalPrincipal + totalInterest).toLocaleString('vi-VN')} đ
                             </td>
                         </tr>
-                        <tr>
-                            <td className="py-1 font-bold text-emerald-700">Đã thanh toán:</td>
-                            <td className="py-1 text-right font-bold w-48 text-emerald-700 border-b border-emerald-300">
-                                {(totalPaidPrincipal + totalPaidInterest).toLocaleString('vi-VN')} đ
-                            </td>
-                        </tr>
+                        {[
+                            ['Đã trả trước (trả một phần):', totalPrepaid],
+                            ['Đã tất toán:', totalPaidPrincipal + totalPaidInterest - totalPrepaid],
+                        ].filter(([, n]) => n).map(([label, n]) => (
+                            <tr key={label}>
+                                <td className="py-1 font-bold text-emerald-700">{label}</td>
+                                <td className="py-1 text-right font-bold w-48 text-emerald-700 border-b border-emerald-300">{n.toLocaleString('vi-VN')} đ</td>
+                            </tr>
+                        ))}
                         <tr className="text-xl">
                             <td className="py-2 font-bold uppercase text-amber-800">Còn nợ lại:</td>
                             <td className="py-2 text-right font-bold w-48 border-b-2 border-double border-black text-amber-800">
