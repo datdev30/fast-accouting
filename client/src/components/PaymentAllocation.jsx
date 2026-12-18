@@ -9,6 +9,16 @@ const RATE = 'hidden pl-6 @min-[62rem]:block';
 const WIDE_NUM = 'hidden text-right @min-[62rem]:block';
 const cell = (n) => (n > 0 ? `− ${money(n)}` : <span className="text-slate-400">—</span>);
 
+/** Một ô nhãn nhỏ cho thông tin của khoản khi không đủ chỗ chia cột. */
+function Chip({ label, className, children }) {
+    return (
+        <li className={clsx('inline-flex items-baseline gap-1 rounded-md bg-white px-2 py-0.5 ring-1 ring-slate-200', className)}>
+            <span className="text-slate-500">{label}</span>
+            <span className="font-semibold text-slate-800">{children}</span>
+        </li>
+    );
+}
+
 /** Một ô số; trên điện thoại kèm nhãn cột vì không có hàng tiêu đề. */
 function Figure({ label, className, children }) {
     return (
@@ -63,15 +73,17 @@ export default function PaymentAllocation({ payment, className }) {
                 {payment.lines.map((line) => {
                     const before = line.principal_before + line.interest_before;
                     return (
-                        <div key={line.transaction_id} role="row" className={clsx(GRID, 'border-b border-slate-200/70 py-2.5')}>
+                        <div key={line.transaction_id} role="row" className={clsx(GRID, 'border-b border-slate-200/70 py-2.5 @xl:items-center')}>
                             <div role="cell" className={WIDE}>{toDisplayDate(String(line.transaction_date).slice(0, 10))}</div>
                             <div role="cell" className="col-span-3 @xl:col-span-1">
+                                <p className="text-xs font-semibold tabular-nums text-slate-500 @min-[62rem]:hidden">{toDisplayDate(String(line.transaction_date).slice(0, 10))}</p>
                                 <p className="whitespace-pre-line break-words text-sm font-semibold text-slate-900">{line.content?.trim() || line.transaction_id}</p>
-                                <p className="text-xs leading-relaxed text-slate-500 @min-[62rem]:hidden">
-                                    {toDisplayDate(String(line.transaction_date).slice(0, 10))} · {money(line.rate)}% × {money(line.months_since)} th
-                                    {line.since && `, ${interestPeriod(line)}`}
-                                    <span className="@xl:hidden"> · nợ {money(before)}</span>
-                                </p>
+                                <ul className="mt-1.5 flex flex-wrap gap-1.5 text-xs @min-[62rem]:hidden" aria-label="Thông tin khoản">
+                                    <Chip label="Lãi suất">{money(line.rate)}% × {money(line.months_since)} tháng</Chip>
+                                    {line.since && <Chip label="Lãi từ">{toDisplayDate(String(line.since).slice(0, 10))}</Chip>}
+                                    {line.interest_carried > 0 && <Chip label="Lãi cũ">{money(line.interest_carried)}</Chip>}
+                                    <Chip label="Nợ trước" className="@xl:hidden">{money(before)}</Chip>
+                                </ul>
                             </div>
                             <div role="cell" className={WIDE_NUM}>{money(line.principal_before)}</div>
                             <div role="cell" className={RATE}>
