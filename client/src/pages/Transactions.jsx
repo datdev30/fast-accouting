@@ -137,8 +137,8 @@ const TX_COLUMNS = [
         ),
     },
     { id: 'principal', header: 'Gốc', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ balance }) => balance.principal.toLocaleString('vi-VN') },
-    { id: 'rate', header: 'Lãi suất', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
-    { id: 'months', header: 'Số tháng', align: 'text-right', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
+    { id: 'rate', header: 'Lãi suất', align: 'text-center', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => `${Number(tx.interest_rate_snapshot || 0).toLocaleString('vi-VN')}%` },
+    { id: 'months', header: 'Số tháng', align: 'text-center', cellClass: 'font-mono tabular-nums text-slate-700', cell: ({ tx }) => interestMonths(tx).toLocaleString('vi-VN') },
     { id: 'interest', header: 'Tiền lãi', align: 'text-right', cellClass: 'font-mono tabular-nums text-amber-800', cell: ({ balance }) => balance.interest.toLocaleString('vi-VN') },
     {
         id: 'total', header: 'Tổng cộng', align: 'text-right', cellClass: 'font-mono font-bold tabular-nums text-blue-700',
