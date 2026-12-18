@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import AppBrandLogo from '../components/AppBrandLogo';
-import { Lock, User, Eye, EyeOff, ArrowRight, BookOpen, Check } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
 
 const fieldClass =
     'min-h-12 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 py-3 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10';
@@ -53,7 +53,6 @@ export default function Login() {
                             </div>
                         </div>
                         <div className="relative z-10 pt-8 lg:py-16">
-                            <span className="mb-6 hidden h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/10 lg:inline-flex"><BookOpen className="h-6 w-6 text-slate-300" aria-hidden /></span>
                             <h2 className="font-heading text-2xl font-semibold leading-tight tracking-tight sm:text-3xl lg:text-4xl">Công nợ rõ ràng.<br /><span className="text-slate-300">Quản lý dễ dàng.</span></h2>
                             <p className="mt-5 hidden max-w-sm text-base leading-7 text-slate-300 lg:block">Tập trung khoản vay, giao dịch và đối chiếu công nợ trong một không gian làm việc.</p>
                             <ul className="mt-8 hidden space-y-4 text-sm text-slate-200 lg:block">
