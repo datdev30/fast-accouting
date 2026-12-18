@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, StickyNote } from 'lucide-react';
+import { AlertTriangle, ChevronDown, RefreshCw, StickyNote } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { deletePayment, getPayments, previewVoidPayment, voidPayment } from '../services/api';
+import { deletePayment, getPayments, previewRecalcPayments, previewVoidPayment, recalcPayments, voidPayment } from '../services/api';
 import { formatDate, toDisplayDate } from '../utils/dateUtils';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import Button from './Button';
@@ -24,6 +24,7 @@ export default function PaymentLog({ customerId }) {
     const [voiding, setVoiding] = useState(null);
     const [editing, setEditing] = useState(null);
     const [removing, setRemoving] = useState(null);
+    const [recalcOpen, setRecalcOpen] = useState(false);
 
     const { data: payments, error, refetch } = useQuery({
         queryKey: ['payments', customerId],
@@ -52,6 +53,31 @@ export default function PaymentLog({ customerId }) {
         },
     });
 
+    const hasActive = Boolean(payments?.some((p) => !p.voided_at));
+    // Tính thử lại theo giao dịch hiện tại để biết nhật ký có còn khớp không
+    const recalcPreview = useQuery({
+        queryKey: ['payment-recalc-preview', customerId, payments?.length],
+        queryFn: () => previewRecalcPayments(customerId),
+        enabled: hasActive,
+        retry: false,
+        refetchOnWindowFocus: false,
+    });
+    const stale = recalcPreview.data?.stale;
+    const isAdmin = user?.role === 'ADMIN';
+
+    const recalcMutation = useMutation({
+        mutationFn: (pin) => recalcPayments({ customer_id: customerId, token: recalcPreview.data.token, pin }),
+        onSuccess: (result) => {
+            queryClient.invalidateQueries();
+            setRecalcOpen(false);
+            showToast('Thành công', result.recalculated ? `Đã tính lại ${result.recalculated} lần trả` : 'Nhật ký đã khớp, không có gì thay đổi', 'success');
+        },
+        onError: (err) => {
+            showToast('Lỗi', getApiErrorMessage(err, 'Tính lại nhật ký'), 'error');
+            if (err.response?.status === 409) recalcPreview.refetch();
+        },
+    });
+
     const removeMutation = useMutation({
         mutationFn: (pin) => deletePayment({ id: removing._id, pin }),
         onSuccess: () => {
@@ -66,7 +92,24 @@ export default function PaymentLog({ customerId }) {
 
     return (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Nhật ký trả tiền">
-            <h2 className="border-b border-slate-100 p-4 font-heading font-bold text-slate-900 lg:px-5">Nhật ký trả tiền</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 lg:px-5">
+                <h2 className="font-heading font-bold text-slate-900">Nhật ký trả tiền</h2>
+                {isAdmin && hasActive && (
+                    <Button icon={RefreshCw} compact onClick={() => { recalcPreview.refetch(); setRecalcOpen(true); }}>Tính lại</Button>
+                )}
+            </div>
+            {stale && (
+                <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900 lg:px-5">
+                    <AlertTriangle size={18} className="shrink-0 text-amber-600" aria-hidden />
+                    <p className="min-w-0 flex-1">
+                        Giao dịch đã thay đổi sau khi ghi các lần trả nên số trong nhật ký đã cũ.
+                        {isAdmin ? ' Bấm Tính lại để cập nhật.' : ' Hãy nhờ quản trị viên bấm Tính lại.'}
+                    </p>
+                </div>
+            )}
+            {recalcPreview.isError && isAdmin && (
+                <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700 lg:px-5">{getApiErrorMessage(recalcPreview.error, 'Kiểm tra nhật ký')}</p>
+            )}
             {error ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 lg:px-5">
                     <p className="text-sm text-red-700">{getApiErrorMessage(error, 'Tải nhật ký trả tiền')}</p>
@@ -99,7 +142,7 @@ export default function PaymentLog({ customerId }) {
                                     {[...(p.revisions ?? [])].reverse().map((old) => (
                                         <details key={old.replaced_at} className="border-t border-slate-200 py-3">
                                             <summary className="cursor-pointer text-[13px] font-semibold text-blue-700">
-                                                Bảng cũ trước khi tính lại {formatDate(old.replaced_at)} (do {old.cause} thay đổi)
+                                                Bảng cũ trước khi tính lại {formatDate(old.replaced_at)} ({old.cause === 'recalc' ? 'bấm Tính lại' : `do ${old.cause} thay đổi`})
                                             </summary>
                                             <PaymentAllocation payment={old} className="pt-3 opacity-80" />
                                         </details>
@@ -123,6 +166,24 @@ export default function PaymentLog({ customerId }) {
                 </ol>
             )}
             {editing && <PartialPaymentModal customerId={customerId} payment={editing} onClose={() => setEditing(null)} />}
+            <DeleteConfirmationModal
+                isOpen={recalcOpen}
+                onClose={() => setRecalcOpen(false)}
+                onConfirm={(pin) => recalcMutation.mutate(pin)}
+                title="Tính lại nhật ký trả tiền"
+                verb="tính lại"
+                warningMessage="Chia lại tiền của mọi lần trả theo số tiền và ngày hiện tại của các giao dịch. Bảng cũ vẫn được lưu trong từng lần trả."
+                isDeleting={recalcMutation.isPending}
+                disabled={!recalcPreview.isSuccess || recalcPreview.isFetching}
+            >
+                {recalcPreview.isError ? (
+                    <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{getApiErrorMessage(recalcPreview.error, 'Tính lại nhật ký')}</p>
+                ) : recalcPreview.data && !recalcPreview.isFetching ? (
+                    recalcPreview.data.stale ? <PaymentImpact preview={recalcPreview.data} /> : <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Nhật ký đang khớp với giao dịch, tính lại sẽ không thay đổi gì.</p>
+                ) : (
+                    <p className="text-center text-sm text-slate-500">Đang tính…</p>
+                )}
+            </DeleteConfirmationModal>
             <DeleteConfirmationModal
                 isOpen={Boolean(removing)}
                 onClose={() => setRemoving(null)}

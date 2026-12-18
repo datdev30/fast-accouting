@@ -561,15 +561,25 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
         const lines = (await loadPaymentLines({ working_year: tx.working_year }))[txKey(tx)] ?? [];
         const sameDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);
 
-        // Khoản đã có lần trả trước: giữ nguyên các số dùng để tính lãi, vì phân bổ đã ghi dựa trên chúng.
+        // Khoản đã có lần trả: được đổi số tiền và ngày (rồi bấm Tính lại ở nhật ký), không đổi khách hay loại.
         const locked = withCarried(tx, lines).length > 0;
+        const carried = (tx.carried_lines ?? []).length > 0;
         if (locked) {
-            const changed = (type !== undefined && type !== tx.type)
-                || (amount !== undefined && amount !== tx.amount)
-                || (customer_id !== undefined && customer_id !== tx.customer_id)
+            const changedKey = (type !== undefined && type !== tx.type) || (customer_id !== undefined && customer_id !== tx.customer_id);
+            const changedMoney = (amount !== undefined && amount !== tx.amount)
                 || (transaction_date !== undefined && !sameDay(transaction_date, tx.transaction_date));
-            if (changed) {
-                throw new APIError('Khoản này đã có lần trả trước nên không đổi được khách, số tiền, loại hay ngày. ' + (lines.length ? 'Hãy hủy lần trả trước.' : 'Các lần trả đó thuộc năm làm việc cũ.'), 409, ErrorCodes.VALIDATION_ERROR);
+            if (changedKey || (carried && changedMoney)) {
+                throw new APIError(carried
+                    ? 'Khoản này có lần trả ở năm làm việc cũ nên không đổi được khách, số tiền, loại hay ngày.'
+                    : 'Khoản này đã có lần trả trước nên không đổi được khách hay loại. Hãy hủy lần trả trước.', 409, ErrorCodes.VALIDATION_ERROR);
+            }
+            const principalPaid = lines.reduce((sum, line) => sum + line.principal_paid, 0);
+            if (amount !== undefined && amount < principalPaid) {
+                throw new APIError(`Số tiền mới nhỏ hơn phần gốc khách đã trả (${principalPaid.toLocaleString('vi-VN')}). Hãy sửa hoặc hủy lần trả trước.`, 409, ErrorCodes.VALIDATION_ERROR);
+            }
+            const firstPaid = lines[0] && new Date(lines[0].payment_date);
+            if (transaction_date !== undefined && firstPaid && new Date(transaction_date).toISOString().slice(0, 10) > firstPaid.toISOString().slice(0, 10)) {
+                throw new APIError(`Ngày mới sau lần trả ngày ${firstPaid.toISOString().slice(0, 10).split('-').reverse().join('/')} đã trừ vào khoản này. Hãy sửa hoặc hủy lần trả đó trước.`, 409, ErrorCodes.VALIDATION_ERROR);
             }
         }
         if (tx.closed_by_payment) {
@@ -577,6 +587,8 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
                 throw new APIError('Khoản này đã hết nợ nhờ một lần trả. Muốn mở lại, hãy hủy lần trả đó trong nhật ký trả tiền.', 409, ErrorCodes.VALIDATION_ERROR);
             }
             if (content !== undefined) tx.content = content;
+            if (amount !== undefined && amount > 0) tx.amount = amount;
+            if (transaction_date !== undefined) tx.transaction_date = new Date(transaction_date);
             await tx.save();
             return res.json(tx);
         }
@@ -616,7 +628,7 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
         }
 
         // Update transaction date
-        if (transaction_date !== undefined && !locked) {
+        if (transaction_date !== undefined) {
             tx.transaction_date = new Date(transaction_date);
             if (isNaN(tx.transaction_date.getTime())) {
                 throw new APIError('Ngày giao dịch không hợp lệ', 400, ErrorCodes.VALIDATION_ERROR);

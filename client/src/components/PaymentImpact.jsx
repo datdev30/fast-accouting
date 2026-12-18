@@ -8,7 +8,7 @@ export default function PaymentImpact({ preview }) {
         <div className="text-left tabular-nums">
             {preview.recalculated.length > 0 && (
                 <>
-                    <h4 className="text-sm font-bold text-slate-900">Các lần trả sau được tính lại</h4>
+                    <h4 className="text-sm font-bold text-slate-900">Các lần trả được tính lại</h4>
                     <ul className="mb-3 divide-y divide-slate-100">
                         {preview.recalculated.map((p) => (
                             <li key={p._id} className="py-2 text-[13px] leading-relaxed text-slate-600">
@@ -18,6 +18,18 @@ export default function PaymentImpact({ preview }) {
                                 </p>
                                 <p>Trừ lãi {money(p.before.interest_paid)} → <span className="font-semibold text-slate-900">{money(p.after.interest_paid)}</span></p>
                                 <p>Trừ gốc {money(p.before.principal_paid)} → <span className="font-semibold text-slate-900">{money(p.after.principal_paid)}</span></p>
+                                {p.lines?.length > 0 && (
+                                    <ul className="mt-1.5 space-y-1 border-l-2 border-amber-200 pl-3 text-xs">
+                                        {p.lines.map((l) => (
+                                            <li key={l.transaction_id}>
+                                                <span className="font-semibold text-slate-800">{l.content?.trim().split('\n')[0] || l.transaction_id}</span>
+                                                {': nợ trước '}{money(l.before.due)} → <span className="font-semibold text-slate-900">{money(l.after.due)}</span>
+                                                {', trừ lãi '}{money(l.before.interest_paid)} → <span className="font-semibold text-slate-900">{money(l.after.interest_paid)}</span>
+                                                {', trừ gốc '}{money(l.before.principal_paid)} → <span className="font-semibold text-slate-900">{money(l.after.principal_paid)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                             </li>
                         ))}
                     </ul>
