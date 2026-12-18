@@ -128,7 +128,7 @@ const TX_COLUMNS = [
         ),
     },
     {
-        id: 'content', header: 'Nội dung', cellClass: 'w-2/5 min-w-28 whitespace-normal',
+        id: 'content', header: 'Nội dung', cellClass: 'w-1/4 min-w-40 whitespace-normal',
         cell: ({ tx }) => (
             <>
                 <p className="line-clamp-3 whitespace-pre-line break-words" title={tx.content?.trim()}>{tx.content?.trim() || '—'}</p>
