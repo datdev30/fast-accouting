@@ -11,7 +11,7 @@ import { createErrorResponse } from '../utils/errors.js';
 import { getCurrentWorkingYear, listAvailableWorkingYears, setCurrentWorkingYear } from '../utils/workingYear.js';
 import { useFakeD1 } from './d1TestDb.js';
 import * as models from './models.js';
-import { deleteTogether, saveTogether } from './writeTogether.js';
+import { deleteTogether, restoreTogether, saveTogether } from './writeTogether.js';
 
 const { getAppSettingsModel, getCounterModel, getCustomerModel, getInterestConfigModel, getLockModel, getPaymentModel, getSystemNotificationModel, getTransactionModel, getUserModel } = models;
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
@@ -229,6 +229,29 @@ function contract(clear) {
         assert.deepEqual(counts, [2, 0]);
         assert.equal((await getTransactionModel().find()).length, 1);
     });
+
+    test('khôi phục: ghi đè cả bản ghi, đọc được ObjectId và trường của bản sao lưu cũ', async () => {
+        await holdLock();
+        await getTransactionModel().create(tx({ _id: 'GD0001', id: 'GD0001', ...PAID, content: 'cũ' }));
+        const userId = new mongoose.Types.ObjectId();
+        const old = { _id: 'GD0001', customer_id: 'KH001', type: 'NO', amount: 500, content: '', transaction_date: day('2025-03-01'), interest_rate_snapshot: 1.5, status: 'OPEN', closed_at: null };
+        const op = (replacement) => ({ replaceOne: { filter: { _id: replacement._id }, replacement, upsert: true } });
+        await restoreTogether([
+            { model: getTransactionModel(), ops: [op(old)] },
+            { model: getUserModel(), ops: [op({ _id: userId, username: 'cu', password_hash: 'x', pin_hash: 'y', role: 'ADMIN', session_token: 'bỏ' })] },
+        ], 'toi');
+        const row = await getTransactionModel().findOne({ _id: 'GD0001' }).lean();
+        assert.deepEqual([row.amount, row.status, row.closed_at, row.final_total ?? null, row.content ?? ''], [500, 'OPEN', null, null, '']);
+        assert.equal(new Date(row.transaction_date).toISOString(), '2025-03-01T00:00:00.000Z');
+        assert.equal(String((await getUserModel().findOne({ username: 'cu' }))._id), String(userId));
+
+        // Bản sao lưu lấy từ D1 có _id dạng chuỗi, nạp lại không được sinh thêm người dùng
+        await restoreTogether([{ model: getUserModel(), ops: [op({ _id: String(userId), username: 'cu', password_hash: 'x', pin_hash: 'y', role: 'SALE' })] }], 'toi');
+        assert.deepEqual((await getUserModel().find().lean()).map((user) => user.role), ['SALE']);
+
+        await restoreTogether([{ model: getTransactionModel(), ops: [op({ ...old, _id: 'GD0009' })] }], 'toi', { drop: true });
+        assert.deepEqual((await getTransactionModel().find().lean()).map((doc) => doc._id), ['GD0009']);
+    });
 }
 
 describe('D1', () => {
@@ -272,6 +295,19 @@ describe('D1', () => {
         await assert.rejects(saveTogether(docs.map((doc) => ({ doc, set: PAID })), 'toi'), { statusCode: 409 });
         assert.equal((await getTransactionModel().findOne({ id: 'A' }).lean()).status, 'OPEN');
         assert.equal(sqlite.prepare('SELECT count(*) AS n FROM lock_guard').get().n, 0);
+    });
+
+    test('khôi phục lỗi một bản ghi thì mọi bảng giữ nguyên, kể cả khi xóa trước', async () => {
+        await holdLock();
+        await getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'B' })]);
+        const before = json(await getTransactionModel().find().lean());
+        const op = (replacement) => ({ replaceOne: { replacement } });
+        const model = getTransactionModel();
+        const good = { ...tx({ id: 'C' }), _id: 'C' };
+        await assert.rejects(restoreTogether([{ model, ops: [op(good), op({ ...good, _id: 'D' })] }], 'toi', { drop: true }), { code: 11000 });
+        await assert.rejects(restoreTogether([{ model, ops: [op({ ...good, la: 1 })] }], 'toi', { drop: true }), /la/);
+        await assert.rejects(restoreTogether([{ model, ops: [op(good)] }], 'nguoi-khac', { drop: true }), { statusCode: 409 });
+        assert.deepEqual(json(await model.find().lean()), before);
     });
 
     test('từ chối toán tử, cột lạ và điều kiện thiếu giá trị thay vì bỏ qua', async () => {

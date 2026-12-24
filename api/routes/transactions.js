@@ -842,25 +842,18 @@ router.get('/reports/monthly-count', async (req, res, next) => {
         const start = new Date(calendarYear, 0, 1);
         const end = new Date(calendarYear, 11, 31, 23, 59, 59, 999);
 
-        const agg = await getTransactionModel().aggregate([
-            {
-                $match: {
-                    working_year: req.workingYear,
-                    transaction_date: { $gte: start, $lte: end }
-                }
-            },
-            { $group: { _id: { $month: '$transaction_date' }, count: { $sum: 1 } } },
-            { $sort: { _id: 1 } }
-        ]);
-
-        const map = {};
-        agg.forEach((r) => { map[r._id] = r.count; });
+        const rows = await getTransactionModel()
+            .find({ working_year: req.workingYear, transaction_date: { $gte: start, $lte: end } })
+            .select('transaction_date')
+            .lean();
+        const counts = Array(12).fill(0);
+        for (const row of rows) counts[new Date(row.transaction_date).getUTCMonth()] += 1;
 
         const labels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
         const result = labels.map((label, i) => ({
             month: i + 1,
             label,
-            count: map[i + 1] || 0
+            count: counts[i]
         }));
 
         res.json(result);

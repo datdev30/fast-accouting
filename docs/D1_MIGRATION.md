@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1, 2 và 3 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
+Trạng thái: đã xong bước 1 đến 4 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
 
 ## 1. Quyết định chính
 
@@ -210,7 +210,7 @@ Dùng lại schema Mongoose để ép kiểu, đặt mặc định và kiểm tr
 | `routes/transactions.js` tất toán nhiều khoản | Ghi từng khoản | Một batch. Đồng bộ năm đã là một batch qua `insertMany` |
 | `routes/customers.js` xóa khách | Ba lệnh xóa rời | Một batch |
 | `routes/backup.js` | `collection.bulkWrite` của Mongoose | Batch upsert; file sao lưu cũ (ObjectId) vẫn phải đọc được |
-| Đếm giao dịch theo tháng | `aggregate` | `GROUP BY strftime('%m', transaction_date)` |
+| Đếm giao dịch theo tháng | `aggregate` | Đọc ngày của các giao dịch trong năm rồi đếm ở API, dùng chung cho mọi nơi lưu |
 | `scripts/backup-*.js` | Nối thẳng MongoDB | Dùng chung lớp model |
 
 Mỗi batch ghi tiền mở đầu bằng câu kiểm tra còn giữ khóa. Nếu khóa đã hết hạn và người khác đang giữ thì câu này lỗi và cả batch bị hủy:

@@ -2,7 +2,8 @@ import express from 'express';
 import { EJSON } from 'bson';
 
 import { BACKUP_COLLECTIONS } from '../db/models.js';
-import { getDataStore } from '../db/dataStore.js';
+import { restoreTogether } from '../db/writeTogether.js';
+import { isFirestore } from '../db/dataStore.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { moneyLock } from '../middleware/moneyLock.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
@@ -69,7 +70,7 @@ router.post('/import', authMiddleware, requireAdmin, express.text({ type: '*/*',
     try {
         const { pin, collections } = readBackup(req.body);
         await verifyAdminPin(pin, req.currentUser);
-        if (getDataStore() !== 'mongo') throw new APIError('Khôi phục hiện chỉ hỗ trợ MongoDB', 501, ErrorCodes.DATABASE_ERROR);
+        if (isFirestore()) throw new APIError('Chưa hỗ trợ khôi phục khi dùng Firestore', 501, ErrorCodes.DATABASE_ERROR);
 
         // Kiểm tra hết các bảng trước, có xung đột thì dừng khi chưa ghi gì
         const existing = {};
@@ -90,11 +91,8 @@ router.post('/import', authMiddleware, requireAdmin, express.text({ type: '*/*',
             throw new APIError(`Chưa khôi phục gì: nhật ký trả tiền của khoản ${mismatches.slice(0, 5).join(', ')}${more} đã thay đổi sau ngày sao lưu. Hãy hủy các lần trả ghi sau ngày đó rồi khôi phục lại.`, 409, ErrorCodes.VALIDATION_ERROR);
         }
 
-        const results = {};
-        for (const [name, { ops, added, updated, kept }] of Object.entries(plans)) {
-            if (ops.length) await BACKUP_COLLECTIONS[name]().collection.bulkWrite(ops, { ordered: false });
-            results[name] = { added, updated, kept };
-        }
+        await restoreTogether(Object.entries(plans).map(([name, { ops }]) => ({ model: BACKUP_COLLECTIONS[name](), ops })), req.moneyLock);
+        const results = Object.fromEntries(Object.entries(plans).map(([name, { added, updated, kept }]) => [name, { added, updated, kept }]));
 
         logger.warn('Backup imported', { results, by: req.currentUser.username });
         res.json({ ok: true, results });

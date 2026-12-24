@@ -4,11 +4,12 @@
  * - MongoDB, Firestore: làm lần lượt; ghi lỗi thì trả các bản ghi đã sửa về như trước.
  *   ponytail: hoàn tác bằng tay, không chống được việc tiến trình bị tắt giữa chừng.
  */
+import { ObjectId } from 'bson';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
 import { d1Batch } from './d1Client.js';
 import { getDataStore } from './dataStore.js';
-import { deleteStatement, markSaved, saveStatement } from './d1ModelFactory.js';
+import { deleteStatement, markSaved, replaceStatement, saveStatement } from './d1ModelFactory.js';
 
 const HOLDS_LOCK = `INSERT INTO "lock_guard" SELECT EXISTS (SELECT 1 FROM "locks" WHERE "_id" = 'money' AND "owner" = ?)`;
 const ONE_ROW_CHANGED = { sql: 'INSERT INTO "lock_guard" SELECT changes()', params: [] };
@@ -73,4 +74,30 @@ export async function deleteTogether(deletes, lockOwner) {
     const counts = [];
     for (const { model, filter } of deletes) counts.push((await model.deleteMany(filter)).deletedCount);
     return counts;
+}
+
+/** Bản sao lưu từ D1 có _id dạng chuỗi; đổi lại ObjectId ở những bảng MongoDB dùng kiểu này. */
+const mongoId = (model, id) => (model.schema.paths._id.instance === 'ObjectId' && typeof id === 'string' && ObjectId.isValid(id) ? new ObjectId(id) : id);
+
+/**
+ * Ghi các lệnh do planRestore lập, mỗi phần tử là { model, ops }; drop thì xóa hết bản ghi của các bảng đó trước.
+ * Với D1, lỗi ở một bản ghi thì mọi bảng giữ nguyên như trước khi khôi phục.
+ */
+export async function restoreTogether(tables, lockOwner, { drop = false } = {}) {
+    if (getDataStore() === 'd1') {
+        await runGuarded(tables.flatMap(({ model, ops }) => [
+            ...(drop ? [deleteStatement(model, {})] : []),
+            ...ops.map(({ replaceOne }) => replaceStatement(model, replaceOne.replacement)),
+        ]), lockOwner);
+        return;
+    }
+    for (const { model, ops } of tables) {
+        // Xóa bản ghi chứ không drop bảng, để giữ các ràng buộc chống trùng mã
+        if (drop) await model.collection.deleteMany({});
+        const casted = ops.map(({ replaceOne: { replacement } }) => {
+            const _id = mongoId(model, replacement._id);
+            return { replaceOne: { filter: { _id }, replacement: { ...replacement, _id }, upsert: true } };
+        });
+        if (casted.length) await model.collection.bulkWrite(casted, { ordered: false });
+    }
 }

@@ -5,7 +5,10 @@ import mongoose from 'mongoose';
 import { EJSON } from 'bson';
 
 import { BACKUP_COLLECTIONS } from '../db/models.js';
-import { isFirestore } from '../db/dataStore.js';
+import connectDB from '../config/db.js';
+import { getDataStore, initDataStore, isFirestore } from '../db/dataStore.js';
+import { restoreTogether } from '../db/writeTogether.js';
+import { acquireMoneyLock, releaseMoneyLock } from '../middleware/moneyLock.js';
 import { planRestore, restoreMismatches } from '../utils/restore.js';
 
 function getArg(name, fallback = null) {
@@ -34,12 +37,6 @@ async function readCollection(backupDir, name) {
 }
 
 async function main() {
-  const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) {
-    console.error('Missing MONGODB_URI in environment.');
-    process.exit(1);
-  }
-
   const backupDirArg = getArg('--dir');
   if (!backupDirArg) {
     console.error('Usage: node scripts/backup-import.js --dir <backupDir> [--drop] [--force]');
@@ -57,7 +54,7 @@ async function main() {
   }
 
   if (isFirestore()) {
-    console.error('Lệnh này chỉ dùng với MongoDB, hiện DATA_STORE=firestore.');
+    console.error('Lệnh này chưa hỗ trợ DATA_STORE=firestore.');
     process.exit(1);
   }
 
@@ -74,7 +71,8 @@ async function main() {
   }
   if (drop && !files.users.length) throw new Error('Bản sao lưu không có người dùng nào, dùng --drop sẽ không đăng nhập được nữa');
 
-  await mongoose.connect(mongoUri);
+  await initDataStore();
+  if (getDataStore() === 'mongo') await connectDB();
 
   console.log(`Backup import <- ${backupDir}`);
   if (drop) {
@@ -83,6 +81,21 @@ async function main() {
     console.log('Mode: UPSERT (safe)');
   }
 
+  console.log(`Data store: ${getDataStore()}`);
+
+  const lock = await acquireMoneyLock();
+  try {
+    await restore(files, drop, lock);
+  } finally {
+    await releaseMoneyLock(lock);
+  }
+  console.log('Done.');
+
+  await mongoose.disconnect();
+}
+
+/** Kiểm tra xung đột với dữ liệu đang có rồi mới ghi. */
+async function restore(files, drop, lock) {
   const existing = {};
   const plans = {};
   for (const [name, docs] of Object.entries(files)) {
@@ -100,16 +113,10 @@ async function main() {
   }
 
   console.log('Đang ghi...');
-  for (const [name, { ops, added, updated, kept }] of Object.entries(plans)) {
-    const { collection } = BACKUP_COLLECTIONS[name]();
-    // Xóa bản ghi chứ không drop bảng, để giữ các ràng buộc chống trùng mã
-    if (drop) await collection.deleteMany({});
-    if (ops.length) await collection.bulkWrite(ops, { ordered: false });
+  await restoreTogether(Object.entries(plans).map(([name, { ops }]) => ({ model: BACKUP_COLLECTIONS[name](), ops })), lock, { drop });
+  for (const [name, { added, updated, kept }] of Object.entries(plans)) {
     console.log(`${name}: thêm ${added}, ghi đè ${updated}, giữ nguyên ${kept}`);
   }
-  console.log('Done.');
-
-  await mongoose.disconnect();
 }
 
 main().catch(async (err) => {

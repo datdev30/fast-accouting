@@ -2,11 +2,15 @@
  * Model chạy trên Cloudflare D1, dùng giống model Mongoose trong các route.
  * Schema Mongoose vẫn lo ép kiểu, giá trị mặc định và kiểm tra dữ liệu; chỉ phần đọc ghi chuyển sang SQL.
  */
+import { APIError, ErrorCodes } from '../utils/errors.js';
 import { d1Batch, D1Error } from './d1Client.js';
 
 const COMPARE = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' };
 /** Các trường ngày nằm trong cột JSON, cần đổi lại thành Date khi đọc. */
 const JSON_DATES = new Set(['since', 'transaction_date', 'payment_date', 'replaced_at']);
+
+/** Trường của phiên bản cũ, không còn dùng nên không đưa sang D1. */
+const LEGACY_FIELDS = new Set(['users.session_token', 'customers.working_year']);
 
 const WRITER = Symbol('D1 writer');
 
@@ -14,7 +18,10 @@ const WRITER = Symbol('D1 writer');
 export const saveStatement = (doc) => doc[WRITER]();
 
 /** Câu lệnh xóa mọi bản ghi khớp điều kiện. */
-export const deleteStatement = (model, filter) => model[WRITER](filter, '');
+export const deleteStatement = (model, filter) => model[WRITER].remove(filter, '');
+
+/** Câu lệnh ghi đè nguyên một bản ghi theo _id, chưa có thì thêm mới. Dùng khi khôi phục và chuyển dữ liệu. */
+export const replaceStatement = (model, doc) => model[WRITER].replace(doc);
 
 /** Đánh dấu document đã khớp với database sau khi ghi xong. */
 export function markSaved(doc) {
@@ -39,7 +46,11 @@ function encode(schema, column, value) {
     const kind = kindOf(schema, column);
     if (value === null || value === undefined) return null;
     if (kind === 'String') return String(value);
-    if (kind === 'Date') return new Date(value).toISOString();
+    if (kind === 'Date') {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) throw new D1Error(`Invalid date for ${schema.options.collection}.${column}`);
+        return date.toISOString();
+    }
     if (kind === 'Boolean') return value ? 1 : 0;
     if (kind === 'JSON') return JSON.stringify(value);
     const number = Number(value);
@@ -183,12 +194,26 @@ export function createD1Model(Base) {
         return docs;
     };
 
-    Model[WRITER] = (filter, limit) => {
-        const params = [];
-        return { sql: `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${toWhere(schema, filter, params)}${limit})`, params };
+    Model[WRITER] = {
+        remove(filter, limit) {
+            const params = [];
+            return { sql: `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${toWhere(schema, filter, params)}${limit})`, params };
+        },
+        replace(doc) {
+            const name = schema.options.collection;
+            const present = Object.keys(doc).filter((column) => doc[column] !== null && doc[column] !== undefined && column !== '__v' && !LEGACY_FIELDS.has(`${name}.${column}`));
+            const unknown = present.filter((column) => !columnsOf(schema).includes(column));
+            if (unknown.length) throw new APIError(`Bảng "${name}" không có chỗ lưu trường: ${unknown.join(', ')}`, 400, ErrorCodes.VALIDATION_ERROR);
+            // Cột không có trong bản ghi nhận giá trị mặc định, kể cả khi ghi đè
+            const updates = columnsOf(schema).filter((column) => column !== '_id').map((column) => `${quote(column)} = excluded.${quote(column)}`);
+            return {
+                sql: `INSERT INTO ${table} (${present.map(quote).join(', ')}) VALUES (${present.map(() => '?').join(', ')}) ON CONFLICT("_id") DO UPDATE SET ${updates.join(', ')}`,
+                params: present.map((column) => encode(schema, column, doc[column])),
+            };
+        },
     };
     const remove = async (filter, limit) => {
-        const [{ changes }] = await d1Batch([Model[WRITER](filter, limit)]);
+        const [{ changes }] = await d1Batch([Model[WRITER].remove(filter, limit)]);
         return { deletedCount: changes };
     };
     Model.deleteOne = (filter) => remove(filter, ' LIMIT 1');

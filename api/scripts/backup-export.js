@@ -5,7 +5,8 @@ import mongoose from 'mongoose';
 import { EJSON } from 'bson';
 
 import { BACKUP_COLLECTIONS } from '../db/models.js';
-import { isFirestore } from '../db/dataStore.js';
+import connectDB from '../config/db.js';
+import { getDataStore, initDataStore, isFirestore } from '../db/dataStore.js';
 
 function getArg(name, fallback = null) {
   const idx = process.argv.indexOf(name);
@@ -46,14 +47,8 @@ async function exportCollection({ name, model, outDir }) {
 }
 
 async function main() {
-  const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) {
-    console.error('Missing MONGODB_URI in environment.');
-    process.exit(1);
-  }
-
   if (isFirestore()) {
-    console.error('Lệnh này chỉ dùng với MongoDB, hiện DATA_STORE=firestore.');
+    console.error('Lệnh này chưa hỗ trợ DATA_STORE=firestore.');
     process.exit(1);
   }
 
@@ -66,7 +61,8 @@ async function main() {
 
   console.log(`Backup export -> ${rootOut}`);
 
-  await mongoose.connect(mongoUri);
+  await initDataStore();
+  if (getDataStore() === 'mongo') await connectDB();
 
   const startedAt = new Date();
   const counts = {};
@@ -79,7 +75,7 @@ async function main() {
     app: 'FastAccounting',
     format: 'ejson-array',
     created_at: new Date().toISOString(),
-    mongodb_uri_hint: mongoUri.replace(/:\/\/.*@/, '://***@'),
+    data_store: getDataStore(),
     counts,
     node: process.version,
   };
