@@ -7,6 +7,7 @@ import {
     listAvailableWorkingYears
 } from '../utils/workingYear.js';
 import logger from '../utils/logger.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 
@@ -40,6 +41,7 @@ router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
             throw new APIError('Thiếu năm làm việc', 400, ErrorCodes.VALIDATION_ERROR);
         }
 
+        auditBefore(req, { current_working_year: req.workingYear });
         const current = await setCurrentWorkingYear(
             year,
             req.currentUser?.username || null

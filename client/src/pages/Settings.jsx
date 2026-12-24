@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, ChevronDown, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange } from 'lucide-react';
+import { Info, BookOpen, Calculator, Users, DatabaseBackup, LogOut, ChevronRight, ChevronDown, CreditCard, Bell, Cloud, Eye, EyeOff, Copy, ExternalLink, Loader2, AlertCircle, CalendarRange, History } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkingYear } from '../context/WorkingYearContext';
 import SelectMenu from '../components/SelectMenu';
@@ -183,6 +183,7 @@ export default function Settings() {
                 <Group title="Quản trị">
                     <SettingLink mobileOnly to="/users" icon={Users} label="Người dùng" desc="Tài khoản và vai trò" />
                     <SettingLink mobileOnly to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" desc="Tải về máy và khôi phục" />
+                    <SettingLink mobileOnly to="/audit-log" icon={History} tone="violet" label="Nhật ký thao tác" desc="Ai đã làm gì, lúc nào" />
                     <details className="group/drive">
                         <summary className="settings-row cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                             <RowBody icon={Cloud} tone="blue" label="Google Drive" {...driveStatus} />

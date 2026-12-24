@@ -5,6 +5,7 @@ import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { validate, interestConfigSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -96,6 +97,7 @@ router.patch('/:code', validate(interestConfigSchemas.update), async (req, res, 
             throw new APIError('Config not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, config);
         // Update fields
         if (name !== undefined) config.name = name;
         if (rate_per_month !== undefined) config.rate_per_month = rate_per_month;
@@ -134,6 +136,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, nex
             throw new APIError('Config not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, config);
         await InterestConfig.deleteOne({ code: normalizedCode });
 
         logger.warn('Interest config deleted', { code: normalizedCode, name: config.name });

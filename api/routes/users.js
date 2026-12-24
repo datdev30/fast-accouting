@@ -6,6 +6,7 @@ import { verifyAdminPin } from '../utils/helpers.js';
 import { validate, userSchemas } from '../middleware/validation.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 
@@ -129,6 +130,7 @@ router.patch('/:id', authMiddleware, requireAdmin, validate(userSchemas.update),
             throw new APIError('User not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, user);
         if (display_name !== undefined) {
             user.display_name = display_name ? String(display_name).trim() : null;
         }
@@ -194,6 +196,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, nex
             throw new APIError('User not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, user);
         await User.deleteOne({ _id: id });
 
         logger.warn('User deleted', { userId: id, username: user.username });

@@ -13,6 +13,7 @@ import UserManagement from './pages/UserManagement';
 import Info from './pages/Info';
 import Guide from './pages/Guide';
 import BackupData from './pages/BackupData';
+import AuditLog from './pages/AuditLog';
 import Settings from './pages/Settings';
 import BankAccountConfig from './pages/BankAccountConfig';
 import SystemNotificationConfig from './pages/SystemNotificationConfig';
@@ -55,6 +56,7 @@ function AppContent() {
           <Route path="overview" element={<Reports />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="backup-data" element={<BackupData />} />
+          <Route path="audit-log" element={<AuditLog />} />
           <Route path="settings" element={<Settings />} />
           <Route path="bank-account-config" element={<BankAccountConfig />} />
           <Route path="system-notification-config" element={<SystemNotificationConfig />} />

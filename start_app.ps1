@@ -145,6 +145,12 @@ Start-Sleep -Seconds 5
 Write-Info ""
 Write-Success "[OK] Started successfully!"
 Write-Info ""
+try {
+    $Store = (Invoke-RestMethod "http://localhost:$BackendPort/" -TimeoutSec 10).data_store
+    Write-Success "[OK] Data store: $Store"
+} catch {
+    Write-Error-Custom "[ERROR] Backend is not responding. Check the API Server window."
+}
 Write-Info "[*] Backend:  http://localhost:$BackendPort"
 Write-Info "[*] Frontend: http://localhost:$FrontendPort"
 Write-Info ""

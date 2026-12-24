@@ -4,6 +4,7 @@ import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 
@@ -135,6 +136,7 @@ router.patch('/:id', authMiddleware, requireAdmin, async (req, res, next) => {
             throw new APIError('Ngày kết thúc không được trước ngày bắt đầu', 400, ErrorCodes.VALIDATION_ERROR);
         }
 
+        auditBefore(req, existing);
         Object.assign(existing, payload);
         existing.updated_by = req.currentUser?.username || null;
         await existing.save();
@@ -165,6 +167,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, async (req, res, nex
             throw new APIError('Không tìm thấy thông báo', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, found);
         await SystemNotification.deleteOne({ _id: id });
         logger.warn('System notification deleted', { id, title: found.title });
 

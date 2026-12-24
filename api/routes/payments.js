@@ -11,6 +11,7 @@ import { APIError, ErrorCodes } from '../utils/errors.js';
 import { verifyAdminPin } from '../utils/helpers.js';
 import logger from '../utils/logger.js';
 import { carriedTotals, comparePayments, linesByTransaction, replayPayments, txBalance, txKey, payableFrom } from '../utils/payments.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 
@@ -28,7 +29,7 @@ async function findCustomer(id) {
     const customer = await resolveCustomerId(id);
     if (!customer) throw new APIError('Không tìm thấy khách hàng', 404, ErrorCodes.NOT_FOUND);
     const keys = [...new Set([customer.id, customer._id].filter(Boolean).map(String))];
-    return { key: keys[0], keys };
+    return { key: keys[0], keys, name: customer.name };
 }
 
 /** Các số quyết định bảng phân bổ; dùng để biết một lần trả có thật sự đổi sau khi tính lại không. */
@@ -239,6 +240,13 @@ function assertApproved(plan, token) {
     }
 }
 
+/** Phần của kế hoạch cần giữ trong nhật ký thao tác: khách, lần trả cũ và các con số trước khi ghi. */
+const auditOf = (plan) => ({
+    ...plan.preview,
+    customer: { id: plan.customer.key, name: plan.customer.name },
+    ...(plan.old && pick(plan.old, ['amount', 'payment_date'])),
+});
+
 const entryInput = ({ customer_id, amount, payment_date, replaces }) => ({ customerId: customer_id, entry: { amount, payment_date }, replacesId: replaces });
 
 /** GET /api/payments?customer_id= — nhật ký trả tiền, gồm cả lần đã hủy. */
@@ -267,6 +275,7 @@ router.post('/', authMiddleware, requireAdminOrSale, validate(paymentSchemas.cre
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan(entryInput(req.body), req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
+        auditBefore(req, auditOf(plan));
         const payment = await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock, note: req.body.note || '' });
 
         logger.info('Payment recorded', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, replaces: payment.replaces, recalculated: plan.preview.recalculated.length });
@@ -294,6 +303,7 @@ router.post('/void', authMiddleware, requireAdmin, validate(paymentSchemas.void)
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan({ replacesId: req.body.id }, req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
+        auditBefore(req, auditOf(plan));
         await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock });
 
         logger.warn('Payment voided', { paymentId: req.body.id, customerId: plan.customer.key, recalculated: plan.preview.recalculated.length });
@@ -314,6 +324,7 @@ router.post('/delete', authMiddleware, requireAdmin, validate(paymentSchemas.rem
         if (await getTransactionModel().findOne({ working_year: req.workingYear, closed_by_payment: payment._id }).lean()) {
             throw new APIError('Lần trả này vẫn đang gắn với một khoản đã tất toán nên không xóa được.', 409, ErrorCodes.VALIDATION_ERROR);
         }
+        auditBefore(req, payment);
         await deleteTogether([{ model: Payment, filter: { _id: payment._id } }], req.moneyLock);
 
         logger.warn('Voided payment deleted', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, by: req.currentUser.username });
@@ -338,6 +349,7 @@ router.post('/recalc', authMiddleware, requireAdmin, validate(paymentSchemas.rec
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan({ customerId: req.body.customer_id, recalculate: true }, req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
+        auditBefore(req, auditOf(plan));
         await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock });
 
         logger.warn('Payments recalculated', { customerId: plan.customer.key, recalculated: plan.preview.recalculated.length, by: req.currentUser.username });
