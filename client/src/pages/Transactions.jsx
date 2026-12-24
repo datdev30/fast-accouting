@@ -1155,7 +1155,7 @@ export default function Transactions() {
                             form="tx-form"
                             action="save"
                             loading={createMutation.isPending || updateMutation.isPending}
-                            className="max-lg:!min-w-fit"
+                            className={clsx('max-lg:!min-w-fit', !editingId && 'max-lg:!flex-none')}
                         >
                             {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
                         </Button>

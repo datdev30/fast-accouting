@@ -41,6 +41,7 @@ const ACTIONS = [
     ['POST /system-notifications', 'Thêm thông báo'],
     ['PATCH /system-notifications/', 'Sửa thông báo'],
     ['PUT /working-year', 'Đổi năm làm việc'],
+    ['POST /audit-logs/delete-secure', 'Xóa nhật ký thao tác'],
     ['PUT /drive-oauth', 'Sửa kết nối Google Drive'],
     ['POST /drive-oauth', 'Kết nối Google Drive'],
     ['POST /reports', 'Xuất PDF nhiều khách'],

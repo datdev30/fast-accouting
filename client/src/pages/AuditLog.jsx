@@ -1,22 +1,34 @@
 import { Fragment, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRight, Banknote, Check, ChevronLeft, ChevronRight, Download, History, LogIn, LogOut, MonitorSmartphone, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Banknote, BrushCleaning, Check, ChevronDown, ChevronLeft, ChevronRight, Download, History, LogIn, LogOut, MonitorSmartphone, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Link, Navigate } from 'react-router-dom';
 import AppModal from '../components/AppModal';
 import Avatar from '../components/Avatar';
+import Button from '../components/Button';
 import DateRangeFilter from '../components/DateRangeFilter';
+import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import EmptyState from '../components/EmptyState';
 import { ErrorStates } from '../components/ErrorState';
+import Popover from '../components/Popover';
 import SelectMenu from '../components/SelectMenu';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
-import { getAuditLog, getAuditLogs, getCustomers } from '../services/api';
+import { useToast } from '../context/ToastContext';
+import { countAuditLogs, deleteAuditLogsSecure, getAuditLog, getAuditLogs, getCustomers } from '../services/api';
 import { auditContent, auditTime, deviceName, groupByDay, splitSubject } from '../utils/auditLog';
+import { getApiErrorMessage } from '../utils/errorMessage';
 import { todayYmd, toDisplayDate } from '../utils/dateUtils';
 
 const PAGE_SIZE = 50;
 const NO_FILTER = { username: '', action: '', from: '', to: '', failed: false };
+const DELETE_RANGES = [
+    { value: 'hour', label: '1 giờ qua' },
+    { value: 'day', label: '1 ngày qua' },
+    { value: 'week', label: '1 tuần qua' },
+    { value: 'month', label: '1 tháng qua', hint: '30 ngày' },
+    { value: 'all', label: 'Toàn thời gian' },
+];
 
 /** Biểu tượng và màu theo loại thao tác; mẫu khớp đầu tiên được dùng. */
 const KINDS = [
@@ -153,6 +165,50 @@ function AuditDetail({ log, customerNames, onClose }) {
     );
 }
 
+/** Nút xóa nhanh: chọn một khoảng gần đây để xóa toàn bộ nhật ký trong khoảng đó. Dưới xl là nút tròn nổi ở góc dưới phải. */
+function DeleteRangeMenu({ onSelect }) {
+    const buttonRef = useRef(null);
+    const [open, setOpen] = useState(false);
+    const close = () => {
+        setOpen(false);
+        buttonRef.current?.focus();
+    };
+    return (
+        <>
+            <button
+                ref={buttonRef}
+                type="button"
+                className="btn btn-delete shrink-0 max-xl:!fixed max-xl:bottom-[calc(var(--tabbar-h,0px)+16px)] max-xl:right-[16px] max-xl:z-30 max-xl:!h-[56px] max-xl:!w-[56px] max-xl:!border-0 max-xl:!bg-emerald-700 max-xl:!p-0 max-xl:!text-white max-xl:shadow-lg max-xl:active:!bg-emerald-800"
+                aria-label="Xóa nhanh nhật ký"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                onClick={() => setOpen((v) => !v)}
+            >
+                <BrushCleaning className="!h-[28px] !w-[28px] xl:!h-4 xl:!w-4" aria-hidden />
+                <span className="max-xl:hidden">Xóa nhanh</span>
+                <ChevronDown size={14} className="opacity-60 max-xl:hidden" aria-hidden />
+            </button>
+            <Popover anchorRef={buttonRef} open={open} onClose={close} title="Xóa nhật ký trong" minWidth={220} className="select-menu__panel">
+                {DELETE_RANGES.map((range, i) => (
+                    <button
+                        key={range.value}
+                        type="button"
+                        autoFocus={i === 0}
+                        className={clsx('select-menu__option hover:bg-slate-50', range.value === 'all' && 'text-red-700')}
+                        onClick={() => {
+                            close();
+                            onSelect(range);
+                        }}
+                    >
+                        <span className="min-w-0 flex-1 text-left">{range.label}</span>
+                        {range.hint && <span className="text-xs font-medium text-slate-500">{range.hint}</span>}
+                    </button>
+                ))}
+            </Popover>
+        </>
+    );
+}
+
 /** Màn hình để quản trị viên theo dõi ai đã làm gì, lúc nào. */
 export default function AuditLog() {
     const { user } = useAuth();
@@ -160,7 +216,12 @@ export default function AuditLog() {
     const [filter, setFilter] = useState(NO_FILTER);
     const [page, setPage] = useState(1);
     const [selected, setSelected] = useState(null);
+    const [checkedIds, setCheckedIds] = useState([]);
+    /** Việc xóa đang chờ nhập PIN: { ids } hoặc { range }. */
+    const [deleting, setDeleting] = useState(null);
     const listRef = useRef(null);
+    const queryClient = useQueryClient();
+    const { showToast } = useToast();
 
     const { data, isLoading, isFetching, error, refetch } = useQuery({
         queryKey: ['audit-logs', filter, page],
@@ -173,18 +234,43 @@ export default function AuditLog() {
     const customerNames = useMemo(() => new Map((customers ?? []).map((c) => [c.id, c.name])), [customers]);
     const groups = useMemo(() => groupByDay(data?.items ?? []), [data]);
 
+    const items = data?.items ?? [];
+    const checked = items.filter((log) => checkedIds.includes(log._id));
+    const range = deleting?.range;
+    const { data: rangeCount, isError: countFailed } = useQuery({
+        queryKey: ['audit-logs-count', range?.value],
+        queryFn: () => countAuditLogs(range.value),
+        enabled: Boolean(range),
+        staleTime: 0,
+        gcTime: 0,
+    });
+    const deleteMutation = useMutation({
+        mutationFn: (pin) => deleteAuditLogsSecure(range ? { range: range.value, pin } : { log_ids: deleting.ids, pin }),
+        onSuccess: ({ deleted }) => {
+            setDeleting(null);
+            setCheckedIds([]);
+            setPage(1);
+            queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
+            showToast('Thành công', `Đã xóa ${deleted.toLocaleString('vi-VN')} dòng nhật ký`, 'success');
+        },
+        onError: (err) => showToast('Lỗi', getApiErrorMessage(err, 'Xóa nhật ký thao tác'), 'error'),
+    });
+
     if (!isAdmin) return <Navigate to="/overview" replace />;
 
     const change = (part) => {
         setFilter((current) => ({ ...current, ...part }));
         setPage(1);
+        setCheckedIds([]);
     };
     const goToPage = (next) => {
         setPage(next);
+        setCheckedIds([]);
         listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     const filtered = Object.values(filter).some(Boolean);
     const options = (names) => [{ value: '', label: 'Tất cả' }, ...(names ?? []).map((name) => ({ value: name, label: name }))];
+    const toggle = (ids, on) => setCheckedIds((current) => (on ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id))));
     const openOnKey = (log) => (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -192,9 +278,12 @@ export default function AuditLog() {
     };
 
     return (
-        <div className="space-y-4 lg:space-y-6">
+        <div className="space-y-4 max-xl:pb-20 lg:space-y-6">
             <div className="space-y-3">
-                <h1 className="font-heading text-xl font-bold text-slate-900 md:text-2xl">Nhật ký thao tác</h1>
+                <div className="flex items-center gap-3">
+                    <h1 className="flex-1 font-heading text-xl font-bold text-slate-900 md:text-2xl">Nhật ký thao tác</h1>
+                    <DeleteRangeMenu onSelect={(value) => setDeleting({ range: value })} />
+                </div>
                 <div className="-my-1.5 flex gap-2 overflow-x-auto py-1.5" role="group" aria-label="Bộ lọc" style={{ scrollbarWidth: 'none' }}>
                     <DateRangeFilter startDate={filter.from} endDate={filter.to} onChange={(from, to) => change({ from, to })} />
                     <SelectMenu className="shrink-0" chip="Người dùng" value={filter.username} onChange={(username) => change({ username })} options={options(data?.usernames)} />
@@ -251,6 +340,18 @@ export default function AuditLog() {
                                 <caption className="sr-only">Nhật ký thao tác, mới nhất ở trên</caption>
                                 <thead className="table-head">
                                     <tr>
+                                        <th scope="col" className="table-th w-10 !p-0">
+                                            <label className="flex min-h-11 cursor-pointer items-center pl-4">
+                                                <input
+                                                    type="checkbox"
+                                                    className="checkbox"
+                                                    aria-label="Chọn tất cả dòng trên trang này"
+                                                    ref={(el) => { if (el) el.indeterminate = checked.length > 0 && checked.length < items.length; }}
+                                                    checked={checked.length === items.length}
+                                                    onChange={(e) => toggle(items.map((log) => log._id), e.target.checked)}
+                                                />
+                                            </label>
+                                        </th>
                                         {['Giờ', 'Người dùng', 'Thao tác', 'Đối tượng', 'Thiết bị'].map((header) => <th key={header} scope="col" className="table-th whitespace-nowrap text-left">{header}</th>)}
                                         <th scope="col" className="table-th whitespace-nowrap text-center">Kết quả</th>
                                     </tr>
@@ -258,7 +359,7 @@ export default function AuditLog() {
                                 {groups.map((group) => (
                                     <tbody key={group.day} className="divide-y divide-slate-100">
                                         <tr className="bg-slate-50">
-                                            <th scope="rowgroup" colSpan={6} className="px-4 py-2 text-left text-[13px] font-semibold tabular-nums text-slate-600">{dayLabel(group.day)}</th>
+                                            <th scope="rowgroup" colSpan={7} className="px-4 py-2 text-left text-[13px] font-semibold tabular-nums text-slate-600">{dayLabel(group.day)}</th>
                                         </tr>
                                         {group.items.map((log) => (
                                             <tr
@@ -268,10 +369,22 @@ export default function AuditLog() {
                                                 onKeyDown={openOnKey(log)}
                                                 className={clsx(
                                                     'table-row cursor-pointer border-l-4 transition-colors',
-                                                    selected?._id === log._id ? 'border-l-blue-600 !bg-blue-50/70' : 'border-l-transparent hover:bg-slate-50/90',
-                                                    !log.ok && selected?._id !== log._id && '!bg-red-50/60'
+                                                    selected?._id === log._id || checkedIds.includes(log._id)
+                                                        ? 'border-l-blue-600 !bg-blue-50/70'
+                                                        : log.ok ? 'border-l-transparent hover:bg-slate-50/90' : 'border-l-transparent !bg-red-50/60'
                                                 )}
                                             >
+                                                <td className="table-td !p-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                                                    <label className="flex min-h-11 cursor-pointer items-center pl-4">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="checkbox"
+                                                            aria-label={`Chọn ${log.action} lúc ${auditTime(log.at).time}`}
+                                                            checked={checkedIds.includes(log._id)}
+                                                            onChange={(e) => toggle([log._id], e.target.checked)}
+                                                        />
+                                                    </label>
+                                                </td>
                                                 <td className="table-td whitespace-nowrap font-mono tabular-nums">{auditTime(log.at).time}</td>
                                                 <td className="table-td">
                                                     <span className="flex items-center gap-2.5">
@@ -309,6 +422,34 @@ export default function AuditLog() {
                     </>
                 )}
             </div>
+
+            {checked.length > 0 && (
+                <div className="fixed bottom-6 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-slate-200 bg-white py-2 pl-5 pr-2 text-sm shadow-xl xl:flex" role="status">
+                    <span className="mr-1 tabular-nums">Đã chọn <strong>{checked.length}</strong></span>
+                    <Button onClick={() => setCheckedIds([])}>Bỏ chọn</Button>
+                    <Button action="delete" look="danger" onClick={() => setDeleting({ ids: checked.map((log) => log._id) })} />
+                </div>
+            )}
+
+            <DeleteConfirmationModal
+                isOpen={Boolean(deleting)}
+                onClose={() => setDeleting(null)}
+                onConfirm={(pin) => deleteMutation.mutate(pin)}
+                title={range ? `Xóa nhật ký: ${range.label.toLowerCase()}` : `Xóa ${deleting?.ids.length ?? 0} dòng nhật ký`}
+                warningMessage={!range ? undefined
+                    : countFailed ? 'Không đếm được số dòng sẽ xóa. Đóng rồi thử lại.'
+                        : rangeCount === undefined ? 'Đang đếm số dòng sẽ xóa…'
+                            : rangeCount === 0 ? 'Không có dòng nào trong khoảng này.'
+                                : `Xóa ${rangeCount.toLocaleString('vi-VN')} dòng của tất cả người dùng, không theo bộ lọc đang chọn. Không thể khôi phục sau khi xóa.`}
+                items={range ? undefined : items.filter((log) => deleting?.ids.includes(log._id)).map((log) => ({
+                    id: log._id,
+                    title: log.action,
+                    note: `${auditTime(log.at).time} · ${auditTime(log.at).day}`,
+                    value: log.username ?? 'Không rõ',
+                }))}
+                disabled={Boolean(range) && !rangeCount}
+                isDeleting={deleteMutation.isPending}
+            />
 
             {selected && <AuditDetail log={selected} customerNames={customerNames} onClose={() => setSelected(null)} />}
         </div>
