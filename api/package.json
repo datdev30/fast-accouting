@@ -7,7 +7,7 @@
     "scripts": {
         "dev": "node --watch index.js",
         "start": "node index.js",
-        "test": "node --test \"utils/*.test.js\"",
+        "test": "node --test \"utils/*.test.js\" \"db/*.test.js\"",
         "backup:export": "node scripts/backup-export.js",
         "backup:import": "node scripts/backup-import.js",
         "backfill:working-year": "node scripts/backfill-working-year.js",
