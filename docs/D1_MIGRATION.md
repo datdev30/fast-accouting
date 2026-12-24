@@ -311,7 +311,7 @@ Quay lại:
 
   Thấy dòng `ĐẠT` thì đổi tên database trong `MONGODB_URI` thành `fastaccounting_2`, đặt `DATA_STORE=mongo`, bỏ `READ_ONLY` và deploy lại. Database cũ không bị đụng tới.
 
-Web chạy trên D1 từ 24/12/2026. Dữ liệu cũ trong MongoDB đã sao lưu về máy và sẽ xóa sau khi nhật ký chạy ổn trên web; khi đó MongoDB chỉ còn bảng `audit_logs`. Khi các bảng cũ đã xóa thì không quay lại bằng cách đổi `DATA_STORE=mongo` được nữa, phải chuyển ngược như trên.
+Web chạy trên D1 từ 24/12/2026. Cùng ngày, 12 bảng cũ trong MongoDB đã được sao lưu về máy rồi xóa; MongoDB chỉ còn bảng `audit_logs`. Vì vậy không quay lại bằng cách đổi `DATA_STORE=mongo` được nữa, phải chuyển ngược như trên.
 
 ### Nhật ký thao tác (`audit_logs` trong MongoDB)
 
