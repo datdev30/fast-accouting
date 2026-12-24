@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import mongoose from 'mongoose';
 import { useFakeD1 } from './d1TestDb.js';
-import { changedTables, copyToD1, MIGRATE_COLLECTIONS, readTables, rehearse, verifyD1 } from './migrateToD1.js';
+import { changedTables, copyToD1, copyToMongo, MIGRATE_COLLECTIONS, readTables, rehearse, verifyCopy } from './migrateToD1.js';
 
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
 let sqlite;
@@ -28,7 +28,7 @@ test('chuyển thử rồi chuyển thật: mọi trường và công nợ khớ
     assert.deepEqual(await rehearse(data), []);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM users').get().n, 0);
     await copyToD1(data);
-    assert.deepEqual(await verifyD1(data), []);
+    assert.deepEqual(await verifyCopy(data), []);
     await assert.rejects(copyToD1(data), /đã có dữ liệu/);
 });
 
@@ -37,8 +37,8 @@ test('đối chiếu phát hiện lệch một đồng, thiếu và thừa bản
     await copyToD1(data);
     sqlite.exec(`UPDATE transactions SET amount = amount + 1 WHERE id = 'GD0002'; DELETE FROM users;`);
     sqlite.exec(`UPDATE payments SET lines = replace(lines, '"closed":false', '"closed":true')`);
-    const problems = (await verifyD1(data)).join('\n');
-    for (const pattern of [/lệch trường "amount"/, /lệch trường "lines"/, /Công nợ lệch: 2026\/KH002/, /users: MongoDB có 1 bản ghi, D1 có 0/]) assert.match(problems, pattern);
+    const problems = (await verifyCopy(data)).join('\n');
+    for (const pattern of [/lệch trường "amount"/, /lệch trường "lines"/, /Công nợ lệch: 2026\/KH002/, /users: nguồn có 1 bản ghi, đích có 0/]) assert.match(problems, pattern);
     assert.doesNotMatch(problems, /2025\/KH001/);
 });
 
@@ -58,4 +58,28 @@ test('biết khi MongoDB có người ghi trong lúc chuyển', async () => {
     assert.deepEqual(changedTables(before, { ...before, transactions: [...before.transactions].reverse() }), []);
     assert.deepEqual(changedTables(before, { ...before, users: after.users }), ['users']);
     assert.equal((await readTables()).customers.length, 0);
+});
+
+const uri = process.env.MONGODB_TEST_URI;
+test('chuyển ngược về database MongoDB mới, giữ đúng dữ liệu, kiểu _id và index', { skip: !uri }, async () => {
+    assert.equal(new URL(uri).hostname, '127.0.0.1');
+    const data = source();
+    await copyToD1(data);
+    const rows = await readTables();
+    await mongoose.connect(uri, { dbName: 'fastaccounting_reverse_test', autoIndex: false, autoCreate: false });
+    try {
+        await mongoose.connection.dropDatabase();
+        process.env.DATA_STORE = 'mongo';
+        await copyToMongo(rows);
+        assert.deepEqual(await verifyCopy(rows), []);
+        assert.deepEqual(await verifyCopy(data), []);
+        const [user] = await mongoose.connection.db.collection('users').find().toArray();
+        assert.ok(user._id instanceof mongoose.Types.ObjectId);
+        const indexes = await mongoose.connection.db.collection('transactions').indexes();
+        assert.ok(indexes.some((index) => index.unique && index.key.carried_from));
+        await assert.rejects(copyToMongo(rows), /đã có dữ liệu/);
+    } finally {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+    }
 });

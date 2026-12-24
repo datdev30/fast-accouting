@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1 đến 5. Ngày 2026-12-24 đã chép thử dữ liệu thật lên D1 `fast-accounting` và đối chiếu đạt; web vẫn dùng MongoDB. Phải làm trống database này trước khi chuyển thật. Giới hạn của D1 lấy từ tài liệu Cloudflare cùng ngày.
+Trạng thái: đã xong bước 1 đến 5; công cụ cho bước 6 (chế độ chỉ đọc, script chuyển ngược) đã xong và tập thử ở máy, chưa chuyển thật. Ngày 2026-12-24 đã chép thử dữ liệu thật lên D1 `fast-accounting` và đối chiếu đạt; web vẫn dùng MongoDB. Phải làm trống database này trước khi chuyển thật. Giới hạn của D1 lấy từ tài liệu Cloudflare cùng ngày.
 
 ## 1. Quyết định chính
 
@@ -275,18 +275,43 @@ Bộ test chung nằm ở `api/db/models.test.js`. Phần D1 luôn chạy bằng
 
 ## 7. Ngày chuyển thật và cách quay lại
 
-1. Báo người dùng ngừng nhập, bật chế độ chỉ đọc (biến `READ_ONLY=1`, chặn mọi lệnh ghi trừ đăng nhập).
-2. Tải file sao lưu, chạy script với `--apply`, chờ đối chiếu đạt.
-3. Đặt `DATA_STORE=d1` trên Vercel và deploy lại, vẫn chỉ đọc.
-4. So vài khách trên web với số trước khi chuyển, rồi tắt chỉ đọc.
-5. Ghi thử một khoản nhỏ, trả một phần, hủy, xóa.
+Làm trước, không ảnh hưởng người dùng:
+
+- Gộp nhánh vào `main` và deploy. Chưa đặt `DATA_STORE` thì web vẫn dùng MongoDB.
+- Đặt `D1_GATEWAY_URL` và `D1_GATEWAY_SECRET` trên Vercel, lấy từ `d1-gateway/.env.remote`.
+- Tạo một thông báo hệ thống báo giờ bảo trì.
+
+Ngày chuyển:
+
+1. Đặt `READ_ONLY=1` trên Vercel rồi deploy lại. Web chỉ còn xem và đăng nhập; lưu gì cũng báo đang bảo trì.
+2. Tải file sao lưu từ web.
+3. Làm trống D1, trong thư mục `d1-gateway/`. Lệnh này xóa hết dữ liệu trong D1, chỉ chạy khi web còn dùng MongoDB:
+
+   ```powershell
+   npx wrangler d1 execute DB --remote --command "DELETE FROM payments; DELETE FROM transactions; DELETE FROM customers; DELETE FROM users; DELETE FROM interest_configs; DELETE FROM counters; DELETE FROM bank_account_config; DELETE FROM system_notifications; DELETE FROM app_settings; DELETE FROM drive_oauth_config; DELETE FROM locks;"
+   ```
+
+4. Chuyển dữ liệu, trong thư mục `api/`. Phải thấy dòng `ĐẠT` mới đi tiếp:
+
+   ```powershell
+   node --env-file=../d1-gateway/.env.remote scripts/mongo-to-d1.js --apply
+   ```
+
+5. Đặt `DATA_STORE=d1` trên Vercel và deploy lại, vẫn chỉ đọc. So tổng nợ và vài khách với số script đã in.
+6. Bỏ `READ_ONLY` và deploy lại. Ghi thử một khoản nhỏ, trả một phần, hủy, xóa.
 
 Quay lại:
 
-- **Trước khi tắt chỉ đọc:** đổi `DATA_STORE=mongo` và deploy lại, không mất gì.
-- **Sau khi đã có dữ liệu mới trên D1:** MongoDB thiếu phần mới. Phải bật chỉ đọc rồi chạy script chiều ngược, có đổi chuỗi `_id` về ObjectId và xử lý các bản ghi đã xóa. Script này cần viết và thử trước ngày chuyển.
+- **Trước khi bỏ chỉ đọc:** đặt `DATA_STORE=mongo` và deploy lại, không mất gì.
+- **Sau khi đã có dữ liệu mới trên D1:** đặt `READ_ONLY=1` và deploy lại, rồi chuyển ngược vào một database MongoDB mới, trong thư mục `api/`:
 
-Giữ nguyên database MongoDB, không ghi thêm, ít nhất 30 ngày.
+  ```powershell
+  node --env-file=../d1-gateway/.env.remote scripts/d1-to-mongo.js --apply --db fastaccounting_2
+  ```
+
+  Thấy dòng `ĐẠT` thì đổi tên database trong `MONGODB_URI` thành `fastaccounting_2`, đặt `DATA_STORE=mongo`, bỏ `READ_ONLY` và deploy lại. Database cũ không bị đụng tới.
+
+Giữ nguyên database MongoDB cũ, không ghi thêm, ít nhất 30 ngày.
 
 ## 8. Chưa xác minh
 

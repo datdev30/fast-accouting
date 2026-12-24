@@ -1,4 +1,4 @@
-/** Kiểm tra, ghi và đối chiếu dữ liệu khi chuyển từ MongoDB sang D1. Thông báo chỉ nêu mã và tên trường, không in giá trị. */
+/** Kiểm tra, ghi và đối chiếu dữ liệu khi chuyển giữa MongoDB và D1. Thông báo chỉ nêu mã và tên trường, không in giá trị. */
 import { acquireMoneyLock, releaseMoneyLock } from '../middleware/moneyLock.js';
 import { buildCustomerIdResolver, calculateCustomerDebt } from '../utils/customerHelpers.js';
 import { vnDay } from '../utils/interest.js';
@@ -59,17 +59,17 @@ function checkRows(name, docs) {
     return problems;
 }
 
-/** So từng trường của từng bản ghi; trường nguồn không có thì D1 phải trống hoặc mang giá trị mặc định của schema. */
+/** So từng trường của từng bản ghi; trường nguồn không có thì đích phải trống hoặc mang giá trị mặc định của schema. */
 export function compareTables(source, target) {
     const problems = [];
     for (const [name, docs] of Object.entries(source)) {
         const schema = schemaOf(name);
         const rows = new Map(target[name].map((row) => [String(row._id), row]));
-        if (docs.length !== target[name].length) problems.push(`${name}: MongoDB có ${docs.length} bản ghi, D1 có ${target[name].length}`);
+        if (docs.length !== target[name].length) problems.push(`${name}: nguồn có ${docs.length} bản ghi, đích có ${target[name].length}`);
         for (const doc of docs) {
             const row = rows.get(String(doc._id));
             if (!row) {
-                problems.push(`${name} ${doc._id}: không có trong D1`);
+                problems.push(`${name} ${doc._id}: không có ở đích`);
                 continue;
             }
             for (const column of columnsOf(schema)) {
@@ -95,8 +95,8 @@ export function debtsByCustomer({ customers, transactions, payments }, asOf = vn
     return debts;
 }
 
-/** Đọc lại toàn bộ D1 rồi so số bản ghi, từng trường và công nợ từng khách với dữ liệu nguồn. */
-export async function verifyD1(source) {
+/** Đọc lại toàn bộ nơi lưu đang chọn rồi so số bản ghi, từng trường và công nợ từng khách với dữ liệu nguồn. */
+export async function verifyCopy(source) {
     const target = await readTables();
     const asOf = vnDay();
     const [before, after] = [debtsByCustomer(source, asOf), debtsByCustomer(target, asOf)];
@@ -153,9 +153,14 @@ export async function rehearse(source) {
             }
         }
         // Đã có lỗi thì chắc chắn lệch, không cần liệt kê thêm
-        return problems.length || failed.length ? [...problems, ...failed] : verifyD1(source);
+        return problems.length || failed.length ? [...problems, ...failed] : verifyCopy(source);
     });
 }
+
+const restoreAll = (source, lock) => restoreTogether(Object.entries(source).map(([name, docs]) => ({
+    model: MIGRATE_COLLECTIONS[name](),
+    ops: docs.map((replacement) => ({ replaceOne: { replacement } })),
+})), lock);
 
 /** Ghi tất cả vào D1 trong một transaction; D1 đã có dữ liệu thì dừng. */
 export async function copyToD1(source) {
@@ -164,13 +169,23 @@ export async function copyToD1(source) {
         for (const [name, rows] of Object.entries(await readTables())) {
             if (rows.length) throw new Error(`D1 đã có dữ liệu ở bảng ${name}, chưa ghi gì. Chỉ chuyển vào database trống.`);
         }
-        await restoreTogether(Object.entries(source).map(([name, docs]) => ({
-            model: MIGRATE_COLLECTIONS[name](),
-            ops: docs.map((replacement) => ({ replaceOne: { replacement } })),
-        })), lock);
+        await restoreAll(source, lock);
     } finally {
         await releaseMoneyLock(lock);
     }
+}
+
+/** Ghi tất cả vào database MongoDB đang kết nối, tạo index trước; database đã có bảng thì dừng. */
+export async function copyToMongo(source) {
+    const { db, name } = MIGRATE_COLLECTIONS.users().db;
+    if ((await db.listCollections({}, { nameOnly: true }).toArray()).length) {
+        throw new Error(`Database MongoDB "${name}" đã có dữ liệu, chưa ghi gì. Chỉ chuyển vào database mới.`);
+    }
+    for (const getModel of Object.values(MIGRATE_COLLECTIONS)) {
+        // 197: hai bảng cấu hình khai báo thừa index trên _id, MongoDB vốn đã có sẵn
+        await getModel().createIndexes().catch((error) => { if (error.code !== 197) throw error; });
+    }
+    await restoreAll(source);
 }
 
 /** Các bảng đã đổi giữa hai lần đọc nguồn, tức là có người ghi trong lúc chuyển. */
@@ -178,3 +193,24 @@ export const changedTables = (before, after) => Object.keys(before).filter((name
     const sorted = (rows) => rows.map((row) => JSON.stringify(normalize(row))).sort();
     return !same(sorted(before[name]), sorted(after[name]));
 });
+
+const MAX_SHOWN = 50;
+
+/** In danh sách lỗi rồi dừng. */
+export function stopOn(problems, message) {
+    if (!problems.length) return;
+    problems.slice(0, MAX_SHOWN).forEach((problem) => console.error(`  - ${problem}`));
+    if (problems.length > MAX_SHOWN) console.error(`  ... và ${problems.length - MAX_SHOWN} lỗi khác`);
+    throw new Error(message);
+}
+
+/** In số bản ghi từng bảng và tổng công nợ từng năm để so với web. */
+export function printTotals(source) {
+    const money = (value) => Math.round(value).toLocaleString('vi-VN');
+    for (const [name, docs] of Object.entries(source)) console.log(`  ${name}: ${docs.length}`);
+    const years = Map.groupBy(Object.entries(debtsByCustomer(source)), ([key]) => key.split('/')[0]);
+    for (const [year, rows] of [...years].sort()) {
+        const sum = (field) => money(rows.reduce((total, [, debt]) => total + debt[field], 0));
+        console.log(`  Năm ${year}: ${rows.length} khách, gốc ${sum('lifetimePrincipal')}, lãi ${sum('lifetimeInterest')}, đã thu ${sum('collected')}, còn nợ ${sum('totalDebt')}`);
+    }
+}

@@ -7,27 +7,7 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import { assertD1Config } from '../db/d1Client.js';
-import { changedTables, copyToD1, debtsByCustomer, MIGRATE_COLLECTIONS, readTables, rehearse, verifyD1 } from '../db/migrateToD1.js';
-
-const MAX_SHOWN = 50;
-
-/** In danh sách lỗi rồi dừng. */
-function stopOn(problems, message) {
-    if (!problems.length) return;
-    problems.slice(0, MAX_SHOWN).forEach((problem) => console.error(`  - ${problem}`));
-    if (problems.length > MAX_SHOWN) console.error(`  ... và ${problems.length - MAX_SHOWN} lỗi khác`);
-    throw new Error(message);
-}
-
-function printTotals(source) {
-    const money = (value) => Math.round(value).toLocaleString('vi-VN');
-    for (const [name, docs] of Object.entries(source)) console.log(`  ${name}: ${docs.length}`);
-    const years = Map.groupBy(Object.entries(debtsByCustomer(source)), ([key]) => key.split('/')[0]);
-    for (const [year, rows] of [...years].sort()) {
-        const sum = (field) => money(rows.reduce((total, [, debt]) => total + debt[field], 0));
-        console.log(`  Năm ${year}: ${rows.length} khách, gốc ${sum('lifetimePrincipal')}, lãi ${sum('lifetimeInterest')}, đã thu ${sum('collected')}, còn nợ ${sum('totalDebt')}`);
-    }
-}
+import { changedTables, copyToD1, MIGRATE_COLLECTIONS, printTotals, readTables, rehearse, stopOn, verifyCopy } from '../db/migrateToD1.js';
 
 async function main() {
     const apply = process.argv.includes('--apply');
@@ -57,7 +37,7 @@ async function main() {
     console.log(`Ghi vào D1 qua ${new URL(process.env.D1_GATEWAY_URL).host}...`);
     process.env.DATA_STORE = 'd1';
     await copyToD1(source);
-    const problems = await verifyD1(source);
+    const problems = await verifyCopy(source);
     process.env.DATA_STORE = 'mongo';
     const changed = changedTables(source, await readTables()).map((name) => `${name}: có thay đổi trên MongoDB trong lúc chuyển`);
     stopOn([...problems, ...changed], 'KHÔNG ĐẠT. D1 đã có dữ liệu nhưng không dùng được, giữ nguyên DATA_STORE và chuyển lại vào database trống.');
