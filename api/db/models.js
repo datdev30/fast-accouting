@@ -1,7 +1,8 @@
 /**
- * Resolve models for current DATA_STORE (mongo mongoose | firestore adapters).
+ * Resolve models for current DATA_STORE (mongo mongoose | firestore | d1 adapters).
  */
-import { isFirestore } from './dataStore.js';
+import { getDataStore } from './dataStore.js';
+import { createD1Model } from './d1ModelFactory.js';
 import { createFsModel } from './fsModelFactory.js';
 import { hashPassword, hashPin } from '../utils/userAuth.js';
 import { activeNotificationFilter } from '../models/SystemNotification.js';
@@ -35,39 +36,24 @@ fsModels.users.hashPassword = hashPassword;
 fsModels.users.hashPin = hashPin;
 fsModels.system_notifications.activeFilter = activeNotificationFilter;
 
-export function getCustomerModel() {
-    return isFirestore() ? fsModels.customers : MongoCustomer;
-}
-export function getTransactionModel() {
-    return isFirestore() ? fsModels.transactions : MongoTransaction;
-}
-export function getPaymentModel() {
-    return isFirestore() ? fsModels.payments : MongoPayment;
-}
-export function getUserModel() {
-    return isFirestore() ? fsModels.users : MongoUser;
-}
-export function getInterestConfigModel() {
-    return isFirestore() ? fsModels.interest_configs : MongoInterestConfig;
-}
-export function getCounterModel() {
-    return isFirestore() ? fsModels.counters : MongoCounter;
-}
-export function getBankAccountConfigModel() {
-    return isFirestore() ? fsModels.bank_account_config : MongoBankAccountConfig;
-}
-export function getDriveOAuthConfigModel() {
-    return isFirestore() ? fsModels.drive_oauth_config : MongoDriveOAuthConfig;
-}
-export function getSystemNotificationModel() {
-    return isFirestore() ? fsModels.system_notifications : MongoSystemNotification;
-}
-export function getAppSettingsModel() {
-    return isFirestore() ? fsModels.app_settings : MongoAppSettings;
+/** Hàm lấy model của một bảng theo DATA_STORE đang chọn. */
+function modelGetter(MongoModel, fsModel) {
+    const models = { mongo: MongoModel, firestore: fsModel, d1: createD1Model(MongoModel) };
+    return () => models[getDataStore()];
 }
 
-/** Chỉ dùng với MongoDB; Firestore giữ khóa bằng transaction. */
-export const getLockModel = () => MongoLock;
+export const getCustomerModel = modelGetter(MongoCustomer, fsModels.customers);
+export const getTransactionModel = modelGetter(MongoTransaction, fsModels.transactions);
+export const getPaymentModel = modelGetter(MongoPayment, fsModels.payments);
+export const getUserModel = modelGetter(MongoUser, fsModels.users);
+export const getInterestConfigModel = modelGetter(MongoInterestConfig, fsModels.interest_configs);
+export const getCounterModel = modelGetter(MongoCounter, fsModels.counters);
+export const getBankAccountConfigModel = modelGetter(MongoBankAccountConfig, fsModels.bank_account_config);
+export const getDriveOAuthConfigModel = modelGetter(MongoDriveOAuthConfig, fsModels.drive_oauth_config);
+export const getSystemNotificationModel = modelGetter(MongoSystemNotification, fsModels.system_notifications);
+export const getAppSettingsModel = modelGetter(MongoAppSettings, fsModels.app_settings);
+/** Không dùng với Firestore, nơi khóa được giữ bằng transaction. */
+export const getLockModel = modelGetter(MongoLock);
 
 /** Các bảng có trong bản sao lưu. Token Google Drive là khóa bí mật nên không đưa vào file. */
 export const BACKUP_COLLECTIONS = {

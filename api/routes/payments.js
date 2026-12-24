@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import express from 'express';
 import { getPaymentModel, getTransactionModel } from '../db/models.js';
+import { deleteTogether, saveTogether } from '../db/writeTogether.js';
 import { authMiddleware, requireAdmin, requireAdminOrSale } from '../middleware/auth.js';
 import { moneyLock } from '../middleware/moneyLock.js';
 import { paymentSchemas, validate } from '../middleware/validation.js';
@@ -161,12 +162,8 @@ async function buildPlan({ customerId, entry, replacesId, recalculate = false },
     };
 }
 
-/**
- * Ghi kế hoạch đã duyệt: cập nhật các khoản, các lần trả sau, hủy lần cũ rồi tạo lần mới.
- * Lỗi giữa chừng thì trả các bản ghi đã sửa về như trước.
- * ponytail: hoàn tác bằng tay, không chống được việc tiến trình bị tắt giữa chừng; cần thì dùng transaction của DB.
- */
-async function applyPlan(plan, { workingYear, user, note = '' }) {
+/** Ghi kế hoạch đã duyệt: cập nhật các khoản, các lần trả sau, hủy lần cũ rồi tạo lần mới, tất cả trong một lần ghi. */
+async function applyPlan(plan, { workingYear, user, lock, note = '' }) {
     const Payment = getPaymentModel();
     const Transaction = getTransactionModel();
     const now = new Date();
@@ -199,53 +196,40 @@ async function applyPlan(plan, { workingYear, user, note = '' }) {
             closed_by_payment: closure.payment._id ?? newId,
         } : REOPENED;
         if (!closure && current.status === 'OPEN') continue;
-        changes.push({ model: Transaction, filter: { working_year: workingYear, $or: [{ id: key }, { _id: key }] }, before: pick(current, Object.keys(set)), set });
+        changes.push({ model: Transaction, filter: { working_year: workingYear, $or: [{ id: key }, { _id: key }] }, set });
     }
     for (const { payment, allocation } of plan.laterResults) {
         if (lineFigures(payment.lines) === lineFigures(allocation.lines)) continue;
         const revision = { ...pick(payment, FIGURES), replaced_at: now, replaced_by: username, cause: plan.old?._id ?? newId ?? 'recalc' };
         const set = { ...pick(allocation, FIGURES), revisions: [...(payment.revisions ?? []), revision] };
-        changes.push({ model: Payment, filter: { _id: payment._id }, before: { ...pick(payment, FIGURES), revisions: payment.revisions ?? [] }, set });
+        changes.push({ model: Payment, filter: { _id: payment._id }, set });
     }
     if (plan.old) {
-        changes.push({ model: Payment, filter: { _id: plan.old._id }, before: { voided_at: null, voided_by: null }, set: { voided_at: now, voided_by: username } });
+        changes.push({ model: Payment, filter: { _id: plan.old._id }, set: { voided_at: now, voided_by: username } });
     }
 
-    const touched = [];
-    try {
-        for (const change of changes) {
-            const doc = await change.model.findOne(change.filter);
-            if (!doc) throw new APIError('Dữ liệu vừa thay đổi. Vui lòng xem lại rồi xác nhận lại.', 409, ErrorCodes.VALIDATION_ERROR);
-            touched.push({ doc, before: change.before });
-            await Object.assign(doc, change.set).save();
-        }
-        if (!plan.main) return null;
-        return await Payment.create({
-            _id: newId,
-            working_year: workingYear,
-            customer_id: plan.customer.key,
-            amount: plan.main.amount,
-            payment_date: plan.main.payment_date,
-            order_at: plan.main.order_at,
-            note,
-            ...pick(plan.mainResult.allocation, FIGURES),
-            revisions: [],
-            created_by: username,
-            created_at: now,
-            voided_at: null,
-            voided_by: null,
-            replaces: plan.old?._id ?? null,
-        });
-    } catch (error) {
-        for (const { doc, before } of touched.reverse()) {
-            try {
-                await Object.assign(doc, before).save();
-            } catch (undoError) {
-                logger.error('Payment rollback failed', { id: doc._id, before, error: undoError.message });
-            }
-        }
-        throw error;
-    }
+    const docs = await Promise.all(changes.map(({ model, filter }) => model.findOne(filter)));
+    if (docs.some((doc) => !doc)) throw new APIError('Dữ liệu vừa thay đổi. Vui lòng xem lại rồi xác nhận lại.', 409, ErrorCodes.VALIDATION_ERROR);
+    const writes = changes.map(({ set }, i) => ({ doc: docs[i], set }));
+
+    const created = plan.main ? new Payment({
+        _id: newId,
+        working_year: workingYear,
+        customer_id: plan.customer.key,
+        amount: plan.main.amount,
+        payment_date: plan.main.payment_date,
+        order_at: plan.main.order_at,
+        note,
+        ...pick(plan.mainResult.allocation, FIGURES),
+        revisions: [],
+        created_by: username,
+        created_at: now,
+        voided_at: null,
+        voided_by: null,
+        replaces: plan.old?._id ?? null,
+    }) : null;
+    await saveTogether([...writes, ...(created ? [{ doc: created }] : [])], lock);
+    return created;
 }
 
 /** So mã của bản xem trước để con số được ghi đúng con số đã duyệt, và bấm gửi hai lần không bị ghi đôi. */
@@ -283,7 +267,7 @@ router.post('/', authMiddleware, requireAdminOrSale, validate(paymentSchemas.cre
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan(entryInput(req.body), req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
-        const payment = await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, note: req.body.note || '' });
+        const payment = await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock, note: req.body.note || '' });
 
         logger.info('Payment recorded', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, replaces: payment.replaces, recalculated: plan.preview.recalculated.length });
         res.status(201).json(payment);
@@ -310,7 +294,7 @@ router.post('/void', authMiddleware, requireAdmin, validate(paymentSchemas.void)
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan({ replacesId: req.body.id }, req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
-        await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser });
+        await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock });
 
         logger.warn('Payment voided', { paymentId: req.body.id, customerId: plan.customer.key, recalculated: plan.preview.recalculated.length });
         res.json({ id: req.body.id, debt_after: plan.preview.debt_after });
@@ -330,7 +314,7 @@ router.post('/delete', authMiddleware, requireAdmin, validate(paymentSchemas.rem
         if (await getTransactionModel().findOne({ working_year: req.workingYear, closed_by_payment: payment._id }).lean()) {
             throw new APIError('Lần trả này vẫn đang gắn với một khoản đã tất toán nên không xóa được.', 409, ErrorCodes.VALIDATION_ERROR);
         }
-        await Payment.deleteOne({ _id: payment._id });
+        await deleteTogether([{ model: Payment, filter: { _id: payment._id } }], req.moneyLock);
 
         logger.warn('Voided payment deleted', { paymentId: payment._id, customerId: payment.customer_id, amount: payment.amount, by: req.currentUser.username });
         res.json({ id: payment._id });
@@ -354,7 +338,7 @@ router.post('/recalc', authMiddleware, requireAdmin, validate(paymentSchemas.rec
         await verifyAdminPin(req.body.pin, req.currentUser);
         const plan = await buildPlan({ customerId: req.body.customer_id, recalculate: true }, req.workingYear, req.currentUser);
         assertApproved(plan, req.body.token);
-        await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser });
+        await applyPlan(plan, { workingYear: req.workingYear, user: req.currentUser, lock: req.moneyLock });
 
         logger.warn('Payments recalculated', { customerId: plan.customer.key, recalculated: plan.preview.recalculated.length, by: req.currentUser.username });
         res.json({ recalculated: plan.preview.recalculated.length, debt_after: plan.preview.debt_after });

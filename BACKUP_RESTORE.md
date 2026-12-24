@@ -20,7 +20,7 @@ Dùng script Node để export toàn bộ collection ra file EJSON, lưu vào th
 ## 2) Backup dữ liệu về máy (Export)
 
 ### Yêu cầu
-- Có `api/.env` chứa `MONGODB_URI` trỏ vào DB muốn backup.
+- `api/.env` trỏ vào DB muốn backup: `MONGODB_URI`, hoặc `DATA_STORE=d1` cùng `D1_GATEWAY_URL` và `D1_GATEWAY_SECRET`.
 
 ### Lệnh
 Chạy trong thư mục `api/`:
@@ -44,7 +44,7 @@ Kết quả tạo ra các file:
 - `backup.meta.ejson.json`
 
 Không gồm ảnh chứng từ (nằm trên Google Drive) và token kết nối Drive.
-Hai lệnh này chỉ dùng với MongoDB (`DATA_STORE=mongo`).
+Hai lệnh này dùng được với MongoDB và D1, chưa hỗ trợ Firestore. File sao lưu từ nơi này khôi phục được sang nơi kia.
 
 ## 3) Restore (tải lên lại) khi có sự cố
 

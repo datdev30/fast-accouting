@@ -1,0 +1,15 @@
+{
+    "name": "fastaccounting-d1-gateway",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "wrangler dev",
+        "test": "node --test",
+        "migrate:local": "wrangler d1 migrations apply DB --local",
+        "migrate:remote": "wrangler d1 migrations apply DB --remote",
+        "deploy": "wrangler deploy"
+    },
+    "devDependencies": {
+        "wrangler": "^4.172.1"
+    }
+}

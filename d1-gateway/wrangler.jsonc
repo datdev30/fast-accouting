@@ -1,0 +1,17 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "fastaccounting-d1-gateway",
+    "main": "src/index.js",
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "workers_dev": true,
+    "preview_urls": false,
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "fast-accounting",
+            "database_id": "f2b8d061-a95e-4ec6-9e8c-bc07da7fe8c8",
+            "migrations_dir": "migrations"
+        }
+    ]
+}

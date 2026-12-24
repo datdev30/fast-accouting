@@ -89,12 +89,12 @@ export function createErrorResponse(error, req = null) {
         };
     }
 
-    // Handle MongoDB duplicate key error (E11000)
-    if (error.name === 'MongoServerError' || error.name === 'MongoError') {
+    // Handle MongoDB / D1 duplicate key error (E11000)
+    if (error.name === 'MongoServerError' || error.name === 'MongoError' || error.name === 'D1Error') {
         if (error.code === 11000) {
             // Extract field name from error message
-            const fieldMatch = error.message.match(/index: (.+?) dup key/);
-            const field = fieldMatch ? fieldMatch[1] : 'field';
+            const fieldMatch = error.message.match(/(?:index: (.+?) dup key|UNIQUE constraint failed: ([^:]+))/);
+            const field = fieldMatch?.[1] ?? fieldMatch?.[2] ?? 'field';
             
             // Determine user-friendly message based on field
             let message = 'Dữ liệu đã tồn tại';

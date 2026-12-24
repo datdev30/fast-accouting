@@ -6,6 +6,7 @@ import cors from 'cors';
 import connectDB from './config/db.js';
 import { errorHandler } from './utils/errors.js';
 import { apiRateLimiter, authRateLimiter } from './middleware/rateLimiter.js';
+import { blockWrites } from './middleware/readOnly.js';
 import logger from './utils/logger.js';
 
 // Import routes
@@ -103,6 +104,7 @@ app.options('*', cors(corsOptions), (req, res) => {
     res.status(200).end();
 });
 
+app.use(blockWrites);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

@@ -22,8 +22,8 @@ function cleanEnvValue(value) {
 async function getRefreshToken() {
     try {
         const { getDriveOAuthConfigModel } = await import('../db/models.js');
-        const { isFirestore } = await import('../db/dataStore.js');
-        if (!isFirestore()) {
+        const { getDataStore } = await import('../db/dataStore.js');
+        if (getDataStore() === 'mongo') {
             const connectDB = (await import('../config/db.js')).default;
             await connectDB();
         }
