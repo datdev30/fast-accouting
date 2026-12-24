@@ -51,6 +51,7 @@ async function release(owner) {
 
 /**
  * Cho các thao tác ghi tiền chạy lần lượt, để không hai yêu cầu nào cùng tính trên một số nợ.
+ * req.moneyLock là mã người giữ, để lúc ghi kiểm tra khóa vẫn còn là của yêu cầu này.
  * Khóa được trả trước khi gửi phản hồi, vì Vercel có thể dừng tiến trình ngay sau đó.
  * ponytail: một khóa cho cả hệ thống; nhiều người ghi cùng lúc tới mức phải chờ thì tách khóa theo khách.
  */
@@ -67,6 +68,7 @@ export async function moneyLock(req, res, next) {
     } catch (error) {
         return next(error);
     }
+    req.moneyLock = owner;
 
     const sendJson = res.json.bind(res);
     res.json = (body) => {

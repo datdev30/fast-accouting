@@ -4,6 +4,7 @@ import { promisify } from 'util';
 
 import mongoose, { Types } from 'mongoose';
 import { getInterestConfigModel, getTransactionModel, getCustomerModel } from '../db/models.js';
+import { deleteTogether, saveTogether } from '../db/writeTogether.js';
 import { getNextId, getNextIds } from '../utils/counter.js';
 import { isFirestore } from '../db/dataStore.js';
 import { carriedKey, carryTransaction } from '../utils/carryOver.js';
@@ -589,7 +590,7 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
             if (content !== undefined) tx.content = content;
             if (amount !== undefined && amount > 0) tx.amount = amount;
             if (transaction_date !== undefined) tx.transaction_date = new Date(transaction_date);
-            await tx.save();
+            await saveTogether([{ doc: tx }], req.moneyLock);
             return res.json(tx);
         }
 
@@ -695,7 +696,7 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
             tx.final_total = tx.amount + calc.rounded_interest;
         }
 
-        await tx.save();
+        await saveTogether([{ doc: tx }], req.moneyLock);
 
         logger.info('Transaction updated', { 
             transactionId: tx.id || tx._id,
@@ -747,72 +748,27 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
         const lineMap = await loadPaymentLines({ working_year: req.workingYear });
         for (const tx of transactions) assertAfterLastPayment(tx, lineMap[txKey(tx)], paymentDateObj);
 
-        let count = 0;
-        const totalTransactions = transactions.length;
-
-        for (const tx of transactions) {
-            // Normalize transaction_date to start of day for comparison and calculation
-            const txDateNormalized = new Date(tx.transaction_date);
-            txDateNormalized.setUTCHours(0, 0, 0, 0);
-            
-            if (normalizedPaymentDate < txDateNormalized) {
-                throw new APIError(
-                    `Ngày thanh toán không được nhỏ hơn ngày giao dịch (giao dịch ${tx.id || tx._id})`,
-                    400,
-                    ErrorCodes.INVALID_DATE_RANGE
-                );
-            }
-            
-            // Check if transaction is still OPEN (race condition protection)
-            // Reload from DB to ensure we have the latest status
-            const currentTx = await getTransactionModel().findById(tx._id);
-            if (!currentTx) {
-                logger.warn('Transaction not found during bulk pay', { 
-                    transactionId: tx.id || tx._id
-                });
-                continue; // Skip if not found (may have been deleted)
-            }
-            
-            if (currentTx.status !== 'OPEN') {
-                logger.warn('Transaction already paid during bulk pay', { 
-                    transactionId: tx.id || tx._id,
-                    currentStatus: currentTx.status 
-                });
-                continue; // Skip if already paid (race condition)
-            }
-            
-            // Calculate interest from transaction_date to payment_date
-            // Both dates are normalized to start of day for consistent day-based calculation
-            const calc = interestToDate(currentTx, lineMap[txKey(currentTx)], normalizedPaymentDate, txDateNormalized);
-
-            currentTx.status = 'PAID';
-            currentTx.closed_at = normalizedPaymentDate;
-            currentTx.final_interest = calc.rounded_interest;
-            currentTx.final_months = calc.months;
-            currentTx.final_total = currentTx.amount + calc.rounded_interest;
-
-            // Save transaction - only count if save is successful
-            await currentTx.save();
-            count++;
-        }
-
-        // If no transactions were successfully paid, return appropriate message
-        if (count === 0) {
-            if (totalTransactions === 0) {
-                return res.json({ message: 'Không có giao dịch nào cần thanh toán', count: 0 });
-            } else {
-                // All transactions were already paid (race condition)
-                return res.json({ 
-                    message: 'Tất cả giao dịch đã được thanh toán trước đó', 
-                    count: 0 
-                });
-            }
-        }
+        const writes = transactions.map((tx) => {
+            const start = new Date(tx.transaction_date);
+            start.setUTCHours(0, 0, 0, 0);
+            const calc = interestToDate(tx, lineMap[txKey(tx)], normalizedPaymentDate, start);
+            return {
+                doc: tx,
+                set: {
+                    status: 'PAID',
+                    closed_at: normalizedPaymentDate,
+                    final_interest: calc.rounded_interest,
+                    final_months: calc.months,
+                    final_total: tx.amount + calc.rounded_interest,
+                },
+            };
+        });
+        await saveTogether(writes, req.moneyLock);
+        const count = writes.length;
 
         logger.info('Bulk payment completed', { 
             customer_id, 
-            totalTransactions,
-            successCount: count,
+            count,
             paymentDate: payment_date 
         });
 
@@ -863,7 +819,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, (req, res, next) => 
             );
         }
 
-        await getTransactionModel().deleteMany(filter);
+        await deleteTogether([{ model: getTransactionModel(), filter }], req.moneyLock);
 
         res.json({ message: `Đã xóa ${txs.length} giao dịch`, count: txs.length });
     } catch (error) {

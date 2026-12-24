@@ -11,6 +11,7 @@ import { createErrorResponse } from '../utils/errors.js';
 import { getCurrentWorkingYear, listAvailableWorkingYears, setCurrentWorkingYear } from '../utils/workingYear.js';
 import { useFakeD1 } from './d1TestDb.js';
 import * as models from './models.js';
+import { deleteTogether, saveTogether } from './writeTogether.js';
 
 const { getAppSettingsModel, getCounterModel, getCustomerModel, getInterestConfigModel, getLockModel, getPaymentModel, getSystemNotificationModel, getTransactionModel, getUserModel } = models;
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
@@ -19,6 +20,10 @@ const json = (value) => JSON.parse(JSON.stringify(value));
 const tx = (over = {}) => ({ id: 'GD0001', working_year: 2026, customer_id: 'KH001', type: 'PHAN', amount: 5100000, content: 'Phân NPK', transaction_date: day('2026-01-05'), interest_rate_snapshot: 1.5, ...over });
 const line = { transaction_id: 'GD0001', content: 'Phân NPK', transaction_date: day('2026-01-05'), rate: 1.5, months: 2, months_since: 2, since: null, interest_carried: 0, principal_before: 5100000, interest_before: 153000, interest_paid: 153000, principal_paid: 47000, principal_after: 5053000, interest_after: 0, closed: false };
 const payment = (over = {}) => ({ _id: 'TT2026-0001', working_year: 2026, customer_id: 'KH001', amount: 200000, payment_date: day('2026-03-05'), interest_paid: 153000, principal_paid: 47000, total_before: 5253000, total_after: 5053000, lines: [line], ...over });
+
+/** Giữ sẵn khóa ghi tiền dưới tên 'toi'. */
+const holdLock = (owner = 'toi') => getLockModel().create({ _id: 'money', owner, expires_at: day('2099-01-01') });
+const PAID = { status: 'PAID', closed_at: day('2026-04-01'), final_interest: 10, final_months: 1, final_total: 20 };
 
 /** Chạy moneyLock như Express, trả về hàm gửi phản hồi để nhả khóa. */
 const acquire = () => new Promise((resolve, reject) => {
@@ -189,6 +194,41 @@ function contract(clear) {
         await release();
         assert.equal(await getLockModel().findOne({ _id: 'money' }), null);
     });
+
+    test('ghi chung: sửa nhiều khoản và tạo lần trả', async () => {
+        await holdLock();
+        await getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'B' })]);
+        const docs = await getTransactionModel().find();
+        await saveTogether([...docs.map((doc) => ({ doc, set: PAID })), { doc: new (getPaymentModel())(payment()) }], 'toi');
+        assert.deepEqual((await getTransactionModel().find().lean()).map((row) => [row.status, row.final_total]), [['PAID', 20], ['PAID', 20]]);
+        assert.equal((await getPaymentModel().find()).length, 1);
+        // Lưu tiếp cùng document sau khi ghi chung vẫn chỉ sửa, không tạo mới
+        docs[0].content = 'mới';
+        await docs[0].save();
+        assert.equal((await getTransactionModel().find()).length, 2);
+    });
+
+    test('ghi chung lỗi ở bản ghi cuối thì mọi khoản trở về như trước', async () => {
+        await holdLock();
+        await getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'B' })]);
+        await getPaymentModel().create(payment());
+        const before = json(await getTransactionModel().find().lean());
+        const writes = (await getTransactionModel().find()).map((doc) => ({ doc, set: PAID }));
+        await assert.rejects(saveTogether([...writes, { doc: new (getPaymentModel())(payment()) }], 'toi'), { code: 11000 });
+        assert.deepEqual(json(await getTransactionModel().find().lean()), before);
+        assert.equal((await getPaymentModel().find()).length, 1);
+    });
+
+    test('xóa chung trả về số bản ghi của từng bảng', async () => {
+        await holdLock();
+        await getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'B' }), tx({ id: 'C', customer_id: 'KH002' })]);
+        const counts = await deleteTogether([
+            { model: getTransactionModel(), filter: { customer_id: { $in: ['KH001'] } } },
+            { model: getPaymentModel(), filter: { customer_id: 'KH001' } },
+        ], 'toi');
+        assert.deepEqual(counts, [2, 0]);
+        assert.equal((await getTransactionModel().find()).length, 1);
+    });
 }
 
 describe('D1', () => {
@@ -211,6 +251,27 @@ describe('D1', () => {
     test('ghi nhiều bản ghi mà lỗi một bản thì không ghi bản nào', async () => {
         await assert.rejects(getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'A' })]), { code: 11000 });
         assert.equal((await getTransactionModel().find()).length, 0);
+    });
+
+    test('mất khóa ghi tiền thì không ghi, không xóa gì', async () => {
+        await holdLock('nguoi-khac');
+        await getTransactionModel().create(tx());
+        const [doc] = await getTransactionModel().find();
+        for (const owner of ['toi', undefined]) {
+            await assert.rejects(saveTogether([{ doc, set: PAID }], owner), { statusCode: 409 });
+            await assert.rejects(deleteTogether([{ model: getTransactionModel(), filter: { id: 'GD0001' } }], owner), { statusCode: 409 });
+        }
+        assert.equal((await getTransactionModel().findOne({ id: 'GD0001' }).lean()).status, 'OPEN');
+    });
+
+    test('một khoản đã bị xóa thì các khoản khác cũng không được ghi', async () => {
+        await holdLock();
+        await getTransactionModel().insertMany([tx({ id: 'A' }), tx({ id: 'B' })]);
+        const docs = await getTransactionModel().find();
+        await getTransactionModel().deleteOne({ id: 'B' });
+        await assert.rejects(saveTogether(docs.map((doc) => ({ doc, set: PAID })), 'toi'), { statusCode: 409 });
+        assert.equal((await getTransactionModel().findOne({ id: 'A' }).lean()).status, 'OPEN');
+        assert.equal(sqlite.prepare('SELECT count(*) AS n FROM lock_guard').get().n, 0);
     });
 
     test('từ chối toán tử, cột lạ và điều kiện thiếu giá trị thay vì bỏ qua', async () => {

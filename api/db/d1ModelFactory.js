@@ -8,6 +8,20 @@ const COMPARE = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' };
 /** Các trường ngày nằm trong cột JSON, cần đổi lại thành Date khi đọc. */
 const JSON_DATES = new Set(['since', 'transaction_date', 'payment_date', 'replaced_at']);
 
+const WRITER = Symbol('D1 writer');
+
+/** Câu lệnh lưu một document D1, null nếu không có gì để ghi. Dùng khi gom nhiều lần ghi vào một transaction. */
+export const saveStatement = (doc) => doc[WRITER]();
+
+/** Câu lệnh xóa mọi bản ghi khớp điều kiện. */
+export const deleteStatement = (model, filter) => model[WRITER](filter, '');
+
+/** Đánh dấu document đã khớp với database sau khi ghi xong. */
+export function markSaved(doc) {
+    doc.$__reset();
+    doc.isNew = false;
+}
+
 const quote = (name) => `"${name}"`;
 const isOperators = (value) => value?.constructor === Object && Object.keys(value).some((key) => key.startsWith('$'));
 
@@ -114,13 +128,13 @@ export function createD1Model(Base) {
         if (!statements.length) return;
         const results = await d1Batch(statements);
         if (results.some((result) => result.changes === 0)) throw new D1Error('Document no longer exists');
-        for (const doc of docs) {
-            doc.$__reset();
-            doc.isNew = false;
-        }
+        docs.forEach(markSaved);
     }
 
-    const withSave = (doc) => Object.defineProperty(doc, 'save', { value: async () => { await save([doc]); return doc; } });
+    const withSave = (doc) => Object.defineProperties(doc, {
+        save: { value: async () => { await save([doc]); return doc; } },
+        [WRITER]: { value: () => writeStatement(doc) },
+    });
 
     const Model = function D1Model(data) {
         return withSave(new Base(data));
@@ -169,10 +183,12 @@ export function createD1Model(Base) {
         return docs;
     };
 
-    const remove = async (filter, limit) => {
+    Model[WRITER] = (filter, limit) => {
         const params = [];
-        const sql = `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${toWhere(schema, filter, params)}${limit})`;
-        const [{ changes }] = await d1Batch([{ sql, params }]);
+        return { sql: `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${toWhere(schema, filter, params)}${limit})`, params };
+    };
+    const remove = async (filter, limit) => {
+        const [{ changes }] = await d1Batch([Model[WRITER](filter, limit)]);
         return { deletedCount: changes };
     };
     Model.deleteOne = (filter) => remove(filter, ' LIMIT 1');

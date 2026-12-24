@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1 và 2 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
+Trạng thái: đã xong bước 1, 2 và 3 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
 
 ## 1. Quyết định chính
 
@@ -222,7 +222,9 @@ SELECT EXISTS (SELECT 1 FROM locks WHERE _id = 'money' AND owner = ?);
 DELETE FROM lock_guard;
 ```
 
-Nhờ đó bỏ được đoạn hoàn tác bằng tay trong `applyPlan`, là chỗ hiện không an toàn khi máy chủ tắt giữa chừng.
+Sau mỗi lệnh sửa còn có một câu kiểm tra `changes()`, nên bản ghi cần sửa đã biến mất thì cả batch cũng bị hủy.
+
+Phần này nằm ở `api/db/writeTogether.js`. Với MongoDB, hàm vẫn ghi lần lượt và hoàn tác bằng tay như trước; chỉ D1 mới an toàn khi máy chủ tắt giữa chừng.
 
 ### Độ trễ
 

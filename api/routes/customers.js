@@ -1,5 +1,6 @@
 import express from 'express';
 import { getCustomerModel, getPaymentModel, getTransactionModel } from '../db/models.js';
+import { deleteTogether } from '../db/writeTogether.js';
 import { getNextId } from '../utils/counter.js';
 import { isMongoWriteForbidden, verifyAdminPin } from '../utils/helpers.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
@@ -174,21 +175,16 @@ router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (re
         }
 
         const customerKey = customer.id || String(customer._id);
-        const deleteResult = await Transaction.deleteMany({
-            $or: [
-                { customer_id: customerKey },
-                { customer_id: id }
-            ]
-        });
-
-        await getPaymentModel().deleteMany({ customer_id: String(customerKey) });
-
-        await Customer.deleteOne({ $or: [{ id: customer.id }, { _id: customer._id }] });
+        const [deletedTransactions] = await deleteTogether([
+            { model: Transaction, filter: { customer_id: { $in: [customerKey, id] } } },
+            { model: getPaymentModel(), filter: { customer_id: customerKey } },
+            { model: Customer, filter: { _id: customer._id } },
+        ], req.moneyLock);
 
         logger.warn('Customer deleted', {
             customerId: customerKey,
             customerName: customer.name,
-            deletedTransactions: deleteResult.deletedCount
+            deletedTransactions
         });
 
         res.json({ message: 'Đã xóa khách hàng và toàn bộ dữ liệu liên quan' });
