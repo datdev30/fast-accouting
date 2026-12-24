@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1 đến 4 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
+Trạng thái: đã xong bước 1 đến 4; bước 5 đã có script và chạy thử đạt với dữ liệu giả ở máy, chưa chạy với dữ liệu thật và D1 thật. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
 
 ## 1. Quyết định chính
 
@@ -234,14 +234,28 @@ Mỗi request gọi database nhiều lần nối tiếp (năm làm việc, ngư�
 
 `api/scripts/mongo-to-d1.js`, mặc định chỉ xem trước; phải thêm `--apply` mới ghi. Script chỉ đọc MongoDB, không sửa gì ở đó.
 
-1. **Kiểm tra trước.** Dừng nếu có: trường lạ không có trong schema, trùng mã sau khi đổi sang chuỗi, thiếu trường bắt buộc, ngày hỏng, `customer_id` không khớp khách nào, dòng gần 2 MB.
+1. **Kiểm tra trước.** Chuyển thử toàn bộ vào SQLite trong bộ nhớ có cùng schema, đối chiếu như mục 3, và liệt kê mọi lỗi trong một lần chạy. Dừng nếu có: trường lạ không có trong schema, trùng mã sau khi đổi sang chuỗi, thiếu trường bắt buộc, ngày hỏng, `customer_id` không khớp khách nào, dòng gần 2 MB.
 2. **Ghi.** Chỉ ghi vào D1 trống, để chạy hai lần không trộn dữ liệu.
 3. **Đối chiếu.** Đọc lại từ D1 và so với MongoDB:
    - số bản ghi từng bảng;
    - từng trường của từng bản ghi;
    - gốc, lãi, đã thu, còn nợ của từng khách theo từng năm, tính bằng đúng các hàm của API.
 
-   Lệch một đồng cũng coi là không đạt.
+   Lệch một đồng cũng coi là không đạt. MongoDB có thay đổi trong lúc chuyển cũng không đạt.
+
+Cách chạy, trong thư mục `api/`:
+
+```powershell
+npm run migrate:d1
+```
+
+Lệnh trên chỉ xem trước và không cần D1. Để ghi, đặt `D1_GATEWAY_URL`, `D1_GATEWAY_SECRET` rồi chạy:
+
+```powershell
+npm run migrate:d1 -- --apply
+```
+
+Script chỉ ghi vào database trống. Database đã chạy thử thì tạo lại cái mới, đổi `database_id` trong `d1-gateway/wrangler.jsonc`, chạy `npm run migrate:remote` và `npm run deploy` trước khi chuyển thật.
 
 Bảng `locks` không chuyển. `drive_oauth_config` có token Google nên chuyển thẳng, không ghi ra file.
 

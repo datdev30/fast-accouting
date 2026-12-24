@@ -10,7 +10,7 @@ const COMPARE = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' };
 const JSON_DATES = new Set(['since', 'transaction_date', 'payment_date', 'replaced_at']);
 
 /** Trường của phiên bản cũ, không còn dùng nên không đưa sang D1. */
-const LEGACY_FIELDS = new Set(['users.session_token', 'customers.working_year']);
+export const LEGACY_FIELDS = new Set(['users.session_token', 'customers.working_year']);
 
 const WRITER = Symbol('D1 writer');
 
@@ -33,14 +33,14 @@ const quote = (name) => `"${name}"`;
 const isOperators = (value) => value?.constructor === Object && Object.keys(value).some((key) => key.startsWith('$'));
 
 /** Kiểu lưu của một cột, suy ra từ schema Mongoose; cột không có trong schema thì báo lỗi. */
-function kindOf(schema, column) {
+export function kindOf(schema, column) {
     const type = Object.hasOwn(schema.paths, column) && column !== '__v' && schema.paths[column].instance;
     if (!type) throw new D1Error(`Unknown column ${schema.options.collection}.${column}`);
     if (column === '_id' || type === 'ObjectId') return 'String';
     return ['String', 'Number', 'Date', 'Boolean'].includes(type) ? type : 'JSON';
 }
 
-const columnsOf = (schema) => Object.keys(schema.paths).filter((column) => column !== '__v');
+export const columnsOf = (schema) => Object.keys(schema.paths).filter((column) => column !== '__v');
 
 function encode(schema, column, value) {
     const kind = kindOf(schema, column);
@@ -181,6 +181,7 @@ export function createD1Model(Base) {
         then(resolve, reject) { return this.exec().then(resolve, reject); }
     }
 
+    Model.schema = schema;
     Model.find = (filter = {}) => new Query(filter, false);
     Model.findOne = (filter = {}) => new Query(filter, true);
     Model.findById = (id) => new Query({ _id: id }, true);

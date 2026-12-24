@@ -11,6 +11,7 @@
         "backup:export": "node scripts/backup-export.js",
         "backup:import": "node scripts/backup-import.js",
         "backfill:working-year": "node scripts/backfill-working-year.js",
+        "migrate:d1": "node scripts/mongo-to-d1.js",
         "migrate:firestore": "node scripts/mongo-to-firestore.js",
         "migrate:firestore:preview": "node scripts/mongo-to-firestore.js --preview"
     },
