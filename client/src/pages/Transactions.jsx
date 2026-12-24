@@ -1130,9 +1130,9 @@ export default function Transactions() {
                 className="max-lg:!max-w-md"
                 bodyClassName="!p-0"
                 footer={(
-                    <div className="modal-actions flex-wrap">
+                    <div className="modal-actions">
                         {!editingId && (
-                            <label className="mr-auto flex min-h-[var(--tap-min)] cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
+                            <label className="mr-auto flex min-h-[var(--tap-min)] shrink-0 cursor-pointer select-none items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700">
                                 <input
                                     type="checkbox"
                                     className="checkbox"
@@ -1143,10 +1143,20 @@ export default function Transactions() {
                             </label>
                         )}
                         {editingId && isAdmin && (
-                            <Button action="delete" onClick={() => setDeleteIds([editingId])} />
+                            <Button action="delete" compact onClick={() => setDeleteIds([editingId])} />
                         )}
-                        <Button action="cancel" onClick={handleClose} className={clsx(!editingId && 'max-sm:hidden')} />
-                        <Button type="submit" form="tx-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
+                        <Button
+                            action="cancel"
+                            onClick={handleClose}
+                            className={clsx('max-lg:!min-w-fit', !editingId && 'max-sm:hidden')}
+                        />
+                        <Button
+                            type="submit"
+                            form="tx-form"
+                            action="save"
+                            loading={createMutation.isPending || updateMutation.isPending}
+                            className="max-lg:!min-w-fit"
+                        >
                             {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
                         </Button>
                     </div>

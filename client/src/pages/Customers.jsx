@@ -580,10 +580,16 @@ export default function Customers() {
                 footer={(
                     <div className="modal-actions">
                         {isAdmin && (
-                            <Button action="delete" onClick={() => setIsTxDeleteModalOpen(true)} />
+                            <Button action="delete" compact onClick={() => setIsTxDeleteModalOpen(true)} />
                         )}
-                        <Button action="cancel" onClick={handleTxClose} />
-                        <Button type="submit" form="customer-tx-form" action="save" loading={updateTxMutation.isPending}>
+                        <Button action="cancel" onClick={handleTxClose} className="max-lg:!min-w-fit" />
+                        <Button
+                            type="submit"
+                            form="customer-tx-form"
+                            action="save"
+                            loading={updateTxMutation.isPending}
+                            className="max-lg:!min-w-fit"
+                        >
                             {updateTxMutation.isPending ? 'Đang xử lý…' : 'Lưu giao dịch'}
                         </Button>
                     </div>
