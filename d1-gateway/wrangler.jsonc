@@ -9,7 +9,7 @@
     "d1_databases": [
         {
             "binding": "DB",
-            "database_name": "fastaccounting",
+            "database_name": "fast-accounting",
             "database_id": "f2b8d061-a95e-4ec6-9e8c-bc07da7fe8c8",
             "migrations_dir": "migrations"
         }

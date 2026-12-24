@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1 đến 4; bước 5 đã có script và chạy thử đạt với dữ liệu giả ở máy, chưa chạy với dữ liệu thật và D1 thật. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
+Trạng thái: đã xong bước 1 đến 5. Ngày 2026-12-24 đã chép thử dữ liệu thật lên D1 `fast-accounting` và đối chiếu đạt; web vẫn dùng MongoDB. Phải làm trống database này trước khi chuyển thật. Giới hạn của D1 lấy từ tài liệu Cloudflare cùng ngày.
 
 ## 1. Quyết định chính
 
@@ -290,6 +290,7 @@ Giữ nguyên database MongoDB, không ghi thêm, ít nhất 30 ngày.
 
 ## 8. Chưa xác minh
 
-- Vùng đặt của database D1 đã tạo và vùng chạy function Vercel. Tài liệu Cloudflare chỉ nói tới việc gợi ý vùng lúc tạo database; nếu nó đang ở xa Việt Nam / Singapore thì nên tạo lại với vùng `apac` khi còn trống.
-- Gói Cloudflare đang dùng.
-- Số bản ghi hiện tại, có trường lạ hay không: chỉ biết sau khi chạy bước xem trước trên MongoDB thật.
+- Vùng chạy function Vercel. Database `fast-accounting` đặt ở Asia Pacific, xem trên trang quản lý ngày 2026-12-24.
+- Gói Cloudflare đang là gói miễn phí. Chép toàn bộ dữ liệu trong một batch chạy được, chưa vượt giới hạn CPU của Worker.
+- Tốc độ trên Vercel. Đo từ máy ở Việt Nam: mỗi lượt gọi D1 khoảng 100 ms, MongoDB khoảng 50 ms; đa số màn hình 0,2 đến 0,4 giây.
+- Xem trước trên MongoDB thật ngày 2026-12-24 đạt: 44 khách, 308 giao dịch, 2 lần trả, không có trường lạ. Chạy lại ngay trước khi chuyển.
