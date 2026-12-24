@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { rangeFilter } from '../routes/auditLogs.js';
 import { actionOf, auditBefore, auditLog, redact, subjectOf } from './auditLog.js';
 
 test('đặt tên thao tác, bỏ qua lệnh xem và lệnh xem trước', () => {
@@ -14,6 +15,7 @@ test('đặt tên thao tác, bỏ qua lệnh xem và lệnh xem trước', () =>
         ['POST', '/api/payments/void', 'Hủy lần trả tiền'],
         ['GET', '/api/backup/export', 'Tải file sao lưu'],
         ['GET', '/api/reports/KH001/pdf', 'Xuất PDF công nợ'],
+        ['POST', '/api/audit-logs/delete-secure', 'Xóa nhật ký thao tác'],
         ['DELETE', '/api/moi', 'DELETE /moi'],
         ['POST', '/api/payments/void/preview', null],
         ['GET', '/api/customers', null],
@@ -36,6 +38,13 @@ test('đối tượng của thao tác gồm mã, tên, số tiền', () => {
     assert.equal(subjectOf({ customer_id: 'KH001', amount: 2000000 }, null, { error: 'Sai PIN', code: 'INTERNAL_ERROR' }), 'KH001 · 2.000.000\u00a0đ');
     assert.equal(subjectOf({ ids: ['GD0001', 'GD0002'] }, [{ id: 'GD0001' }], { message: 'x' }), 'GD0001, GD0002');
     assert.equal(subjectOf(null, null, null), null);
+});
+
+test('khoảng cần xóa: chỉ nhận khoảng có sẵn, tính lùi từ hiện tại', () => {
+    const hours = (range) => (Date.now() - rangeFilter(range).at.$gte.getTime()) / 3_600_000;
+    for (const [range, expected] of [['hour', 1], ['day', 24], ['week', 168], ['month', 720]]) assert.equal(Math.round(hours(range)), expected);
+    assert.deepEqual(rangeFilter('all'), {});
+    for (const range of ['', 'nam', 'constructor', undefined, null]) assert.throws(() => rangeFilter(range), { statusCode: 400 });
 });
 
 /** Chạy một API nhỏ có audit log rồi trả về hàm gọi. */

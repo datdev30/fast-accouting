@@ -3,14 +3,14 @@ const LABELS = {
     id: 'Mã', ids: 'Các mã', code: 'Mã', name: 'Tên', contact_info: 'Liên hệ', description: 'Mô tả', rate_per_month: 'Lãi suất/tháng (%)',
     customer_id: 'Khách hàng', customer_ids: 'Các khách hàng', type: 'Loại', amount: 'Số tiền', content: 'Nội dung', status: 'Trạng thái', note: 'Ghi chú',
     transaction_date: 'Ngày giao dịch', payment_date: 'Ngày trả', closed_at: 'Ngày tất toán', replaces: 'Thay cho lần trả',
-    interest_paid: 'Trừ lãi', principal_paid: 'Trừ gốc', debt_after: 'Còn nợ sau đó', count: 'Số khoản',
+    interest_paid: 'Trừ lãi', principal_paid: 'Trừ gốc', debt_after: 'Còn nợ sau đó', count: 'Số khoản', deleted: 'Số dòng đã xóa',
     bank_code: 'Mã ngân hàng', bank_name: 'Ngân hàng', account_number: 'Số tài khoản', account_holder: 'Chủ tài khoản', default_add_info: 'Nội dung chuyển khoản',
     title: 'Tiêu đề', message: 'Nội dung', level: 'Mức độ', is_active: 'Đang bật', starts_at: 'Bắt đầu', ends_at: 'Kết thúc',
     version: 'Phiên bản', year: 'Năm', current_working_year: 'Năm làm việc', to_year: 'Sang năm',
 };
 const MONEY = new Set(['amount', 'interest_paid', 'principal_paid', 'debt_after']);
 const VALUES = { OPEN: 'Chưa trả', PAID: 'Đã trả', ADMIN: 'Quản trị viên', SALE: 'Nhân viên bán hàng' };
-const RESULT_FIELDS = ['interest_paid', 'principal_paid', 'debt_after', 'count'];
+const RESULT_FIELDS = ['interest_paid', 'principal_paid', 'debt_after', 'count', 'deleted'];
 const SECRETS = { password: 'Mật khẩu', pin: 'Mã PIN', refresh_token: 'Khóa Google Drive' };
 
 const timeFormat = new Intl.DateTimeFormat('en-GB', {

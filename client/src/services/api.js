@@ -460,6 +460,13 @@ export const getAuditLogs = ({ failed, ...filter }) =>
 export const getAuditLog = (id) =>
     api.get(`/audit-logs/${id}`).then(res => res.data);
 
+export const countAuditLogs = (range) =>
+    api.get('/audit-logs/count', { params: { range } }).then(res => res.data.count);
+
+/** Xóa các dòng đã chọn (log_ids) hoặc cả một khoảng gần đây (range), cần mã PIN. */
+export const deleteAuditLogsSecure = (body) =>
+    api.post('/audit-logs/delete-secure', body).then(res => res.data);
+
 // ==========================================================
 // Năm làm việc
 // ==========================================================
