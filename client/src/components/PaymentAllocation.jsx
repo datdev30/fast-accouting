@@ -45,7 +45,7 @@ export default function PaymentAllocation({ payment, className }) {
                 ].map(([label, value, box, labelColor], i) => (
                     <div key={label} className={clsx('min-w-0 rounded-xl px-3 py-2', box, i === 2 && 'col-span-2 @xl:col-span-1')}>
                         <dt className={clsx('text-xs', labelColor)}>{label}</dt>
-                        <dd className="truncate text-base font-bold @xl:text-lg">{value}</dd>
+                        <dd className="text-base font-bold [overflow-wrap:anywhere] @xl:text-lg">{value}</dd>
                     </div>
                 ))}
             </dl>
