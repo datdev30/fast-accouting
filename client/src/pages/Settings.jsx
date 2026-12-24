@@ -33,9 +33,9 @@ const RowBody = ({ icon, tone = 'slate', label, desc, descClassName = 'text-slat
     );
 };
 
-/** mobileOnly: mục đã có ở thanh bên desktop, chỉ hiện ở màn hẹp (thanh tab dưới). */
+/** mobileOnly: mục đã có ở thanh bên desktop, chỉ hiện khi dùng thanh tab dưới (điện thoại + tablet). */
 const SettingLink = ({ to, mobileOnly, ...row }) => (
-    <Link to={to} className={`settings-row group ${mobileOnly ? 'lg:hidden' : ''}`}>
+    <Link to={to} className={`settings-row group ${mobileOnly ? 'desk:hidden' : ''}`}>
         <RowBody {...row} />
         <ChevronRight size={18} className="shrink-0 text-slate-300 group-hover:text-blue-600" />
     </Link>
@@ -142,9 +142,9 @@ export default function Settings() {
 
     return (
         <div className="mx-auto max-w-2xl space-y-5 animate-fade-in">
-            <h2 className="section-title">Cài đặt</h2>
+            <h1 className="section-title">Cài đặt</h1>
 
-            <Group title="Chung" className="lg:hidden">
+            <Group title="Chung" className="desk:hidden">
                 <div className="settings-row">
                     <RowBody icon={CalendarRange} tone="blue" label="Năm làm việc" desc="Chỉ lọc giao dịch theo năm" />
                     {yearAdmin ? (
@@ -268,9 +268,9 @@ export default function Settings() {
 
                     {/* Generate Token via OAuth */}
                     <div className="space-y-3 pt-4 border-t border-slate-200">
-                        <label className="block text-xs font-bold text-slate-600 ">
+                        <p className="block text-xs font-bold text-slate-600">
                             Tạo refresh token mới (OAuth)
-                        </label>
+                        </p>
                         
                         {!oauthUrl ? (
                             <Button icon={ExternalLink} onClick={handleGenerateToken} loading={generateUrlMutation.isPending} className="w-full">
@@ -324,7 +324,7 @@ export default function Settings() {
                 </Group>
             )}
 
-            <div className="settings-group lg:hidden">
+            <div className="settings-group desk:hidden">
                 <button type="button" onClick={handleLogout} className="settings-row">
                     <RowBody icon={LogOut} tone="red" label={<span className="text-red-600">Đăng xuất</span>} desc={user?.displayName || user?.username} />
                 </button>

@@ -10,7 +10,7 @@ import Popover from './Popover';
  * - Trên điện thoại nút chỉ hiện hình để vừa hàng bộ lọc.
  * - checked: các id đang chọn. minChecked: số mục ít nhất phải giữ lại.
  */
-export default function ChecklistMenu({ icon, label, title, items, checked, onChange, minChecked = 0, className }) {
+export default function ChecklistMenu({ icon, label, title, items, checked, onChange, minChecked = 0, footer, className }) {
     const Icon = icon;
     const [open, setOpen] = useState(false);
     const anchorRef = useRef(null);
@@ -47,6 +47,7 @@ export default function ChecklistMenu({ icon, label, title, items, checked, onCh
                         );
                     })}
                 </div>
+                {footer && <div className="mt-2 border-t border-slate-100 pt-2">{footer}</div>}
             </Popover>
         </div>
     );

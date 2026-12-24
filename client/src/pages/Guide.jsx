@@ -44,7 +44,7 @@ function Section({ id, children }) {
             <div className="guide-item__body">
                 {children}
                 {tour && (
-                    <Button icon={PlayCircle} compact onClick={() => navigate(queueTour(tour))}>
+                    <Button icon={PlayCircle} onClick={() => navigate(queueTour(tour))}>
                         Xem trực tiếp trên màn hình
                     </Button>
                 )}
@@ -84,7 +84,7 @@ function ProTip({ children }) {
 export default function Guide() {
     return (
         <div className="guide-page animate-in fade-in duration-300">
-            <h2 className="section-title mb-4">Hướng dẫn</h2>
+            <h1 className="section-title mb-4">Hướng dẫn</h1>
             <div className="guide-page__list-group">
                 <Section id="bat-dau">
                     <p>

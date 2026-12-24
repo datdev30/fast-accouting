@@ -87,22 +87,43 @@ const defaultHiddenColumns = () => ['rate', 'months', 'actions', ...(window.matc
 
 const TX_HIGHLIGHT_STORAGE_KEY = 'fa-transactions-highlight';
 const TX_COLUMN_WIDTHS_STORAGE_KEY = 'fa-transactions-column-widths';
+const TX_MONEY_COLUMNS = new Set(['principal', 'interest', 'total']);
+const TX_COL_MAX_WIDTH = 640;
 
 /** Tay kéo ở mép phải tiêu đề cột: kéo để đổi độ rộng, mũi tên trái/phải để chỉnh từng bước, bấm đúp để về mặc định. */
-function ColumnResizer({ label, onResize, onReset }) {
+function ColumnResizer({ label, minWidth = 56, width, onResize, onReset }) {
     const start = (e) => {
         e.preventDefault();
-        const th = e.currentTarget.parentElement;
+        const handle = e.currentTarget;
+        const th = handle.parentElement;
         const startX = e.clientX;
         const startW = th.getBoundingClientRect().width;
+        const prevUserSelect = document.body.style.userSelect;
+        const prevCursor = document.body.style.cursor;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        try {
+            handle.setPointerCapture?.(e.pointerId);
+        } catch {
+            /* ignore */
+        }
         const move = (ev) => onResize(startW + ev.clientX - startX, false);
-        const up = (ev) => {
+        const finish = (ev) => {
             window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointerup', finish);
+            window.removeEventListener('pointercancel', finish);
+            document.body.style.userSelect = prevUserSelect;
+            document.body.style.cursor = prevCursor;
+            try {
+                handle.releasePointerCapture?.(e.pointerId);
+            } catch {
+                /* ignore */
+            }
             onResize(startW + ev.clientX - startX, true);
         };
         window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
     };
     const key = (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -115,11 +136,15 @@ function ColumnResizer({ label, onResize, onReset }) {
             role="separator"
             aria-orientation="vertical"
             aria-label={`Đổi độ rộng cột ${label}`}
+            aria-valuemin={minWidth}
+            aria-valuemax={TX_COL_MAX_WIDTH}
+            aria-valuenow={width || undefined}
             tabIndex={0}
             onPointerDown={start}
             onKeyDown={key}
             onDoubleClick={onReset}
-            className="absolute inset-y-1 right-0 w-2 cursor-col-resize touch-none border-r-2 border-transparent hover:border-blue-400 focus-visible:border-blue-500 focus-visible:outline-none"
+            title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
+            className="absolute inset-y-1 -right-1 z-[1] w-3 cursor-col-resize touch-none after:absolute after:inset-y-0 after:right-1 after:w-0.5 after:rounded-full after:bg-transparent hover:after:bg-blue-400 focus-visible:outline-none focus-visible:after:bg-blue-500"
         />
     );
 }
@@ -211,13 +236,19 @@ export default function Transactions() {
             return {};
         }
     });
+    const minWidthOf = (id) => (TX_MONEY_COLUMNS.has(id) ? 88 : 56);
     const changeColumnWidth = (id, width, save) => setColumnWidths((prev) => {
         const next = { ...prev };
         if (width == null) delete next[id];
-        else next[id] = Math.max(56, Math.round(width));
+        else next[id] = Math.min(TX_COL_MAX_WIDTH, Math.max(minWidthOf(id), Math.round(width)));
         if (save) storeIds(TX_COLUMN_WIDTHS_STORAGE_KEY, next);
         return next;
     });
+    const resetAllColumnWidths = () => {
+        setColumnWidths({});
+        storeIds(TX_COLUMN_WIDTHS_STORAGE_KEY, {});
+    };
+    const hasCustomColumnWidths = Object.keys(columnWidths).length > 0;
     const widthStyle = (id) => columnWidths[id] && { width: columnWidths[id], minWidth: columnWidths[id], maxWidth: columnWidths[id] };
     const changeVisibleColumns = (visibleIds) => {
         const ids = TX_COLUMNS.map((col) => col.id).filter((id) => !visibleIds.includes(id));
@@ -1033,6 +1064,15 @@ export default function Transactions() {
                             onChange={changeVisibleColumns}
                             /* Luôn giữ lại ít nhất một cột dữ liệu, ngoài cột thao tác */
                             minChecked={isVisible('actions') ? 2 : 1}
+                            footer={hasCustomColumnWidths && (
+                                <button
+                                    type="button"
+                                    onClick={resetAllColumnWidths}
+                                    className="flex min-h-[var(--tap-min)] w-full items-center justify-center rounded-lg px-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50"
+                                >
+                                    Đặt lại độ rộng cột
+                                </button>
+                            )}
                         />
                     </div>
                 </div>
@@ -1090,9 +1130,9 @@ export default function Transactions() {
                 className="max-lg:!max-w-md"
                 bodyClassName="!p-0"
                 footer={(
-                    <div className="modal-actions flex-wrap">
+                    <div className="modal-actions">
                         {!editingId && (
-                            <label className="mr-auto flex min-h-[var(--tap-min)] cursor-pointer select-none items-center gap-2 pr-2 text-sm font-medium text-slate-700">
+                            <label className="mr-auto flex min-h-[var(--tap-min)] shrink-0 cursor-pointer select-none items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700">
                                 <input
                                     type="checkbox"
                                     className="checkbox"
@@ -1103,10 +1143,20 @@ export default function Transactions() {
                             </label>
                         )}
                         {editingId && isAdmin && (
-                            <Button action="delete" onClick={() => setDeleteIds([editingId])} />
+                            <Button action="delete" compact onClick={() => setDeleteIds([editingId])} />
                         )}
-                        <Button action="cancel" onClick={handleClose} className={clsx(!editingId && 'max-sm:hidden')} />
-                        <Button type="submit" form="tx-form" action="save" loading={createMutation.isPending || updateMutation.isPending}>
+                        <Button
+                            action="cancel"
+                            onClick={handleClose}
+                            className={clsx('max-lg:!min-w-fit', !editingId && 'max-sm:hidden')}
+                        />
+                        <Button
+                            type="submit"
+                            form="tx-form"
+                            action="save"
+                            loading={createMutation.isPending || updateMutation.isPending}
+                            className="max-lg:!min-w-fit"
+                        >
                             {createMutation.isPending || updateMutation.isPending ? 'Đang xử lý...' : 'Lưu giao dịch'}
                         </Button>
                     </div>
@@ -1386,7 +1436,15 @@ export default function Transactions() {
                                         {visibleColumns.map(({ id, header, align }) => (
                                             <th key={id} scope="col" className={clsx('table-th relative', align)} style={widthStyle(id) || undefined}>
                                                 {header}
-                                                {id !== 'actions' && <ColumnResizer label={header} onResize={(w, save) => changeColumnWidth(id, w, save)} onReset={() => changeColumnWidth(id, null, true)} />}
+                                                {id !== 'actions' && (
+                                                    <ColumnResizer
+                                                        label={header}
+                                                        minWidth={minWidthOf(id)}
+                                                        width={columnWidths[id]}
+                                                        onResize={(w, save) => changeColumnWidth(id, w, save)}
+                                                        onReset={() => changeColumnWidth(id, null, true)}
+                                                    />
+                                                )}
                                             </th>
                                         ))}
                                     </tr>
@@ -1425,7 +1483,18 @@ export default function Transactions() {
                                                     </td>
                                                 )}
                                                 {visibleColumns.map(({ id, align, cellClass, cell }) => (
-                                                    <td key={id} className={clsx('table-td', align, cellClass, columnWidths[id] && 'overflow-hidden text-ellipsis')} style={widthStyle(id) || undefined}>{cell(row)}</td>
+                                                    <td
+                                                        key={id}
+                                                        className={clsx(
+                                                            'table-td',
+                                                            align,
+                                                            cellClass,
+                                                            columnWidths[id] && !TX_MONEY_COLUMNS.has(id) && 'overflow-hidden text-ellipsis'
+                                                        )}
+                                                        style={widthStyle(id) || undefined}
+                                                    >
+                                                        {cell(row)}
+                                                    </td>
                                                 ))}
                                             </tr>
                                         );
@@ -1461,21 +1530,36 @@ export default function Transactions() {
                                         <span className="hidden whitespace-nowrap sm:inline">Số dòng/trang</span>
                                         <span className="whitespace-nowrap sm:hidden">Dòng</span>
                                         {customPageSize ? (
-                                            <input
-                                                type="number"
-                                                inputMode="numeric"
-                                                min={1}
-                                                max={TX_PAGE_SIZE_MAX}
-                                                autoFocus
-                                                defaultValue={txPageSize}
-                                                className="input w-[6.5rem] py-1 text-xs sm:text-sm"
-                                                aria-label={`Nhập số giao dịch mỗi trang, tối đa ${TX_PAGE_SIZE_MAX}`}
-                                                onBlur={(e) => commitCustomPageSize(e.target.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Escape') e.currentTarget.value = txPageSize;
-                                                    if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
-                                                }}
-                                            />
+                                            <span className="inline-flex items-center gap-1">
+                                                <input
+                                                    type="number"
+                                                    inputMode="numeric"
+                                                    enterKeyHint="done"
+                                                    min={1}
+                                                    max={TX_PAGE_SIZE_MAX}
+                                                    autoFocus
+                                                    defaultValue={txPageSize}
+                                                    className="input w-[5.5rem] py-1 text-xs sm:text-sm"
+                                                    aria-label={`Nhập số giao dịch mỗi trang, tối đa ${TX_PAGE_SIZE_MAX}`}
+                                                    onBlur={(e) => commitCustomPageSize(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Escape') e.currentTarget.value = txPageSize;
+                                                        if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+                                                    }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className="icon-btn border border-slate-200 bg-white text-emerald-700"
+                                                    aria-label="Áp dụng số dòng mỗi trang"
+                                                    onMouseDown={(e) => e.preventDefault()}
+                                                    onClick={(e) => {
+                                                        const input = e.currentTarget.previousElementSibling;
+                                                        commitCustomPageSize(input?.value);
+                                                    }}
+                                                >
+                                                    <Check size={16} aria-hidden />
+                                                </button>
+                                            </span>
                                         ) : (
                                             <select
                                                 className="select max-w-[6.5rem] py-1 text-xs sm:text-sm"

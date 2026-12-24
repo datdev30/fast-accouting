@@ -101,7 +101,7 @@ export default function BackupData() {
     return (
         <div className="space-y-4 lg:space-y-5">
             <div>
-                <h2 className="section-title">Sao lưu dữ liệu</h2>
+                <h1 className="section-title">Sao lưu dữ liệu</h1>
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">

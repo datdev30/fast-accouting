@@ -4,13 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../utils/errorMessage';
 import AppBrandLogo from '../components/AppBrandLogo';
-import { Lock, User, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
+import { Lock, User, AlertCircle, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
 
 const fieldClass =
-    'min-h-12 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 py-3 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10';
+    'min-h-12 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 py-3 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15';
 
 export default function Login() {
     const [formData, setFormData] = useState({ username: '', password: '' });
+    const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -23,12 +24,14 @@ export default function Login() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setError('');
         setIsLoading(true);
         try {
             await login(formData.username, formData.password);
             navigate('/');
         } catch (err) {
             const message = getApiErrorMessage(err, 'Đăng nhập');
+            setError(message);
             showToast('Đăng nhập không thành công', message, 'error', 5000);
             const lower = message.toLowerCase();
             if (lower.includes('mật khẩu') || lower.includes('password')) passwordRef.current?.focus();
@@ -73,6 +76,12 @@ export default function Login() {
                             <p className="mt-3 text-sm leading-6 text-slate-500">Truy cập tài khoản để tiếp tục quản lý công nợ.</p>
                         </div>
                         <form onSubmit={handleSubmit} className="mb-8 flex flex-col gap-5 sm:mb-0" aria-busy={isLoading}>
+                        {error && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-700" role="alert">
+                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+                                <span>{error}</span>
+                            </div>
+                        )}
                         <div>
                             <label htmlFor="username" className="mb-2 block text-sm font-semibold text-slate-700">Tên đăng nhập</label>
                             <div className="relative">
@@ -87,7 +96,10 @@ export default function Login() {
                                     className={fieldClass}
                                     placeholder="Tên đăng nhập"
                                     value={formData.username}
-                                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, username: e.target.value });
+                                        if (error) setError('');
+                                    }}
                                 />
                             </div>
                         </div>
@@ -106,12 +118,15 @@ export default function Login() {
                                     className={`${fieldClass} pr-12`}
                                     placeholder="Mật khẩu"
                                     value={formData.password}
-                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, password: e.target.value });
+                                        if (error) setError('');
+                                    }}
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                 >
                                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -122,7 +137,7 @@ export default function Login() {
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {isLoading ? <><div className="spinner" /><span>Đang đăng nhập…</span></> : <><span>Đăng nhập</span><ArrowRight className="h-4 w-4" aria-hidden /></>}
                         </button>

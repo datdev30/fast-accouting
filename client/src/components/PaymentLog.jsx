@@ -95,7 +95,14 @@ export default function PaymentLog({ customerId }) {
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 lg:px-5">
                 <h2 className="font-heading font-bold text-slate-900">Nhật ký trả tiền</h2>
                 {isAdmin && hasActive && (
-                    <Button icon={RefreshCw} compact onClick={() => { recalcPreview.refetch(); setRecalcOpen(true); }}>Tính lại</Button>
+                    <Button
+                        icon={RefreshCw}
+                        look={stale ? 'primary' : 'secondary'}
+                        aria-label="Tính lại nhật ký trả tiền"
+                        onClick={() => { recalcPreview.refetch(); setRecalcOpen(true); }}
+                    >
+                        Tính lại
+                    </Button>
                 )}
             </div>
             {stale && (

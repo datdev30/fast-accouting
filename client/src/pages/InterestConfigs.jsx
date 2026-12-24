@@ -130,7 +130,7 @@ export default function InterestConfigs() {
                 <div className="flex items-center justify-between gap-3">
                     {/* Left: Title & Subtitle */}
                     <div>
-                        <h2 className="section-title">Cấu hình lãi suất</h2>
+                        <h1 className="section-title">Cấu hình lãi suất</h1>
                     </div>
 
                     {/* Right: Create Button */}

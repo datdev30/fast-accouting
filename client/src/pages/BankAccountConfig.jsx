@@ -283,7 +283,7 @@ export default function BankAccountConfig() {
                 <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="section-title">Cấu hình STK</h2>
+                            <h1 className="section-title">Cấu hình STK</h1>
                             {!isAdmin && (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
                                     <Eye size={14} />
