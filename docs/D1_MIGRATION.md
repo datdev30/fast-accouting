@@ -1,0 +1,279 @@
+# Thiết kế chuyển MongoDB sang Cloudflare D1
+
+Trạng thái: đã xong bước 1 và 2 ở máy, chưa deploy và chưa chuyển dữ liệu. Giới hạn của D1 lấy từ tài liệu Cloudflare ngày 2026-12-24.
+
+## 1. Quyết định chính
+
+| Vấn đề | Chọn | Lý do |
+|---|---|---|
+| API chạy ở đâu | Giữ nguyên trên Vercel | PDF, ảnh Drive và Express không phải sửa |
+| Vercel nối tới D1 | Qua một Worker nhỏ làm cổng | D1 chỉ nối trực tiếp được từ Worker. REST API của D1 bị giới hạn 1.200 lệnh / 5 phút cho cả tài khoản, vượt là bị chặn 5 phút |
+| Code đọc ghi | Thêm `DATA_STORE=d1` cạnh `mongo` | `api/db/models.js` đã có sẵn chỗ chọn nguồn dữ liệu, các route gần như giữ nguyên |
+| Dạng bảng | Mỗi collection một bảng; mảng lồng nhau lưu JSON | Bảng phân bổ của lần trả luôn được đọc và ghi nguyên khối |
+| Ghi tiền | Gom vào một `batch()` | D1 chạy cả batch trong một transaction: xong hết hoặc không ghi gì |
+
+```
+Web / app  ->  API Express (Vercel)  ->  Worker cổng (khóa bí mật)  ->  D1
+```
+
+Không chọn chuyển cả API sang Worker trong đợt này: bcrypt và tạo PDF khó nằm trong 10 ms CPU mỗi request của gói Free, và đổi máy chủ cùng lúc với đổi database thì khó biết lỗi do đâu.
+
+## 2. Dữ liệu có vừa D1 không
+
+| Giới hạn (gói Free) | D1 cho phép | FastAccounting |
+|---|---|---|
+| Dung lượng một database | 500 MB | Rất nhỏ: bản sao lưu 02/01/2026 có 43 khách, 290 giao dịch |
+| Dòng đọc mỗi ngày | 5 triệu | Một màn hình đọc cả bảng khoảng vài trăm tới vài nghìn dòng |
+| Dòng ghi mỗi ngày | 100.000 | Rất xa |
+| Cỡ một dòng | 2 MB | Cần đo cột `revisions` lớn nhất khi chạy thử |
+| Tham số một câu lệnh | 100 | Danh sách mã truyền thành một tham số JSON qua `json_each(?)` |
+| Khôi phục theo thời điểm | 7 ngày | Vẫn giữ chức năng sao lưu ra file |
+
+## 3. Schema
+
+Đã chạy thử trên SQLite 3.49 ở máy, chưa chạy trên D1.
+
+```sql
+CREATE TABLE customers (
+  _id          TEXT PRIMARY KEY NOT NULL,
+  id           TEXT UNIQUE,
+  name         TEXT NOT NULL,
+  contact_info TEXT,
+  created_at   TEXT
+);
+
+CREATE TABLE transactions (
+  _id                    TEXT PRIMARY KEY NOT NULL,
+  id                     TEXT,
+  working_year           INTEGER NOT NULL DEFAULT 2025,
+  customer_id            TEXT NOT NULL,
+  type                   TEXT NOT NULL,
+  amount                 NUMERIC NOT NULL,
+  content                TEXT NOT NULL,
+  transaction_date       TEXT NOT NULL,
+  interest_rate_snapshot NUMERIC NOT NULL,
+  status                 TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'PAID')),
+  closed_at              TEXT,
+  final_interest         NUMERIC,
+  final_months           NUMERIC,
+  final_total            NUMERIC,
+  closed_by_payment      TEXT,
+  carried_from           TEXT,
+  carried_lines          TEXT CHECK (carried_lines IS NULL OR json_valid(carried_lines)),
+  image_drive_file_id    TEXT,
+  image_mime_type        TEXT,
+  image_original_name    TEXT,
+  image_uploaded_at      TEXT,
+  created_at             TEXT,
+  UNIQUE (working_year, id),
+  UNIQUE (working_year, carried_from)
+);
+CREATE INDEX transactions_year_customer ON transactions (working_year, customer_id);
+
+CREATE TABLE payments (
+  _id            TEXT PRIMARY KEY NOT NULL,
+  working_year   INTEGER NOT NULL,
+  customer_id    TEXT NOT NULL,
+  amount         NUMERIC NOT NULL,
+  payment_date   TEXT NOT NULL,
+  note           TEXT NOT NULL DEFAULT '',
+  interest_paid  NUMERIC,
+  principal_paid NUMERIC,
+  total_before   NUMERIC,
+  total_after    NUMERIC,
+  lines          TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(lines)),
+  revisions      TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(revisions)),
+  order_at       TEXT,
+  created_by     TEXT,
+  created_at     TEXT,
+  voided_at      TEXT,
+  voided_by      TEXT,
+  replaces       TEXT
+);
+CREATE INDEX payments_year_customer ON payments (working_year, customer_id);
+
+CREATE TABLE users (
+  _id             TEXT PRIMARY KEY NOT NULL,
+  username        TEXT NOT NULL UNIQUE,
+  display_name    TEXT,
+  role            TEXT,
+  password_hash   TEXT NOT NULL,
+  pin_hash        TEXT,
+  legacy_password INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE interest_configs (
+  _id            TEXT PRIMARY KEY NOT NULL,
+  code           TEXT NOT NULL UNIQUE,
+  name           TEXT NOT NULL,
+  rate_per_month NUMERIC NOT NULL,
+  description    TEXT
+);
+
+CREATE TABLE counters (
+  _id  TEXT PRIMARY KEY NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  seq  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE bank_account_config (
+  _id              TEXT PRIMARY KEY NOT NULL,
+  bank_code        TEXT NOT NULL,
+  bank_name        TEXT NOT NULL,
+  account_number   TEXT NOT NULL,
+  account_holder   TEXT NOT NULL,
+  qr_code_url      TEXT,
+  default_add_info TEXT,
+  createdAt        TEXT,
+  updatedAt        TEXT
+);
+
+CREATE TABLE drive_oauth_config (
+  _id                  TEXT PRIMARY KEY NOT NULL,
+  refresh_token        TEXT NOT NULL,
+  token_created_at     TEXT,
+  google_account_email TEXT,
+  createdAt            TEXT,
+  updatedAt            TEXT
+);
+
+CREATE TABLE system_notifications (
+  _id         TEXT PRIMARY KEY NOT NULL,
+  title       TEXT NOT NULL,
+  message     TEXT NOT NULL,
+  level       TEXT NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'warning', 'critical')),
+  is_active   INTEGER NOT NULL DEFAULT 1,
+  starts_at   TEXT,
+  ends_at     TEXT,
+  dismissible INTEGER NOT NULL DEFAULT 1,
+  created_by  TEXT,
+  updated_by  TEXT,
+  createdAt   TEXT,
+  updatedAt   TEXT
+);
+
+CREATE TABLE app_settings (
+  _id                  TEXT PRIMARY KEY NOT NULL,
+  current_working_year INTEGER NOT NULL DEFAULT 2025,
+  app_info             TEXT CHECK (app_info IS NULL OR json_valid(app_info)),
+  updated_at           TEXT,
+  updated_by           TEXT
+);
+
+CREATE TABLE locks (
+  _id        TEXT PRIMARY KEY NOT NULL,
+  owner      TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+-- Luôn rỗng. Ghi vào đây lỗi khi mất khóa tiền, làm cả batch bị hủy.
+CREATE TABLE lock_guard (ok INTEGER NOT NULL CHECK (ok = 1));
+```
+
+Quy tắc chuyển kiểu:
+
+| MongoDB | D1 | Ghi chú |
+|---|---|---|
+| `_id` là ObjectId hoặc chuỗi | TEXT | ObjectId thành chuỗi 24 ký tự. Token đăng nhập vốn lưu chuỗi này nên không ai phải đăng nhập lại |
+| Date | TEXT, `toISOString()` | Cùng một định dạng UTC nên so sánh và sắp xếp chuỗi cho đúng thứ tự thời gian |
+| Boolean | 0 / 1 | Lớp model đổi lại `true` / `false`, vì client so sánh theo boolean |
+| `lines`, `revisions`, `carried_lines`, `app_info` | JSON trong TEXT | Khi đọc, đổi các ngày bên trong về Date như Mongoose đang trả |
+| Trường không có | NULL | `carried_lines` rỗng phải trả về `undefined`, không phải `null` |
+
+Không đặt khóa ngoại cho `customer_id`: dữ liệu cũ có thể trỏ tới `customers.id` hoặc `customers._id`, code hiện xử lý cả hai. Muốn đặt thì chuẩn hóa dữ liệu ở một đợt riêng.
+
+## 4. Code cần làm
+
+### Worker cổng (`d1-gateway/`)
+
+- Một đường duy nhất: `POST /batch`, nhận `[{ sql, params }]`, chạy `DB.batch()` rồi trả kết quả.
+- Kiểm tra khóa bí mật ở header, so sánh thời gian không đổi. Khóa đặt bằng secret của Worker và biến môi trường của Vercel, không đưa vào repo (repo đang công khai).
+- Ai có khóa này thì đọc ghi được toàn bộ database, giống `MONGODB_URI` hiện nay.
+
+### Lớp model (`api/db/d1ModelFactory.js`)
+
+Dùng lại schema Mongoose để ép kiểu, đặt mặc định và kiểm tra dữ liệu; chỉ phần đọc ghi chuyển sang SQL. Vì vậy vẫn cần gói `mongoose` sau khi bỏ MongoDB. Các điểm cần giữ:
+
+- Điều kiện lọc dịch ra SQL, không tải cả bảng rồi lọc. Chỉ hỗ trợ toán tử đang dùng (`$or $and $in $gte $lte $gt $lt` và `null`); gặp toán tử lạ thì báo lỗi, không được bỏ qua.
+- `save()` chỉ ghi các cột đã đổi, như Mongoose. Ghi cả dòng sẽ đè mất thay đổi của người khác.
+- Giữ giá trị mặc định, `trim`, `required` và `createdAt` / `updatedAt` mà Mongoose đang tự làm.
+- Lỗi UNIQUE đổi thành `code = 11000` để các chỗ bắt trùng mã vẫn chạy; sửa `utils/errors.js` để nhận lỗi này.
+- Cổng không trả lời thì không tự gửi lại lệnh ghi, vì lệnh trước có thể đã ghi xong.
+
+### Các chỗ phải sửa riêng
+
+| Chỗ | Hiện tại | Trên D1 |
+|---|---|---|
+| `utils/counter.js` | Tìm, tạo, rồi `$inc` | Không phải sửa: `$inc` thành một câu `UPDATE ... RETURNING` |
+| `middleware/moneyLock.js` | `findOneAndUpdate` + upsert | Không phải sửa: khóa còn hạn thì `INSERT` trùng `_id` và báo 11000 như MongoDB |
+| `routes/payments.js` `applyPlan` | Ghi từng bản ghi, lỗi thì hoàn tác bằng tay | Một batch |
+| `routes/transactions.js` tất toán nhiều khoản | Ghi từng khoản | Một batch. Đồng bộ năm đã là một batch qua `insertMany` |
+| `routes/customers.js` xóa khách | Ba lệnh xóa rời | Một batch |
+| `routes/backup.js` | `collection.bulkWrite` của Mongoose | Batch upsert; file sao lưu cũ (ObjectId) vẫn phải đọc được |
+| Đếm giao dịch theo tháng | `aggregate` | `GROUP BY strftime('%m', transaction_date)` |
+| `scripts/backup-*.js` | Nối thẳng MongoDB | Dùng chung lớp model |
+
+Mỗi batch ghi tiền mở đầu bằng câu kiểm tra còn giữ khóa. Nếu khóa đã hết hạn và người khác đang giữ thì câu này lỗi và cả batch bị hủy:
+
+```sql
+INSERT INTO lock_guard
+SELECT EXISTS (SELECT 1 FROM locks WHERE _id = 'money' AND owner = ?);
+-- các lệnh ghi
+DELETE FROM lock_guard;
+```
+
+Nhờ đó bỏ được đoạn hoàn tác bằng tay trong `applyPlan`, là chỗ hiện không an toàn khi máy chủ tắt giữa chừng.
+
+### Độ trễ
+
+Mỗi request gọi database nhiều lần nối tiếp (năm làm việc, người dùng, rồi dữ liệu), và mỗi lần đi qua thêm Worker. Đặt function Vercel gần vùng của D1, và gộp các câu đọc độc lập vào một batch nếu đo thấy chậm.
+
+## 5. Chuyển dữ liệu
+
+`api/scripts/mongo-to-d1.js`, mặc định chỉ xem trước; phải thêm `--apply` mới ghi. Script chỉ đọc MongoDB, không sửa gì ở đó.
+
+1. **Kiểm tra trước.** Dừng nếu có: trường lạ không có trong schema, trùng mã sau khi đổi sang chuỗi, thiếu trường bắt buộc, ngày hỏng, `customer_id` không khớp khách nào, dòng gần 2 MB.
+2. **Ghi.** Chỉ ghi vào D1 trống, để chạy hai lần không trộn dữ liệu.
+3. **Đối chiếu.** Đọc lại từ D1 và so với MongoDB:
+   - số bản ghi từng bảng;
+   - từng trường của từng bản ghi;
+   - gốc, lãi, đã thu, còn nợ của từng khách theo từng năm, tính bằng đúng các hàm của API.
+
+   Lệch một đồng cũng coi là không đạt.
+
+Bảng `locks` không chuyển. `drive_oauth_config` có token Google nên chuyển thẳng, không ghi ra file.
+
+## 6. Các bước triển khai
+
+| Bước | Việc | Xong khi |
+|---|---|---|
+| 1 | Schema và Worker cổng | Gọi được `/batch` có khóa; không có khóa thì bị từ chối |
+| 2 | Lớp model D1, bộ đếm, khóa | Cùng một bộ test chạy đạt với MongoDB và SQLite ở máy |
+| 3 | Chuyển các chỗ ghi nhiều bản ghi sang batch | Test cho lỗi giữa chừng: không bản ghi nào đổi |
+| 4 | Sao lưu, khôi phục, đếm theo tháng | Khôi phục được file sao lưu cũ |
+| 5 | Script chuyển dữ liệu, chạy thử với D1 riêng | Đối chiếu mục 5 đạt toàn bộ |
+| 6 | Chuyển thật | Mục 7 |
+| 7 | Dọn MongoDB và Firestore khỏi code | Sau ít nhất 30 ngày chạy ổn |
+
+Bộ test chung nằm ở `api/db/models.test.js`. Phần D1 luôn chạy bằng SQLite trong bộ nhớ (cần Node 22.5 trở lên); phần MongoDB chỉ chạy khi đặt `MONGODB_TEST_URI` trỏ vào `127.0.0.1`, và sẽ xóa dữ liệu trong database `fastaccounting_test` ở đó.
+
+## 7. Ngày chuyển thật và cách quay lại
+
+1. Báo người dùng ngừng nhập, bật chế độ chỉ đọc (biến `READ_ONLY=1`, chặn mọi lệnh ghi trừ đăng nhập).
+2. Tải file sao lưu, chạy script với `--apply`, chờ đối chiếu đạt.
+3. Đặt `DATA_STORE=d1` trên Vercel và deploy lại, vẫn chỉ đọc.
+4. So vài khách trên web với số trước khi chuyển, rồi tắt chỉ đọc.
+5. Ghi thử một khoản nhỏ, trả một phần, hủy, xóa.
+
+Quay lại:
+
+- **Trước khi tắt chỉ đọc:** đổi `DATA_STORE=mongo` và deploy lại, không mất gì.
+- **Sau khi đã có dữ liệu mới trên D1:** MongoDB thiếu phần mới. Phải bật chỉ đọc rồi chạy script chiều ngược, có đổi chuỗi `_id` về ObjectId và xử lý các bản ghi đã xóa. Script này cần viết và thử trước ngày chuyển.
+
+Giữ nguyên database MongoDB, không ghi thêm, ít nhất 30 ngày.
+
+## 8. Chưa xác minh
+
+- Vùng đặt của database D1 đã tạo và vùng chạy function Vercel. Tài liệu Cloudflare chỉ nói tới việc gợi ý vùng lúc tạo database; nếu nó đang ở xa Việt Nam / Singapore thì nên tạo lại với vùng `apac` khi còn trống.
+- Gói Cloudflare đang dùng.
+- Số bản ghi hiện tại, có trường lạ hay không: chỉ biết sau khi chạy bước xem trước trên MongoDB thật.
