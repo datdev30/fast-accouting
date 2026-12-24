@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Calculator, FileText, ChevronLeft, ChevronRight, LogOut, BarChart3, Info, BookOpen, DatabaseBackup, Settings as SettingsIcon, CalendarRange, Loader2 } from 'lucide-react';
+import { LayoutDashboard, Users, Calculator, FileText, ChevronLeft, ChevronRight, LogOut, BarChart3, Info, BookOpen, DatabaseBackup, History, Settings as SettingsIcon, CalendarRange, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
@@ -20,7 +20,7 @@ const TAB_ITEMS = [
     { to: '/reports', icon: BarChart3, label: 'Báo cáo' },
     {
         to: '/settings', icon: SettingsIcon, label: 'Cài đặt',
-        also: ['/info', '/guide', '/interest-configs', '/bank-account-config', '/system-notification-config', '/users', '/backup-data'],
+        also: ['/info', '/guide', '/interest-configs', '/bank-account-config', '/system-notification-config', '/users', '/backup-data', '/audit-log'],
     },
 ];
 
@@ -246,6 +246,7 @@ export default function Layout() {
                         <>
                             <NavItem to="/users" icon={Users} label="Người dùng" collapsed={navCollapsed} />
                             <NavItem to="/backup-data" icon={DatabaseBackup} label="Sao lưu dữ liệu" collapsed={navCollapsed} />
+                            <NavItem to="/audit-log" icon={History} label="Nhật ký thao tác" collapsed={navCollapsed} />
                         </>
                     )}
                     <NavItem to="/settings" icon={SettingsIcon} label="Cài đặt" collapsed={navCollapsed} />

@@ -20,6 +20,7 @@ import logger from '../utils/logger.js';
 import { buildCustomerIdResolver, calculateCustomerDebt, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
 import multer from 'multer';
 import { deleteDriveFile, downloadDriveFileStream, getDriveAccountDebugInfo, getDriveEnvDebugContext, uploadTransactionImageToDrive } from '../utils/drive.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -282,6 +283,7 @@ router.delete('/:id/image', authMiddleware, async (req, res, next) => {
             return res.json({ ok: true, removed: false });
         }
 
+        auditBefore(req, tx);
         // Khoản đồng bộ sang năm mới dùng chung ảnh với khoản gốc, chỉ xóa file khi không còn khoản nào dùng
         const users = await getTransactionModel().find({ image_drive_file_id: fileId }).lean();
         const driveDeleted = users.length > 1 ? false : await deleteDriveFile(fileId);
@@ -559,6 +561,7 @@ router.patch('/:id', validate(transactionSchemas.update), moneyLock, async (req,
             throw new APIError('Transaction not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, tx);
         const lines = (await loadPaymentLines({ working_year: tx.working_year }))[txKey(tx)] ?? [];
         const sameDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);
 
@@ -732,6 +735,8 @@ router.post('/bulk-pay', authMiddleware, requireAdminOrSale, moneyLock, async (r
             return res.json({ message: 'Không có giao dịch nào cần thanh toán', count: 0 });
         }
 
+        auditBefore(req, transactions);
+
         // Parse payment_date and normalize to start of day (UTC, like stored dates)
         // This ensures consistent date comparison and interest calculation
         const paymentDateObj = new Date(payment_date);
@@ -819,6 +824,7 @@ router.post('/delete-secure', authMiddleware, requireAdmin, (req, res, next) => 
             );
         }
 
+        auditBefore(req, txs);
         await deleteTogether([{ model: getTransactionModel(), filter }], req.moneyLock);
 
         res.json({ message: `Đã xóa ${txs.length} giao dịch`, count: txs.length });

@@ -6,6 +6,7 @@ import cors from 'cors';
 import connectDB from './config/db.js';
 import { errorHandler } from './utils/errors.js';
 import { apiRateLimiter, authRateLimiter } from './middleware/rateLimiter.js';
+import { auditCollection, auditLog } from './middleware/auditLog.js';
 import { blockWrites } from './middleware/readOnly.js';
 import logger from './utils/logger.js';
 
@@ -23,8 +24,10 @@ import bankAccountConfigRoutes from './routes/bankAccountConfig.js';
 import systemNotificationRoutes from './routes/systemNotifications.js';
 import driveOAuthRoutes from './routes/driveOAuth.js';
 import workingYearRoutes from './routes/workingYear.js';
+import auditLogRoutes from './routes/auditLogs.js';
 import { attachWorkingYear } from './utils/workingYear.js';
 import { getDataStore, initDataStore } from './db/dataStore.js';
+import { getCustomerModel } from './db/models.js';
 
 // Load environment variables: ưu tiên api/.env (kể cả khi chạy từ thư mục gốc)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -104,6 +107,7 @@ app.options('*', cors(corsOptions), (req, res) => {
     res.status(200).end();
 });
 
+app.use(auditLog);
 app.use(blockWrites);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -170,6 +174,7 @@ app.use('/api/bank-account-config', bankAccountConfigRoutes);
 app.use('/api/system-notifications', systemNotificationRoutes);
 app.use('/api/drive-oauth', driveOAuthRoutes);
 app.use('/api/working-year', workingYearRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -185,11 +190,33 @@ app.use(errorHandler);
 // Start server (only if not in Vercel)
 const PORT = process.env.PORT || 3000;
 
+/** In ra nơi lưu dữ liệu chính, nơi lưu nhật ký và tình trạng kết nối khi chạy ở máy. */
+async function reportConnections() {
+    const store = getDataStore();
+    const names = { d1: 'Cloudflare D1', mongo: 'MongoDB', firestore: 'Firestore' };
+    try {
+        await initDataStore();
+        if (store === 'mongo') await connectDB();
+        const { length: customers } = await getCustomerModel().find().lean();
+        const host = store === 'd1' ? ` (${new URL(process.env.D1_GATEWAY_URL).host})` : '';
+        console.log(`[OK] Data store: ${names[store]}${host}, ${customers} customers`);
+    } catch (error) {
+        console.error(`[ERROR] Data store: ${names[store]} - ${error.message}`);
+    }
+    try {
+        await auditCollection();
+        console.log('[OK] Audit log: MongoDB');
+    } catch (error) {
+        console.error(`[ERROR] Audit log: MongoDB - ${error.message}`);
+    }
+}
+
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => {
         logger.info('Server started', { port: PORT, env: process.env.NODE_ENV });
         console.log(`🚀 Server running on port ${PORT}`);
         console.log(`📍 http://localhost:${PORT}`);
+        reportConnections();
     });
 }
 

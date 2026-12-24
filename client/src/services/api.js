@@ -450,6 +450,17 @@ export const deleteSystemNotificationSecure = (id, pin) =>
     api.post('/system-notifications/delete-secure', { id, pin }).then(res => res.data);
 
 // ==========================================================
+// Nhật ký thao tác (ADMIN)
+// ==========================================================
+
+/** Một trang nhật ký, mới nhất trước. */
+export const getAuditLogs = ({ failed, ...filter }) =>
+    api.get('/audit-logs', { params: { ...filter, failed: failed ? 1 : undefined } }).then(res => res.data);
+
+export const getAuditLog = (id) =>
+    api.get(`/audit-logs/${id}`).then(res => res.data);
+
+// ==========================================================
 // Năm làm việc
 // ==========================================================
 

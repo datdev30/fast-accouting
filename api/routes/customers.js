@@ -10,6 +10,7 @@ import { APIError, ErrorCodes } from '../utils/errors.js';
 import { vnDay } from '../utils/interest.js';
 import logger from '../utils/logger.js';
 import { buildCustomerIdResolver, calculateCustomerDebt, getCustomerStatus, loadPaymentLines, resolveCustomerId } from '../utils/customerHelpers.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -140,6 +141,7 @@ router.patch('/:id', validate(customerSchemas.update), async (req, res, next) =>
             throw new APIError('Customer not found', 404, ErrorCodes.NOT_FOUND);
         }
 
+        auditBefore(req, customer);
         if (name !== undefined) customer.name = name;
         if (contact_info !== undefined) customer.contact_info = contact_info;
 
@@ -175,6 +177,11 @@ router.post('/delete-secure', authMiddleware, requireAdmin, moneyLock, async (re
         }
 
         const customerKey = customer.id || String(customer._id);
+        auditBefore(req, {
+            customer,
+            transactions: await Transaction.find({ customer_id: { $in: [customerKey, id] } }).lean(),
+            payments: await getPaymentModel().find({ customer_id: customerKey }).lean(),
+        });
         const [deletedTransactions] = await deleteTogether([
             { model: Transaction, filter: { customer_id: { $in: [customerKey, id] } } },
             { model: getPaymentModel(), filter: { customer_id: customerKey } },

@@ -1,6 +1,6 @@
 # Thiết kế chuyển MongoDB sang Cloudflare D1
 
-Trạng thái: đã xong bước 1 đến 5; công cụ cho bước 6 (chế độ chỉ đọc, script chuyển ngược) đã xong và tập thử ở máy, chưa chuyển thật. Ngày 2026-12-24 đã chép thử dữ liệu thật lên D1 `fast-accounting` và đối chiếu đạt; web vẫn dùng MongoDB. Phải làm trống database này trước khi chuyển thật. Giới hạn của D1 lấy từ tài liệu Cloudflare cùng ngày.
+Trạng thái: web chạy trên D1 từ 2026-12-24 (bước 1 đến 6 đã xong). Lúc đổi sang D1, dữ liệu hai bên được đối chiếu và khớp. MongoDB chỉ còn giữ nhật ký thao tác. Giới hạn của D1 lấy từ tài liệu Cloudflare cùng ngày.
 
 ## 1. Quyết định chính
 
@@ -269,7 +269,7 @@ Bảng `locks` không chuyển. `drive_oauth_config` có token Google nên chuy�
 | 4 | Sao lưu, khôi phục, đếm theo tháng | Khôi phục được file sao lưu cũ |
 | 5 | Script chuyển dữ liệu, chạy thử với D1 riêng | Đối chiếu mục 5 đạt toàn bộ |
 | 6 | Chuyển thật | Mục 7 |
-| 7 | Dọn MongoDB và Firestore khỏi code | Sau ít nhất 30 ngày chạy ổn |
+| 7 | Dọn phần lưu dữ liệu chính trên MongoDB và Firestore khỏi code; giữ MongoDB cho nhật ký thao tác | Sau ít nhất 30 ngày chạy ổn |
 
 Bộ test chung nằm ở `api/db/models.test.js`. Phần D1 luôn chạy bằng SQLite trong bộ nhớ (cần Node 22.5 trở lên); phần MongoDB chỉ chạy khi đặt `MONGODB_TEST_URI` trỏ vào `127.0.0.1`, và sẽ xóa dữ liệu trong database `fastaccounting_test` ở đó.
 
@@ -311,7 +311,15 @@ Quay lại:
 
   Thấy dòng `ĐẠT` thì đổi tên database trong `MONGODB_URI` thành `fastaccounting_2`, đặt `DATA_STORE=mongo`, bỏ `READ_ONLY` và deploy lại. Database cũ không bị đụng tới.
 
-Giữ nguyên database MongoDB cũ, không ghi thêm, ít nhất 30 ngày.
+Web chạy trên D1 từ 24/12/2026. Dữ liệu cũ trong MongoDB đã sao lưu về máy và sẽ xóa sau khi nhật ký chạy ổn trên web; khi đó MongoDB chỉ còn bảng `audit_logs`. Khi các bảng cũ đã xóa thì không quay lại bằng cách đổi `DATA_STORE=mongo` được nữa, phải chuyển ngược như trên.
+
+### Nhật ký thao tác (`audit_logs` trong MongoDB)
+
+- Ghi mọi thao tác thêm, sửa, xóa, đăng nhập, đăng xuất, sao lưu, khôi phục và xuất PDF, kể cả thao tác bị từ chối. Không ghi việc mở xem danh sách và các lệnh xem trước.
+- Mỗi dòng có: lúc nào, ai, thao tác gì, dữ liệu gửi lên, dữ liệu trước khi sửa hoặc xóa, kết quả, địa chỉ IP, thiết bị. Mật khẩu, PIN và token được che.
+- Vẫn cần `MONGODB_URI` trên Vercel. MongoDB hỏng thì web vẫn chạy trên D1 nhưng thao tác lúc đó không có trong nhật ký, chỉ có dòng `Audit log failed` trong log của Vercel; mỗi lần ghi chậm thêm tối đa vài giây.
+- Quản trị viên xem ở màn hình Nhật ký thao tác (`/audit-log`).
+- File sao lưu không gồm nhật ký này. Nhật ký không tự xóa dòng cũ.
 
 ## 8. Chưa xác minh
 

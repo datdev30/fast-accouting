@@ -3,6 +3,7 @@ import { getBankAccountConfigModel } from '../db/models.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { APIError, ErrorCodes } from '../utils/errors.js';
 import logger from '../utils/logger.js';
+import { auditBefore } from '../middleware/auditLog.js';
 
 const router = express.Router();
 
@@ -71,6 +72,7 @@ router.put('/', authMiddleware, requireAdmin, async (req, res, next) => {
 
         // Tìm hoặc tạo cấu hình (chỉ có 1 record duy nhất)
         let config = await getBankAccountConfigModel().findOne();
+        auditBefore(req, config);
         
         if (config) {
             // Cập nhật record hiện có
@@ -120,6 +122,7 @@ router.patch('/', authMiddleware, requireAdmin, async (req, res, next) => {
 
         // Tìm cấu hình hiện có
         let config = await getBankAccountConfigModel().findOne();
+        auditBefore(req, config);
         
         if (!config) {
             // Nếu chưa có, tạo mới (nhưng cần đủ thông tin bắt buộc)
