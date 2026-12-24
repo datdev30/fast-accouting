@@ -234,7 +234,7 @@ export default function SystemNotificationConfig() {
         <div className="mx-auto max-w-6xl space-y-4 lg:space-y-5">
             <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                    <h2 className="section-title">Cấu hình thông báo hệ thống</h2>
+                    <h1 className="section-title">Cấu hình thông báo hệ thống</h1>
                     <p className="section-subtitle mt-1">
                         Thẻ thông báo nổi trên đầu trang cho mọi người — kể cả chưa đăng nhập. Tự ẩn sau 30 giây.
                     </p>

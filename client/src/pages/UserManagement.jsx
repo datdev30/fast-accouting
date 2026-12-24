@@ -272,7 +272,7 @@ export default function UserManagement() {
         <div className="space-y-4 lg:space-y-5">
             <div className="flex items-center justify-between gap-3">
                 <div>
-                    <h2 className="section-title">Người dùng</h2>
+                    <h1 className="section-title">Người dùng</h1>
                 </div>
                 <Button action="add" onClick={openCreate} aria-label="Thêm người dùng" className="btn-fab" />
             </div>
